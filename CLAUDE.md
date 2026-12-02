@@ -1,0 +1,55 @@
+# ChatDeck
+
+Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript + Zustand. No cloud backend: a local server (127.0.0.1:3737) feeds OBS overlays.
+
+## Commands
+- `npm run dev`: Vite + Electron with hot reload
+- `npm run dev:web`: browser only (use channel `demo`; Twitch login needs Electron because of CORS)
+- `npm test`: vitest (`src/chat.test.ts`)
+- `npm run typecheck`, `npm run dist` (installer in `release/`)
+
+## Map
+- `electron/main.cjs`: window, starts overlay server, CORS header fix for id.twitch.tv + kick.com/api, external links
+- `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
+- `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits`
+- `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo)
+- `src/settings.ts`: every setting. Add one line to `FIELDS` and the panel shows it
+- `src/twitch/`: shared Twitch layer, no UI
+  - `irc.ts`: IRC parser + socket. `eventsub.ts`: EventSub socket. `helix.ts`: API fetch with token refresh, `userId()`
+  - `events.ts`: `on(type, version, role, handler)` registers an EventSub event; `startEvents` subscribes per role
+  - `auth.ts`: Device Code login, `SCOPES` (add scopes here; users must log in again)
+- `src/features/<name>/`: one folder per feature
+  - `chat/`: `connection.ts` (join channel, mod log), `ingest.ts` (IRC to store), `store.ts`, `emotes.ts` (BTTV/FFZ/7TV/badges + `tokenize`), `commands.ts` (/commands, sending), `demo.ts`, `ChatView`/`Message`/`Composer`
+  - `alerts/alerts.ts`: subs/gifts/raids from IRC USERNOTICE; follows/redeems/ads via `on()`
+  - `hype/HypeBanner.tsx`, `polls/` (store + `PollsPanel`), `stream/` (`stats.ts`, `StreamPanel`: viewers, top chatters, clip, title/category, ads)
+  - `overlays/`: `bridge.ts` (app -> overlay server: `overlaySend(type, data, retain)`, `pin()`, forwards chat + alerts), `OverlaysPanel` (URLs, wheel, credits, `PinnedBar`)
+  - `timers/`: count-up timer + countdown, mirrored to the timer overlay
+  - `obs/`: obs-websocket v5 client (`obsCall`) + `ObsPanel` (scenes, sources)
+  - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)
+  - `donations/`: StreamElements + Streamlabs via a tiny socket.io v2 client (`socketIo`)
+  - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = password input)
+  - `auth/LoginButton.tsx`
+- `src/App.tsx`: top bar, startup, per-channel loading, panel switching
+- `src/Panel.tsx`: side panel frame + `attempt()` error helper
+- `src/useConnection.ts`: start/stop a background connection from settings (used in `App.tsx`)
+- `src/clock.ts`: shared time formatting
+- `src/styles.css`: theme tokens at the top; style with the vars
+
+## Conventions
+- New feature: new folder in `src/features/`, mount in `App.tsx`. Twitch events: call `on()` at module top level (see `alerts.ts`). New scope: add to `SCOPES`.
+- New panel: wrap in `<Panel>`, add its id to `Session.panel`, add a toolbar button in `App.tsx`.
+- New overlay: add a handler in `src/overlay/overlay.ts`, its name to `OVERLAY_TYPES`, send with `overlaySend`.
+- New platform/service: `startX(settings) => stop` function + a `useConnection` line in `App.tsx`.
+- Each file starts with a one-line comment saying what it does.
+- Channel `demo` feeds fake IRC lines through the real parser: use it to test UI.
+
+## Roadmap
+1. Done: core chat, emotes, highlights, pause, mod buttons, mod log, settings
+2. Done: alerts (follows/subs/bits/raids/redeems), hype train, polls/predictions, shoutout, clips/ads, title/category, stats
+3. Done: local overlay server + overlays, obs-websocket, timers, pinned message, wheel, credits
+4. Done: StreamElements/Streamlabs donations, YouTube + Kick chat (read-only)
+
+## Known gaps
+- Kick/YouTube are read-only (sending needs their OAuth). Ko-fi/Patreon need public webhooks: not built.
+- Overlay port 3737 is fixed (`electron/main.cjs` + `bridge.ts`).
+- Nothing was tested against live Twitch/Kick/YouTube/OBS from the build environment; demo + unit tests only.

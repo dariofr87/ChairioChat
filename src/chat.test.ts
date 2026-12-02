@@ -1,0 +1,111 @@
+// Parser + rendering logic checks. Run: npm test
+import { describe, expect, it } from 'vitest';
+import { parseLine } from './twitch/irc';
+import { tokenize, emoteMap } from './features/chat/emotes';
+import { modLine } from './features/chat/connection';
+import { highlight } from './features/chat/Message';
+import { FIELDS, type Settings } from './settings';
+
+describe('parseLine', () => {
+  it('reads tags, prefix, command and trailing text', () => {
+    const m = parseLine('@badges=moderator/1;display-name=Mod\\sMarta;emotes= :modmarta!modmarta@x.tmi.twitch.tv PRIVMSG #chan :hi there :)');
+    expect(m.tags['display-name']).toBe('Mod Marta');
+    expect(m.tags.emotes).toBe('');
+    expect(m.prefix).toBe('modmarta!modmarta@x.tmi.twitch.tv');
+    expect(m.command).toBe('PRIVMSG');
+    expect(m.params).toEqual(['#chan', 'hi there :)']);
+  });
+  it('handles lines without tags or prefix', () => {
+    expect(parseLine('PING :tmi.twitch.tv')).toMatchObject({ command: 'PING', params: ['tmi.twitch.tv'] });
+  });
+  it('handles CLEARCHAT without a user', () => {
+    expect(parseLine('@room-id=1 :tmi.twitch.tv CLEARCHAT #chan').params).toEqual(['#chan']);
+  });
+});
+
+describe('tokenize', () => {
+  it('places Twitch emotes by code point, after an emoji', () => {
+    const parts = tokenize('💜 hi Kappa', '25:5-9');
+    expect(parts.map((p) => [p.t, p.v])).toEqual([['text', '💜 hi '], ['emote', 'Kappa']]);
+  });
+  it('finds third-party emotes, links and mentions', () => {
+    emoteMap.set('catJAM', 'u');
+    const parts = tokenize('catJAM @bob see https://x.io now');
+    expect(parts.filter((p) => p.t !== 'text').map((p) => p.t)).toEqual(['emote', 'mention', 'link']);
+  });
+});
+
+describe('highlight', () => {
+  const s = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.def])), keywords: 'giveaway' } as Settings;
+  const msg = (text: string, extra = {}) => ({ seq: 1, id: '1', kind: 'msg' as const, ts: 0, text, ...extra });
+  it('ranks mention over keyword over first-time', () => {
+    expect(highlight(msg('hey @me giveaway', { first: true }), s, 'me')).toBe('hl-mention');
+    expect(highlight(msg('giveaway?', { first: true }), s, 'me')).toBe('hl-keyword');
+    expect(highlight(msg('hello', { first: true }), s, 'me')).toBe('hl-first');
+    expect(highlight(msg('someone said meow'), s, 'me')).toBe('');
+  });
+});
+
+describe('modLine', () => {
+  it('names the mod, action and target', () => {
+    expect(modLine({ moderator_user_name: 'Marta', action: 'ban', ban: { user_name: 'spam_bot', reason: 'spam' } })).toBe('Marta ban spam_bot (spam)');
+  });
+});
+
+import { usernoticeToAlert } from './features/alerts/alerts';
+import { toPoll, toPrediction } from './features/polls/polls';
+import { topChatters } from './features/stream/stats';
+
+describe('alerts', () => {
+  const s = Object.fromEntries(FIELDS.map((f) => [f.key, f.def])) as Settings;
+  it('uses system-msg, appends the user message, marks raids', () => {
+    const raid = parseLine('@login=neon;display-name=Neon;msg-id=raid;system-msg=5\\sraiders\\sfrom\\sNeon\\shave\\sjoined! :tmi.twitch.tv USERNOTICE #c');
+    expect(usernoticeToAlert(raid, s)).toMatchObject({ text: '5 raiders from Neon have joined!', raid: 'neon' });
+    const resub = parseLine('@msg-id=resub;system-msg=a\\ssubscribed :tmi.twitch.tv USERNOTICE #c :hi');
+    expect(usernoticeToAlert(resub, s)?.text).toBe('a subscribed · hi');
+  });
+  it('skips gifts that belong to a mystery gift, and respects settings', () => {
+    expect(usernoticeToAlert(parseLine('@msg-id=subgift;msg-param-community-gift-id=9;system-msg=x :t USERNOTICE #c'), s)).toBeNull();
+    expect(usernoticeToAlert(parseLine('@msg-id=sub;system-msg=x :t USERNOTICE #c'), { ...s, alertSubs: false })).toBeNull();
+  });
+});
+
+describe('polls', () => {
+  it('normalizes EventSub and Helix shapes', () => {
+    expect(toPoll({ id: '1', title: 'q', choices: [{ id: 'a', title: 'A' }] }).status).toBe('ACTIVE');
+    expect(toPoll({ id: '1', title: 'q', status: 'completed', choices: [{ id: 'a', title: 'A', votes: 3 }] })).toMatchObject({ status: 'COMPLETED', choices: [{ votes: 3 }] });
+    const p = toPrediction({ id: '1', title: 'q', winning_outcome_id: 'b', outcomes: [{ id: 'b', title: 'B', users: 2, channel_points: 50 }] }, 'LOCKED');
+    expect(p).toMatchObject({ status: 'LOCKED', winner: 'b', outcomes: [{ users: 2, points: 50 }] });
+  });
+});
+
+describe('topChatters', () => {
+  it('sorts by message count', () => {
+    expect(topChatters({ a: { name: 'A', n: 1 }, b: { name: 'B', n: 5 } }).map((c) => c.name)).toEqual(['B', 'A']);
+  });
+});
+
+import { kickParts } from './features/kick/kick';
+import { videoIdFrom } from './features/youtube/youtube';
+import { obsAuth } from './features/obs/obs';
+import { clock } from './clock';
+import { createHash } from 'node:crypto';
+
+describe('phase 3-4 helpers', () => {
+  it('splits Kick emotes', () => {
+    expect(kickParts('hi [emote:37226:KEKW] lol').map((p) => [p.t, p.v])).toEqual([['text', 'hi '], ['emote', 'KEKW'], ['text', ' lol']]);
+  });
+  it('finds YouTube video ids, else null', () => {
+    expect(videoIdFrom('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1')).toBe('dQw4w9WgXcQ');
+    expect(videoIdFrom('https://youtube.com/live/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(videoIdFrom('@somechannel')).toBeNull();
+  });
+  it('computes the obs-websocket auth string', async () => {
+    const b64 = (s: string) => createHash('sha256').update(s).digest('base64');
+    expect(await obsAuth('pw', 'salt', 'chal')).toBe(b64(b64('pwsalt') + 'chal'));
+  });
+  it('formats clocks', () => {
+    expect(clock(65_000)).toBe('01:05');
+    expect(clock(3_725_000)).toBe('1:02:05');
+  });
+});

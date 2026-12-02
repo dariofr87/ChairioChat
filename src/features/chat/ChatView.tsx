@@ -1,0 +1,41 @@
+// Scrolling message list. Freezes while hovered (setting) and shows how many messages are waiting.
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useChat } from './store';
+import { useSettings } from '../../settings';
+import { Message } from './Message';
+
+export function ChatView() {
+  const messages = useChat((s) => s.messages);
+  const pauseOnHover = useSettings((s) => s.pauseOnHover);
+  const fontSize = useSettings((s) => s.fontSize);
+  const [pausedAt, setPausedAt] = useState<number | null>(null); // last visible seq while paused
+  const list = useRef<HTMLDivElement>(null);
+
+  // Filter instead of copying, so deletions still show on paused messages.
+  const shown = pausedAt === null ? messages : messages.filter((m) => m.seq <= pausedAt);
+  const waiting = messages.length - shown.length;
+
+  useLayoutEffect(() => {
+    if (pausedAt === null && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [shown, pausedAt]);
+
+  return (
+    <div className="chat">
+      <div
+        className="list"
+        ref={list}
+        style={{ fontSize }}
+        onMouseEnter={() => pauseOnHover && setPausedAt(messages.at(-1)?.seq ?? 0)}
+        onMouseLeave={() => setPausedAt(null)}
+      >
+        {shown.length === 0 && <div className="empty">Waiting for messages…</div>}
+        {shown.map((m) => <Message key={m.seq} m={m} />)}
+      </div>
+      {pausedAt !== null && (
+        <div className="paused-bar">
+          Chat paused{waiting > 0 && ` · ${waiting} new message${waiting > 1 ? 's' : ''}`} · move the mouse away to resume
+        </div>
+      )}
+    </div>
+  );
+}

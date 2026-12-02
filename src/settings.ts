@@ -1,0 +1,40 @@
+// All user settings. Add one line to FIELDS and it appears in the settings panel and in useSettings().
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+type Field = { key: string; label: string; def: string | number | boolean; section: string; options?: string[]; help?: string; secret?: boolean };
+
+export const FIELDS = [
+  { key: 'clientId', label: 'Twitch Client ID', def: '', section: 'Account', help: 'From dev.twitch.tv/console. App type: Public. See README.' },
+  { key: 'channel', label: 'Channel to open on start (empty = your own)', def: '', section: 'Account' },
+  { key: 'theme', label: 'Theme', def: 'dark', section: 'Look', options: ['dark', 'light'] },
+  { key: 'fontSize', label: 'Font size (px)', def: 14, section: 'Look' },
+  { key: 'timestamps', label: 'Show timestamps', def: true, section: 'Look' },
+  { key: 'showBadges', label: 'Show badges', def: true, section: 'Look' },
+  { key: 'nameColors', label: 'Use chatters’ name colors', def: true, section: 'Look' },
+  { key: 'pauseOnHover', label: 'Pause chat while the mouse is over it', def: true, section: 'Chat' },
+  { key: 'highlightMentions', label: 'Highlight messages that mention you', def: true, section: 'Highlights' },
+  { key: 'highlightFirst', label: 'Highlight first-time chatters', def: true, section: 'Highlights' },
+  { key: 'highlightReturning', label: 'Highlight returning chatters', def: true, section: 'Highlights' },
+  { key: 'alertFollows', label: 'Follows', def: true, section: 'Alerts in chat' },
+  { key: 'alertSubs', label: 'Subs and gifted subs', def: true, section: 'Alerts in chat' },
+  { key: 'alertBits', label: 'Bits', def: true, section: 'Alerts in chat' },
+  { key: 'alertRaids', label: 'Raids', def: true, section: 'Alerts in chat' },
+  { key: 'alertRedeems', label: 'Channel point redemptions', def: true, section: 'Alerts in chat' },
+  { key: 'alertDonations', label: 'Donations', def: true, section: 'Alerts in chat' },
+  { key: 'obsUrl', label: 'obs-websocket address', def: 'ws://127.0.0.1:4455', section: 'OBS' },
+  { key: 'obsPassword', label: 'obs-websocket password', def: '', section: 'OBS', secret: true, help: 'OBS → Tools → WebSocket Server Settings → Show Connect Info.' },
+  { key: 'seToken', label: 'StreamElements JWT token', def: '', section: 'Donations', secret: true, help: 'streamelements.com → your avatar → Account → Channels → Show secrets → JWT Token.' },
+  { key: 'slToken', label: 'Streamlabs Socket API token', def: '', section: 'Donations', secret: true, help: 'streamlabs.com → Settings → API Settings → API Tokens → Your Socket API Token.' },
+  { key: 'kickChannel', label: 'Kick channel to merge in (read-only)', def: '', section: 'Other platforms' },
+  { key: 'youtubeKey', label: 'YouTube Data API key', def: '', section: 'Other platforms', secret: true, help: 'console.cloud.google.com → enable "YouTube Data API v3" → Credentials → Create API key.' },
+  { key: 'youtubeSource', label: 'YouTube live: video URL, @handle or channel ID', def: '', section: 'Other platforms', help: 'A video URL uses the least quota.' },
+  { key: 'keywords', label: 'Highlight keywords (comma-separated)', def: '', section: 'Highlights' },
+] as const satisfies readonly Field[];
+
+type Widen<T> = T extends boolean ? boolean : T extends number ? number : T extends string ? string : T;
+export type Settings = { [F in (typeof FIELDS)[number] as F['key']]: Widen<F['def']> };
+
+const defaults = Object.fromEntries(FIELDS.map((f) => [f.key, f.def])) as Settings;
+
+export const useSettings = create<Settings>()(persist(() => defaults, { name: 'settings' }));

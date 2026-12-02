@@ -1,0 +1,112 @@
+// OBS browser-source overlays: one page, ?type=alerts|chat|pin|timer|wheel|credits. Data comes from the app via the local relay.
+import './overlay.css';
+import { clock } from '../clock';
+
+type Part = { t: string; v: string; url?: string };
+type ChatLine = { name: string; color?: string; parts: Part[]; platform?: string };
+
+const q = new URLSearchParams(location.search);
+const type = q.get('type') ?? 'alerts';
+const root = document.getElementById('root')!;
+document.body.className = type;
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const html = (ps: Part[]) => ps.map((p) => (p.t === 'emote' ? `<img class="emote" src="${esc(p.url!)}" alt="">` : esc(p.v))).join('');
+const line = (m: ChatLine) =>
+  `<b style="color:${esc(m.color || '#c9b8ff')}">${esc(m.name)}</b>${m.platform ? ` <small>${esc(m.platform)}</small>` : ''} ${html(m.parts)}`;
+
+// ---- alerts: queued, 6s each
+const alertQueue: string[] = [];
+let alertBusy = false;
+function nextAlert() {
+  const text = alertQueue.shift();
+  if (!text) return void (alertBusy = false);
+  alertBusy = true;
+  root.innerHTML = `<div class="alert">${esc(text)}</div>`;
+  setTimeout(() => ((root.innerHTML = ''), setTimeout(nextAlert, 500)), 6000);
+}
+
+// ---- timer/countdown: state from the app, ticking here
+let timers: { timer: { start: number | null; acc: number }; countdown: { label: string; end: number | null } } | null = null;
+setInterval(() => {
+  if (type !== 'timer' || !timers) return;
+  const { timer, countdown } = timers;
+  const elapsed = timer.acc + (timer.start ? Date.now() - timer.start : 0);
+  root.innerHTML =
+    (countdown.end ? `<div class="clock"><small>${esc(countdown.label)}</small>${clock(countdown.end - Date.now())}</div>` : '') +
+    (timer.start || timer.acc ? `<div class="clock">${clock(elapsed)}</div>` : '');
+}, 250);
+
+// ---- wheel: the app picks the winner, the overlay animates to it
+function spin(entries: string[], winner: number) {
+  root.innerHTML = '<canvas width="600" height="640"></canvas><div class="winner"></div>';
+  const cv = root.querySelector('canvas')!;
+  const ctx = cv.getContext('2d')!;
+  const a = (2 * Math.PI) / entries.length;
+  const target = -Math.PI / 2 - (winner + 0.5) * a + 2 * Math.PI * 6;
+  const t0 = performance.now();
+  const draw = (r: number) => {
+    ctx.clearRect(0, 0, 600, 640);
+    entries.forEach((e, i) => {
+      ctx.beginPath();
+      ctx.moveTo(300, 320);
+      ctx.arc(300, 320, 290, r + i * a, r + (i + 1) * a);
+      ctx.fillStyle = `hsl(${(i * 360) / entries.length} 70% 55%)`;
+      ctx.fill();
+      ctx.save();
+      ctx.translate(300, 320);
+      ctx.rotate(r + (i + 0.5) * a);
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 20px system-ui';
+      ctx.textAlign = 'right';
+      ctx.fillText(e.slice(0, 20), 270, 7);
+      ctx.restore();
+    });
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(285, 0);
+    ctx.lineTo(315, 0);
+    ctx.lineTo(300, 40);
+    ctx.fill();
+  };
+  const frame = (now: number) => {
+    const p = Math.min(1, (now - t0) / 5000);
+    draw(target * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(frame);
+    else root.querySelector('.winner')!.textContent = entries[winner];
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---- credits: scroll once
+function credits(sections: { title: string; names: string[] }[]) {
+  root.innerHTML = `<div class="roll">${sections
+    .filter((s) => s.names.length)
+    .map((s) => `<h2>${esc(s.title)}</h2>${s.names.map((n) => `<p>${esc(n)}</p>`).join('')}`)
+    .join('')}</div>`;
+  const roll = root.querySelector<HTMLElement>('.roll')!;
+  const secs = Math.max(15, roll.offsetHeight / 60);
+  roll.animate([{ transform: 'translateY(100vh)' }, { transform: 'translateY(-100%)' }], { duration: secs * 1000, easing: 'linear', fill: 'forwards' });
+}
+
+const handlers: Record<string, (d: any) => void> = {
+  alerts: (d) => (alertQueue.push(d.text), alertBusy || nextAlert()),
+  chat: (d: ChatLine) => {
+    root.insertAdjacentHTML('beforeend', `<div class="line">${line(d)}</div>`);
+    while (root.children.length > 15) root.firstElementChild!.remove();
+  },
+  pin: (d: ChatLine | null) => (root.innerHTML = d ? `<div class="pin">${line(d)}</div>` : ''),
+  timer: (d) => (timers = d),
+  wheel: (d) => spin(d.entries, d.winner),
+  credits: (d) => credits(d.sections),
+};
+
+function connect() {
+  const ws = new WebSocket(`ws://127.0.0.1:${q.get('port') ?? '3737'}`);
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === type) handlers[type]?.(m.data);
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+connect();

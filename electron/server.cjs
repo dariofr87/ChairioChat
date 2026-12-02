@@ -1,0 +1,40 @@
+// Local server for OBS (127.0.0.1 only): serves overlay pages from dist/ and relays messages between the app and overlays.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { WebSocketServer } = require('ws');
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+
+function startServer(port, root) {
+  const retained = new Map(); // last message per type, sent to overlays that connect later
+  const server = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p === '/') p = '/overlay.html';
+    const file = path.join(root, path.normalize(p));
+    if (!file.startsWith(root)) return res.writeHead(404).end();
+    fs.readFile(file, (err, data) => {
+      if (err) return res.writeHead(404).end();
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(data);
+    });
+  });
+  const wss = new WebSocketServer({ server });
+  wss.on('connection', (ws) => {
+    for (const m of retained.values()) ws.send(m);
+    ws.on('message', (raw) => {
+      const s = raw.toString();
+      let msg;
+      try {
+        msg = JSON.parse(s);
+      } catch {
+        return;
+      }
+      if (msg.retain) retained.set(msg.type, s);
+      for (const c of wss.clients) if (c !== ws && c.readyState === 1) c.send(s);
+    });
+  });
+  server.on('error', (e) => console.error(`Overlay server could not start on port ${port}:`, e.message));
+  server.listen(port, '127.0.0.1');
+}
+
+module.exports = { startServer };

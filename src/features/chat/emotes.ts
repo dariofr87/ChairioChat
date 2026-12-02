@@ -1,0 +1,84 @@
+// Emotes and badges: loads BTTV/FFZ/7TV + Twitch badges, and splits message text into renderable parts.
+import { helix } from '../../twitch/helix';
+
+export const emoteMap = new Map<string, string>(); // third-party emote name -> image URL
+export const badgeMap = new Map<string, { url: string; title: string }>(); // "set/version" -> image
+
+export type Part = { t: 'text' | 'emote' | 'link' | 'mention'; v: string; url?: string };
+
+const json = async (url: string) => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url);
+  return r.json();
+};
+const add = (name: string, url: string) => emoteMap.set(name, url);
+const bttv = (e: any) => add(e.code, `https://cdn.betterttv.net/emote/${e.id}/1x.webp`);
+const ffz = (sets: any) => Object.values(sets ?? {}).forEach((s: any) => s.emoticons.forEach((e: any) => add(e.name, e.urls['1'])));
+const seventv = (e: any) => add(e.name, `https:${e.data.host.url}/1x.webp`);
+
+/** Global emotes, then the channel's on top. Failures are ignored: chat still works without them. */
+export async function loadEmotes(channelId: string) {
+  emoteMap.clear();
+  await Promise.allSettled([
+    json('https://api.betterttv.net/3/cached/emotes/global').then((d) => d.forEach(bttv)),
+    json('https://api.frankerfacez.com/v1/set/global').then((d) => ffz(d.sets)),
+    json('https://7tv.io/v3/emote-sets/global').then((d) => d.emotes.forEach(seventv)),
+  ]);
+  await Promise.allSettled([
+    json(`https://api.betterttv.net/3/cached/users/twitch/${channelId}`).then((d) => [...d.channelEmotes, ...d.sharedEmotes].forEach(bttv)),
+    json(`https://api.frankerfacez.com/v1/room/id/${channelId}`).then((d) => ffz(d.sets)),
+    json(`https://7tv.io/v3/users/twitch/${channelId}`).then((d) => d.emote_set?.emotes.forEach(seventv)),
+  ]);
+}
+
+/** Needs login (Helix). Channel badges (sub tiers, bits) override global ones. */
+export async function loadBadges(channelId: string) {
+  badgeMap.clear();
+  for (const path of ['/chat/badges/global', `/chat/badges?broadcaster_id=${channelId}`]) {
+    try {
+      for (const s of (await helix(path)).data)
+        for (const v of s.versions) badgeMap.set(`${s.set_id}/${v.id}`, { url: v.image_url_1x, title: v.title });
+    } catch {
+      /* no badges is fine */
+    }
+  }
+}
+
+/** Twitch emote positions are in code points, not UTF-16 units, hence Array.from. */
+export function tokenize(text: string, emotesTag = ''): Part[] {
+  const chars = Array.from(text);
+  const ranges: [number, number, string][] = [];
+  for (const e of emotesTag.split('/').filter(Boolean)) {
+    const [id, pos] = e.split(':');
+    for (const r of pos.split(',')) {
+      const [a, b] = r.split('-').map(Number);
+      ranges.push([a, b, id]);
+    }
+  }
+  ranges.sort((x, y) => x[0] - y[0]);
+  const out: Part[] = [];
+  let i = 0;
+  for (const [a, b, id] of ranges) {
+    if (a < i) continue;
+    words(chars.slice(i, a).join(''), out);
+    out.push({ t: 'emote', v: chars.slice(a, b + 1).join(''), url: `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/1.0` });
+    i = b + 1;
+  }
+  words(chars.slice(i).join(''), out);
+  return out;
+}
+
+function words(s: string, out: Part[]) {
+  for (const w of s.split(/(\s+)/)) {
+    if (!w) continue;
+    const url = emoteMap.get(w);
+    if (url) out.push({ t: 'emote', v: w, url });
+    else if (/^https?:\/\/\S+$/i.test(w)) out.push({ t: 'link', v: w });
+    else if (/^@\w+/.test(w)) out.push({ t: 'mention', v: w });
+    else {
+      const last = out[out.length - 1];
+      if (last?.t === 'text') last.v += w;
+      else out.push({ t: 'text', v: w });
+    }
+  }
+}

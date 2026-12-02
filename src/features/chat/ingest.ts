@@ -1,0 +1,62 @@
+// Turns parsed IRC messages into chat store updates and session state.
+import type { IrcMsg } from '../../twitch/irc';
+import { useSession } from '../../session';
+import { useChat } from './store';
+import { addUsernotice } from '../alerts/alerts';
+import { countChatter, credit } from '../stream/stats';
+
+export function ingest(m: IrcMsg) {
+  const chat = useChat.getState();
+  const t = m.tags;
+  switch (m.command) {
+    case 'PRIVMSG': {
+      let text = m.params[1] ?? '';
+      const me = text.match(/^\x01ACTION (.*)\x01$/);
+      if (me) text = me[1];
+      const login = m.prefix.split('!')[0];
+      countChatter(login, t['display-name'] || login);
+      if (t.bits) credit('Cheers', t['display-name'] || login);
+      chat.add({
+        kind: 'msg',
+        id: t.id,
+        ts: Number(t['tmi-sent-ts']) || Date.now(),
+        text,
+        login,
+        name: t['display-name'] || login,
+        color: t.color,
+        badges: t.badges,
+        emotes: t.emotes,
+        action: !!me,
+        first: t['first-msg'] === '1',
+        returning: t['returning-chatter'] === '1',
+        bits: Number(t.bits) || undefined,
+        reply: t['reply-parent-display-name'] ? { name: t['reply-parent-display-name'], text: t['reply-parent-msg-body'] } : undefined,
+      });
+      break;
+    }
+    case 'USERNOTICE':
+      addUsernotice(m);
+      break;
+    case 'CLEARMSG':
+      chat.markDeleted(t['target-msg-id']);
+      break;
+    case 'CLEARCHAT': {
+      const user = m.params[1];
+      if (user) chat.deleteUser(user);
+      else chat.deleteAll();
+      if (useSession.getState().modLog) break; // EventSub reports it with the mod's name
+      const secs = t['ban-duration'];
+      chat.notice(!user ? 'Chat was cleared.' : secs ? `${user} was timed out for ${secs}s.` : `${user} was banned.`, 'mod');
+      break;
+    }
+    case 'ROOMSTATE':
+      if (t['room-id']) useSession.setState({ roomId: t['room-id'] });
+      break;
+    case 'USERSTATE':
+      useSession.setState({ isMod: /(^|,)(moderator|broadcaster)\//.test(t.badges ?? '') });
+      break;
+    case 'NOTICE':
+      chat.notice(m.params[1] ?? '');
+      break;
+  }
+}

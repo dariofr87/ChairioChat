@@ -1,0 +1,77 @@
+// One chat line: badges, name, emotes, highlight, and hover actions (reply / delete / timeout / ban).
+import { memo } from 'react';
+import { useSettings, type Settings } from '../../settings';
+import { useSession } from '../../session';
+import { tokenize, badgeMap, type Part } from './emotes';
+import { run } from './commands';
+import type { ChatMsg } from './store';
+import { pin } from '../overlays/bridge';
+
+const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+export function highlight(m: ChatMsg, s: Settings, me?: string): string {
+  if (m.kind !== 'msg') return '';
+  if (s.highlightMentions && me && new RegExp(`(^|\\W)@?${me}(\\W|$)`, 'i').test(m.text)) return 'hl-mention';
+  const t = m.text.toLowerCase();
+  const kws = s.keywords.split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
+  if (kws.some((k) => t.includes(k))) return 'hl-keyword';
+  if (s.highlightFirst && m.first) return 'hl-first';
+  if (s.highlightReturning && m.returning) return 'hl-returning';
+  return '';
+}
+
+function Text({ text, emotes, parts }: { text: string; emotes?: string; parts?: Part[] }) {
+  return (parts ?? tokenize(text, emotes)).map((p, i) =>
+    p.t === 'emote' ? <img key={i} className="emote" src={p.url} alt={p.v} title={p.v} />
+    : p.t === 'link' ? <a key={i} href={p.v} target="_blank" rel="noreferrer">{p.v}</a>
+    : p.t === 'mention' ? <b key={i} className="mention">{p.v}</b>
+    : <span key={i}>{p.v}</span>,
+  );
+}
+
+export const Message = memo(function Message({ m }: { m: ChatMsg }) {
+  const s = useSettings();
+  const me = useSession((x) => x.auth?.login);
+  const isMod = useSession((x) => x.isMod);
+
+  if (m.kind !== 'msg')
+    return (
+      <div className={`line ${m.kind}`}>
+        {s.timestamps && <time>{time(m.ts)}</time>}
+        <Text text={m.text} />
+        {m.raid && isMod && <button className="inline" onClick={() => run(`/shoutout ${m.raid}`)}>Shoutout {m.raid}</button>}
+      </div>
+    );
+
+  const hl = m.bits && s.alertBits ? 'hl-bits' : highlight(m, s, me);
+  const twitch = !m.platform;
+  const canMod = twitch && isMod && m.login && m.login !== me && m.login !== 'you';
+  return (
+    <div className={`line msg ${hl} ${m.deleted ? 'deleted' : ''}`}>
+      {m.reply && <div className="reply-ctx">↪ @{m.reply.name}: {m.reply.text}</div>}
+      {s.timestamps && <time>{time(m.ts)}</time>}
+      {s.showBadges &&
+        m.badges?.split(',').map((b) => {
+          const img = badgeMap.get(b);
+          return img && <img key={b} className="badge" src={img.url} alt={img.title} title={img.title} />;
+        })}
+      {m.platform && <span className={`platform ${m.platform}`}>{m.platform === 'kick' ? 'K' : 'YT'}</span>}
+      <b className="name" style={{ color: s.nameColors && m.color ? m.color : undefined }}>{m.name}</b>
+      {m.action ? ' ' : ': '}
+      {m.bits && <b className="bits">{m.bits} bits </b>}
+      <span className={m.action ? 'action' : ''}>
+        <Text text={m.text} emotes={m.emotes} parts={m.parts} />
+      </span>
+      {m.deleted && <em className="tag"> (deleted)</em>}
+      {!m.deleted && m.login !== 'you' && (
+        <span className="actions">
+          {twitch && <button title="Reply" onClick={() => useSession.setState({ replyTo: { id: m.id, name: m.name! } })}>↩</button>}
+          <button title="Pin to overlay" onClick={() => pin(m)}>📌</button>
+          {canMod && <button title="Delete message" onClick={() => run(`/delete ${m.id}`)}>🗑</button>}
+          {canMod && <button title="Timeout 10 min" onClick={() => run(`/timeout ${m.login} 600`)}>⏱</button>}
+          {canMod && <button title="Ban" onClick={() => run(`/ban ${m.login}`)}>⛔</button>}
+        </span>
+      )}
+    </div>
+  );
+});

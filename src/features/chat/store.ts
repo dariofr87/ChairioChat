@@ -1,0 +1,54 @@
+// Chat message list (capped). Messages are replaced, never mutated, so React re-renders them.
+import { create } from 'zustand';
+import type { Part } from './emotes';
+
+export type ChatMsg = {
+  seq: number; // increasing per message, used for pause-on-hover
+  id: string;
+  kind: 'msg' | 'notice' | 'mod' | 'alert';
+  ts: number;
+  text: string;
+  login?: string;
+  name?: string;
+  color?: string;
+  badges?: string; // raw IRC tag, e.g. "moderator/1,subscriber/12"
+  emotes?: string; // raw IRC tag, e.g. "25:0-4"
+  action?: boolean;
+  first?: boolean;
+  returning?: boolean;
+  reply?: { name: string; text: string };
+  deleted?: boolean;
+  bits?: number;
+  raid?: string; // raider login, for the shoutout button
+  platform?: 'kick' | 'youtube'; // unset = Twitch
+  parts?: Part[]; // pre-split text (other platforms); Twitch messages are split at render
+};
+
+const MAX = 500;
+let seq = 0;
+
+type Chat = {
+  messages: ChatMsg[];
+  add: (m: Omit<ChatMsg, 'seq' | 'id' | 'ts'> & Partial<Pick<ChatMsg, 'id' | 'ts'>>) => void;
+  notice: (text: string, kind?: 'notice' | 'mod') => void;
+  markDeleted: (id: string) => void;
+  deleteUser: (login: string) => void;
+  deleteAll: () => void;
+  reset: () => void;
+};
+
+const mark = (list: ChatMsg[], hit: (m: ChatMsg) => boolean) =>
+  list.map((m) => (m.kind === 'msg' && hit(m) ? { ...m, deleted: true } : m));
+
+export const useChat = create<Chat>((set, get) => ({
+  messages: [],
+  add: (m) =>
+    set((s) => ({
+      messages: [...s.messages.slice(-(MAX - 1)), { id: crypto.randomUUID(), ts: Date.now(), ...m, seq: ++seq }],
+    })),
+  notice: (text, kind = 'notice') => get().add({ kind, text }),
+  markDeleted: (id) => set((s) => ({ messages: mark(s.messages, (m) => m.id === id) })),
+  deleteUser: (login) => set((s) => ({ messages: mark(s.messages, (m) => m.login === login.toLowerCase()) })),
+  deleteAll: () => set((s) => ({ messages: mark(s.messages, () => true) })),
+  reset: () => set({ messages: [] }),
+}));
