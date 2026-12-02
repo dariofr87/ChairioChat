@@ -16,6 +16,7 @@ export type ChatMsg = {
   action?: boolean;
   first?: boolean;
   returning?: boolean;
+  hello?: boolean; // first message today (see hello.ts)
   reply?: { name: string; text: string };
   deleted?: boolean;
   bits?: number;

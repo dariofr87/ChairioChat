@@ -20,12 +20,17 @@ import { startKick } from './features/kick/kick';
 import { startYouTube } from './features/youtube/youtube';
 import { startStreamElements, startStreamlabs } from './features/donations/donations';
 import { useConnection } from './useConnection';
+import { StatusBar } from './features/stream/StatusBar';
+import { refreshLive } from './features/stream/stats';
+import type { ChatMsg } from './features/chat/store';
+
+const isEvent = (m: ChatMsg) => m.kind === 'alert' || m.kind === 'mod';
 
 type PanelId = NonNullable<ReturnType<typeof useSession.getState>['panel']>;
 
 export function App() {
   const { channel, status, roomId, isMod, demo, auth, panel } = useSession();
-  const { theme, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
+  const { theme, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
   const [input, setInput] = useState('');
   const broadcaster = !!auth && auth.userId === roomId;
 
@@ -51,6 +56,15 @@ export function App() {
     if (auth) loadBadges(roomId);
     if (auth && isMod) startChannelEvents();
   }, [roomId, isMod, !!auth]);
+
+  // Viewer count for the status bar, every minute.
+  useEffect(() => {
+    if (!auth || !roomId) return;
+    const tick = () => refreshLive(roomId).catch(() => {});
+    tick();
+    const t = setInterval(tick, 60_000);
+    return () => clearInterval(t);
+  }, [!!auth, roomId]);
 
   // Other platforms and donations: connected while their settings are filled in.
   useConnection(kickChannel ? () => startKick(kickChannel) : null, [kickChannel]);
@@ -80,7 +94,10 @@ export function App() {
         <div className="chat-col">
           <HypeBanner />
           <PinnedBar />
-          <ChatView />
+          <div className="columns">
+            <ChatView show={splitEvents ? (m) => !isEvent(m) : undefined} />
+            {splitEvents && <ChatView show={isEvent} className="events" empty="Alerts, raids, subs and mod actions show here." />}
+          </div>
         </div>
         {panel === 'settings' && <SettingsPanel />}
         {panel === 'stream' && <StreamPanel />}
@@ -90,6 +107,7 @@ export function App() {
         {panel === 'obs' && <ObsPanel />}
       </main>
       <Composer />
+      <StatusBar />
     </div>
   );
 }

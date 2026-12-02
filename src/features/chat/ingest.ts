@@ -4,6 +4,7 @@ import { useSession } from '../../session';
 import { useChat } from './store';
 import { addUsernotice } from '../alerts/alerts';
 import { countChatter, credit } from '../stream/stats';
+import { isFirstToday } from './hello';
 
 export function ingest(m: IrcMsg) {
   const chat = useChat.getState();
@@ -29,6 +30,7 @@ export function ingest(m: IrcMsg) {
         action: !!me,
         first: t['first-msg'] === '1',
         returning: t['returning-chatter'] === '1',
+        hello: isFirstToday(m.params[0], login),
         bits: Number(t.bits) || undefined,
         reply: t['reply-parent-display-name'] ? { name: t['reply-parent-display-name'], text: t['reply-parent-msg-body'] } : undefined,
       });

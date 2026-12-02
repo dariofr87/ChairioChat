@@ -3,9 +3,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useChat } from './store';
 import { useSettings } from '../../settings';
 import { Message } from './Message';
+import type { ChatMsg } from './store';
 
-export function ChatView() {
-  const messages = useChat((s) => s.messages);
+type Props = { show?: (m: ChatMsg) => boolean; empty?: string; className?: string };
+
+export function ChatView({ show, empty = 'Waiting for messages…', className = '' }: Props) {
+  const all = useChat((s) => s.messages);
+  const messages = show ? all.filter(show) : all;
   const pauseOnHover = useSettings((s) => s.pauseOnHover);
   const fontSize = useSettings((s) => s.fontSize);
   const [pausedAt, setPausedAt] = useState<number | null>(null); // last visible seq while paused
@@ -20,7 +24,7 @@ export function ChatView() {
   }, [shown, pausedAt]);
 
   return (
-    <div className="chat">
+    <div className={`chat ${className}`}>
       <div
         className="list"
         ref={list}
@@ -28,7 +32,7 @@ export function ChatView() {
         onMouseEnter={() => pauseOnHover && setPausedAt(messages.at(-1)?.seq ?? 0)}
         onMouseLeave={() => setPausedAt(null)}
       >
-        {shown.length === 0 && <div className="empty">Waiting for messages…</div>}
+        {shown.length === 0 && <div className="empty">{empty}</div>}
         {shown.map((m) => <Message key={m.seq} m={m} />)}
       </div>
       {pausedAt !== null && (

@@ -1,13 +1,13 @@
 /* Theme tokens: dark is the default, light overrides. Features style with these vars only. */
 :root {
   --bg: #121318; --panel: #1b1d24; --line: #2a2d38; --fg: #e6e7ee; --muted: #8b8fa3; --name: #c9b8ff;
-  --accent: #8f6cff; --mention: #4a2340; --keyword: #3d3218; --first: #183a2b; --returning: #182c45; --mod: #b4b7c9; --alert: #2b2250; --bits: #3a2a12;
+  --accent: #8f6cff; --mention: #4a2340; --keyword: #3d3218; --first: #183a2b; --returning: #182c45; --mod: #b4b7c9; --alert: #2b2250; --bits: #3a2a12; --row-alt: #171920; --hello: #1d3324;
   --danger: #e5534b;
   color-scheme: dark;
 }
 :root[data-theme='light'] {
   --bg: #f6f6f9; --panel: #ffffff; --line: #dfe1e8; --fg: #1d1f27; --muted: #626679; --name: #5a3fd1;
-  --accent: #6b46f0; --mention: #fbe0ee; --keyword: #fbf0d2; --first: #dcf3e6; --returning: #dde9fb; --mod: #4f5366; --alert: #ece6ff; --bits: #fdecd2;
+  --accent: #6b46f0; --mention: #fbe0ee; --keyword: #fbf0d2; --first: #dcf3e6; --returning: #dde9fb; --mod: #4f5366; --alert: #ece6ff; --bits: #fdecd2; --row-alt: #eef0f5; --hello: #e3f5e8;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -35,7 +35,8 @@ main { flex: 1; display: flex; min-height: 0; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; min-width: 0; position: relative; }
 .list { flex: 1; overflow-y: auto; padding: 6px 0; }
 .empty { color: var(--muted); padding: 16px; }
-.line { padding: 3px 10px; position: relative; overflow-wrap: anywhere; }
+.line { padding: 7px 12px; position: relative; overflow-wrap: anywhere; line-height: 1.5; border-bottom: 1px solid var(--line); }
+.list .line.msg:nth-child(even) { background: var(--row-alt); }
 .line time { color: var(--muted); font-size: .85em; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .line.notice { color: var(--muted); font-style: italic; }
 .line.mod { color: var(--mod); font-size: .92em; border-left: 3px solid var(--danger); }
@@ -49,9 +50,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .hl-keyword { background: var(--keyword); }
 .hl-first { background: var(--first); }
 .hl-returning { background: var(--returning); }
-.hl-first::after { content: 'first message'; }
-.hl-returning::after { content: 'returning'; }
-.hl-first::after, .hl-returning::after { font-size: 11px; color: var(--muted); margin-left: 6px; text-transform: uppercase; letter-spacing: .04em; }
+.hl-hello { background: var(--hello); }
 .deleted > span, .deleted .emote { opacity: .45; text-decoration: line-through; }
 .tag { color: var(--muted); font-size: .85em; }
 .actions { position: absolute; right: 6px; top: 1px; display: none; gap: 2px; }
@@ -107,3 +106,28 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 12px; }
 .platform { font-size: 10px; font-weight: 700; border-radius: 3px; padding: 0 3px; margin-right: 4px; color: #fff; vertical-align: .1em; }
 .platform.kick { background: #2a9d3f; }
 .platform.youtube { background: #d93025; }
+
+/* Highlighted messages as bordered cards */
+.list .line[class*='hl-'] { margin: 4px 6px; border: 1px solid var(--accent); border-radius: 8px; }
+.list .line.hl-first { border-color: #3fb950; }
+.list .line.hl-hello { border-color: #2ea043; }
+.list .line.hl-returning { border-color: #4c8dff; }
+.list .line.hl-keyword, .list .line.hl-bits { border-color: #d29922; }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 4px; margin-right: 5px; vertical-align: .1em; color: #fff; }
+.chip.first { background: #2f9e52; }
+.chip.hello { background: #217a3d; }
+.chip.returning { background: #3a6fd8; }
+
+/* Two columns: chat + events. Stacked when the window is narrow. */
+.columns { flex: 1; display: flex; min-height: 0; }
+.columns > .chat { flex: 3; }
+.columns > .events { flex: 2; border-left: 1px solid var(--line); background: var(--bg); }
+.events .line { margin: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.events .line.alert { background: var(--alert); }
+@media (max-width: 700px) {
+  .columns { flex-direction: column; }
+  .columns > .events { flex: 0 0 35%; border-left: 0; border-top: 1px solid var(--line); }
+}
+
+.statusbar { display: flex; gap: 12px; padding: 4px 10px; font-size: 12px; border-top: 1px solid var(--line); background: var(--panel); }
+.live-dot { color: #e5534b; }

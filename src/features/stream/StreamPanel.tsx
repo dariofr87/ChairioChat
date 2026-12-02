@@ -17,11 +17,9 @@ export function StreamPanel() {
 
   useEffect(() => {
     if (!auth || !roomId) return;
-    const tick = () => attempt(() => refreshLive(roomId)).then(setErr);
-    tick();
-    const t = setInterval(tick, 60_000);
+    attempt(() => refreshLive(roomId)).then(setErr); // App refreshes every minute; this shows errors here
     const c = setInterval(() => setNow(Date.now()), 30_000);
-    return () => (clearInterval(t), clearInterval(c));
+    return () => clearInterval(c);
   }, [auth?.userId, roomId]);
 
   const broadcaster = !!auth && auth.userId === roomId;

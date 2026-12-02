@@ -109,3 +109,13 @@ describe('phase 3-4 helpers', () => {
     expect(clock(3_725_000)).toBe('1:02:05');
   });
 });
+
+import { isFirstToday } from './features/chat/hello';
+describe('first message of the day', () => {
+  it('is true once per chatter per channel per day', () => {
+    expect(isFirstToday('#a', 'bob', 'day1')).toBe(true);
+    expect(isFirstToday('#a', 'bob', 'day1')).toBe(false);
+    expect(isFirstToday('#b', 'bob', 'day1')).toBe(true);
+    expect(isFirstToday('#a', 'bob', 'day2')).toBe(true);
+  });
+});

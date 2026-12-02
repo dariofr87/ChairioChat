@@ -17,7 +17,7 @@ app.whenReady().then(() => {
   });
 
   const win = new BrowserWindow({
-    width: 480,
+    width: 1000,
     height: 820,
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false },

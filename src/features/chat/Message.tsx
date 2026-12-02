@@ -16,6 +16,7 @@ export function highlight(m: ChatMsg, s: Settings, me?: string): string {
   const kws = s.keywords.split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
   if (kws.some((k) => t.includes(k))) return 'hl-keyword';
   if (s.highlightFirst && m.first) return 'hl-first';
+  if (s.highlightHello && m.hello) return 'hl-hello';
   if (s.highlightReturning && m.returning) return 'hl-returning';
   return '';
 }
@@ -56,6 +57,9 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
           return img && <img key={b} className="badge" src={img.url} alt={img.title} title={img.title} />;
         })}
       {m.platform && <span className={`platform ${m.platform}`}>{m.platform === 'kick' ? 'K' : 'YT'}</span>}
+      {m.first && <span className="chip first">1st</span>}
+      {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
+      {m.returning && <span className="chip returning">returning</span>}
       <b className="name" style={{ color: s.nameColors && m.color ? m.color : undefined }}>{m.name}</b>
       {m.action ? ' ' : ': '}
       {m.bits && <b className="bits">{m.bits} bits </b>}
