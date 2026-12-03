@@ -9,13 +9,14 @@ import { useStats } from '../stream/stats';
 import { run } from '../chat/commands';
 import { duration } from '../../clock';
 import { useBotAccount, sendAsBot, botLogin } from './account';
+import { useQuotes, quoteCommand, importQuotes, QUOTE_COMMANDS } from './quotes';
 
 export type Level = 'everyone' | 'sub' | 'vip' | 'mod' | 'broadcaster';
 export type Cmd = { trigger: string; aliases: string[]; reply: string; level: Level; cooldown: number; userCooldown: number; enabled: boolean; warn?: string };
 export type Timer = { messages: string[]; every: number; lines: number; enabled: boolean };
-type Bot = { enabled: boolean; onlyLive: boolean; commands: Cmd[]; timers: Timer[]; counts: Record<string, number> };
+type Bot = { enabled: boolean; onlyLive: boolean; modsEdit: boolean; commands: Cmd[]; timers: Timer[]; counts: Record<string, number> };
 
-export const useBot = create<Bot>()(persist((): Bot => ({ enabled: true, onlyLive: true, commands: [], timers: [], counts: {} }), { name: 'bot' }));
+export const useBot = create<Bot>()(persist((): Bot => ({ enabled: true, onlyLive: true, modsEdit: true, commands: [], timers: [], counts: {} }), { name: 'bot' }));
 
 export const newCmd = (): Cmd => ({ trigger: '', aliases: [], reply: '', level: 'everyone', cooldown: 10, userCooldown: 0, enabled: true });
 export const newTimer = (): Timer => ({ messages: [''], every: 20, lines: 5, enabled: true });
@@ -94,6 +95,35 @@ export async function say(text: string, replyTo?: string) {
   );
 }
 
+const MANAGE = ['cmd', 'command', 'commands', 'addcom', 'editcom', 'delcom'];
+/** Mods editing commands from chat, StreamElements style: !cmd add|edit|remove <name> <reply> (also !addcom/!editcom/!delcom). */
+export function manageCommand(t: string, args: string[]): string {
+  let [sub, name, ...rest] = t === 'addcom' ? ['add', ...args] : t === 'editcom' ? ['edit', ...args] : t === 'delcom' ? ['remove', ...args] : args;
+  sub = sub?.toLowerCase();
+  name = name?.replace(/^!/, '').toLowerCase();
+  const usage = 'Usage: !cmd add|edit|remove <name> <reply>';
+  if (!name || !['add', 'edit', 'remove', 'delete', 'del'].includes(sub)) return usage;
+  const { commands } = useBot.getState();
+  const i = commands.findIndex((c) => c.trigger.toLowerCase() === name || c.aliases.some((a) => a.toLowerCase() === name));
+  if (sub === 'remove' || sub === 'delete' || sub === 'del') {
+    if (i < 0) return `There is no !${name}.`;
+    useBot.setState({ commands: commands.filter((_, j) => j !== i) });
+    return `Command !${name} removed.`;
+  }
+  const reply = rest.join(' ').trim();
+  if (!reply) return usage;
+  // A reply starting with / would run as a Twitch command from the broadcaster's account (/mod, /ban...): not from chat.
+  if (/^[/.]/.test(reply)) return 'Replies added from chat cannot start with / or .';
+  if (sub === 'add') {
+    if (i >= 0 || MANAGE.includes(name) || QUOTE_COMMANDS.includes(name)) return `!${name} already exists.`;
+    useBot.setState({ commands: [...commands, { ...newCmd(), trigger: name, reply }] });
+    return `Command !${name} added.`;
+  }
+  if (i < 0) return `There is no !${name}.`;
+  useBot.setState({ commands: commands.map((c, j) => (j === i ? { ...c, reply, warn: undefined } : c)) });
+  return `Command !${name} updated.`;
+}
+
 const lastUse = new Map<string, number>(); // "trigger" and "trigger:user" -> time
 let linesSince: number[] = []; // per timer: chat lines since it last posted
 let lastPost: number[] = [];
@@ -107,9 +137,19 @@ export function handle(m: { login: string; name: string; text: string; badges?: 
   const [first, ...args] = m.text.slice(1).trim().split(/\s+/);
   const t = first?.toLowerCase();
   const bot = useBot.getState();
-  const cmd = bot.commands.find((c) => c.enabled && (c.trigger.toLowerCase() === t || c.aliases.some((a) => a.toLowerCase() === t)));
-  if (!cmd) return;
   const lvl = m.self ? 4 : rank(m.badges);
+  if (MANAGE.includes(t) && lvl >= 3 && bot.modsEdit) return void say(manageCommand(t, args), m.id);
+  const cmd = bot.commands.find((c) => c.enabled && (c.trigger.toLowerCase() === t || c.aliases.some((a) => a.toLowerCase() === t)));
+  if (!cmd) {
+    // Built-in quotes (a custom command with the same name wins). Reading has a 5s cooldown for viewers.
+    if (!useQuotes.getState().enabled || !QUOTE_COMMANDS.includes(t)) return;
+    const now = Date.now();
+    if (lvl < 3 && now - (lastUse.get('quote') ?? 0) < 5000) return;
+    const reply = quoteCommand(t, args, { user: m.name, lvl, game: useStats.getState().live?.game });
+    if (!reply) return;
+    lastUse.set('quote', now);
+    return void say(reply, m.id);
+  }
   if (lvl < RANK[cmd.level]) return;
   const now = Date.now();
   const key = cmd.trigger.toLowerCase();
@@ -177,13 +217,18 @@ const DEMO_SE = {
     { command: 'hug', reply: '${user} hugs ${touser} (${count} hugs so far)', accessLevel: 100, cooldown: { global: 5, user: 0 }, enabled: true },
     { command: 'followage', reply: '${user} has followed for ${user.time_following}', accessLevel: 100, cooldown: { global: 5, user: 0 }, enabled: true },
   ],
+  quotes: [
+    { id: 1, message: 'I am NOT tilted', username: 'ModMarta', createdAt: '2025-03-12T20:00:00Z' },
+    { id: 2, message: 'one more game then bed', username: 'pixel_wren', createdAt: '2025-06-01T23:10:00Z' },
+    { id: 4, message: 'that was 100% intended', username: 'ModMarta', createdAt: '2025-11-20T19:30:00Z' },
+  ],
   timers: [{ name: 'socials', enabled: true, chatLines: 3, messages: ['Follow on X: @example', 'Discord: !discord'], online: { enabled: true, interval: 20 } }],
 };
 
 /** Imports your custom StreamElements commands and timers (by trigger: existing ones with the same name are replaced). */
 export async function importStreamElements(jwt: string) {
-  let commands: any[], timers: any[];
-  if (useSession.getState().demo && !jwt) ({ commands, timers } = DEMO_SE);
+  let commands: any[], timers: any[], quotes: any[] | null;
+  if (useSession.getState().demo && !jwt) ({ commands, timers, quotes } = DEMO_SE);
   else {
     if (!jwt) throw new Error('Paste your StreamElements JWT token in Settings → Donations first.');
     const get = async (path: string) => {
@@ -194,6 +239,8 @@ export async function importStreamElements(jwt: string) {
     const me = await get('/channels/me');
     commands = await get(`/bot/commands/${me._id}`);
     timers = await get(`/bot/timers/${me._id}`).catch(() => []);
+    // Quotes: the response shape isn't documented, so accept a list or a list inside an object.
+    quotes = await get(`/bot/quotes/${me._id}`).then((d) => (Array.isArray(d) ? d : d.quotes ?? d.docs ?? d.data ?? []), () => null);
   }
   const imported = commands.map(fromSE).filter((c) => c.trigger);
   const bot = useBot.getState();
@@ -202,5 +249,5 @@ export async function importStreamElements(jwt: string) {
     commands: [...bot.commands.filter((c) => !names.has(c.trigger.toLowerCase())), ...imported],
     timers: [...bot.timers, ...timers.map(timerFromSE).filter((t) => t.messages.some((m) => m.trim()))],
   });
-  return { commands: imported.length, timers: timers.length, flagged: imported.filter((c) => c.warn).length };
+  return { commands: imported.length, timers: timers.length, flagged: imported.filter((c) => c.warn).length, quotes: quotes ? importQuotes(quotes) : null };
 }

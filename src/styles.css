@@ -283,6 +283,8 @@ button.link:hover { text-decoration: underline; }
 .bot-item.off { opacity: .55; }
 .bot-item summary { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bot-item label:not(.check) { display: flex; flex-direction: column; gap: 3px; }
+.quote-list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.quote-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
 .bot-item label + label, .bot-item .bot-row { margin-top: 6px; }
 .bot-row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
 .bot-row label { flex: 1; min-width: 5rem; }

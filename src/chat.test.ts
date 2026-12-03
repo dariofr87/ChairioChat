@@ -328,3 +328,39 @@ describe('bot account', () => {
     useBotAccount.setState({ account: null });
   });
 });
+
+import { useQuotes, quoteCommand, importQuotes } from './features/bot/quotes';
+import { manageCommand, useBot as botStore } from './features/bot/bot';
+describe('quotes', () => {
+  it('reads, adds, removes, mods only for changes', () => {
+    useQuotes.setState({ enabled: true, quotes: [] });
+    expect(quoteCommand('quote', [], { user: 'v', lvl: 0 })).toBe('There are no quotes yet.');
+    expect(quoteCommand('quote', ['add', 'hi'], { user: 'v', lvl: 0 })).toBeNull();
+    expect(quoteCommand('quote', ['add', 'hello', 'world'], { user: 'm', lvl: 3, game: 'Chess' })).toBe('Quote #1 added.');
+    expect(quoteCommand('addquote', ['second'], { user: 'm', lvl: 3 })).toBe('Quote #2 added.');
+    expect(quoteCommand('quote', ['1'], { user: 'v', lvl: 0 })).toMatch(/^#1: hello world \(Chess, /);
+    expect(quoteCommand('quote', ['world'], { user: 'v', lvl: 0 })).toMatch(/^#1:/);
+    expect(quoteCommand('quote', ['remove', '1'], { user: 'm', lvl: 3 })).toBe('Quote #1 removed.');
+    expect(quoteCommand('quote', ['add', 'third'], { user: 'm', lvl: 3 })).toBe('Quote #3 added.'); // numbers aren't reused
+    expect(quoteCommand('quote', ['9'], { user: 'v', lvl: 0 })).toBe('There is no quote #9.');
+  });
+  it('imports SE quotes tolerantly, same number replaces', () => {
+    useQuotes.setState({ quotes: [{ n: 2, text: 'old', at: 0 }, { n: 7, text: 'mine', at: 0 }] });
+    expect(importQuotes([{ id: 2, message: 'new', username: 'a', createdAt: '2025-01-01' }, { quote: 'no id' }, { foo: 1 }])).toBe(2);
+    expect(useQuotes.getState().quotes.map((q) => [q.n, q.text])).toEqual([[2, 'new'], [7, 'mine'], [8, 'no id']]);
+  });
+});
+describe('mods manage commands', () => {
+  it('add, edit, remove; no slash replies', () => {
+    botStore.setState({ commands: [] });
+    expect(manageCommand('cmd', ['add', '!discord', 'join', 'us'])).toBe('Command !discord added.');
+    expect(botStore.getState().commands[0]).toMatchObject({ trigger: 'discord', reply: 'join us', enabled: true });
+    expect(manageCommand('cmd', ['add', 'discord', 'x'])).toBe('!discord already exists.');
+    expect(manageCommand('editcom', ['discord', 'new', 'link'])).toBe('Command !discord updated.');
+    expect(botStore.getState().commands[0].reply).toBe('new link');
+    expect(manageCommand('cmd', ['add', 'evil', '/mod', 'someone'])).toMatch(/cannot start with/);
+    expect(manageCommand('cmd', ['add', 'quote', 'x'])).toBe('!quote already exists.');
+    expect(manageCommand('delcom', ['discord'])).toBe('Command !discord removed.');
+    expect(manageCommand('cmd', ['nope'])).toMatch(/^Usage/);
+  });
+});

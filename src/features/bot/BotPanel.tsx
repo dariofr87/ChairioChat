@@ -1,10 +1,11 @@
-// Bot panel: on/off, StreamElements import, custom !commands and timed messages (all saved on this computer).
+// Bot panel: on/off, StreamElements import, custom !commands, timed messages and quotes (all saved on this computer).
 import { useRef, useState } from 'react';
 import { Panel, attempt } from '../../Panel';
 import { useSettings } from '../../settings';
 import { useOpen } from '../../useOpen';
 import { useBotAccount, botLoginStart, botLoginFinish } from './account';
 import type { DeviceCode } from '../../twitch/auth';
+import { useQuotes, formatQuote } from './quotes';
 import { useBot, newCmd, newTimer, importStreamElements, unsupported, VARIABLES, type Cmd, type Timer, type Level } from './bot';
 
 const LEVELS: [Level, string][] = [['everyone', 'Everyone'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods'], ['broadcaster', 'Only me']];
@@ -55,7 +56,7 @@ function BotAccount() {
 }
 
 export function BotPanel() {
-  const { enabled, onlyLive, commands, timers } = useBot();
+  const { enabled, onlyLive, modsEdit, commands, timers } = useBot();
   const seToken = useSettings((s) => s.seToken);
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState('');
@@ -64,7 +65,7 @@ export function BotPanel() {
   const setTimer = (i: number, p: Partial<Timer>) => useBot.setState({ timers: timers.map((t, j) => (j === i ? { ...t, ...p } : t)) });
   const doImport = () => attempt(async () => {
     const r = await importStreamElements(seToken);
-    setMsg(`Imported ${r.commands} commands and ${r.timers} timers${r.flagged ? `, ${r.flagged} need a look (marked ⚠)` : ''}. Turn off the StreamElements bot (or those commands) so viewers don't get two answers.`);
+    setMsg(`Imported ${r.commands} commands, ${r.timers} timers${r.quotes === null ? ' (quotes could not be read)' : ` and ${r.quotes} quotes`}${r.flagged ? `, ${r.flagged} need a look (marked ⚠)` : ''}. Turn off the StreamElements bot (or those commands) so viewers don't get two answers.`);
   }).then((e) => e && setMsg(e));
 
   return (
@@ -72,6 +73,7 @@ export function BotPanel() {
       <fieldset>
         <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => useBot.setState({ enabled: e.target.checked })} /> Bot on (answers in your own channel only)</label>
         <label className="check"><input type="checkbox" checked={onlyLive} onChange={(e) => useBot.setState({ onlyLive: e.target.checked })} /> Timers only while live</label>
+        <label className="check"><input type="checkbox" checked={modsEdit} onChange={(e) => useBot.setState({ modsEdit: e.target.checked })} /> Mods can add commands from chat (!cmd add|edit|remove name reply)</label>
         <button onClick={doImport}>Import from StreamElements</button>
         {msg && <small>{msg}</small>}
         <small className="muted">Variables: {VARIABLES.join(' ')}</small>
@@ -121,6 +123,41 @@ export function BotPanel() {
         ))}
         <button onClick={() => (openItem(`t${timers.length}`), useBot.setState({ timers: [...timers, newTimer()] }))}>+ Add timed message</button>
       </fieldset>
+
+      <Quotes />
     </Panel>
+  );
+}
+
+function Quotes() {
+  const { enabled, quotes } = useQuotes();
+  const [text, setText] = useState('');
+  const [find, setFind] = useState('');
+  const add = () => {
+    if (!text.trim()) return;
+    const n = quotes.reduce((m, q) => Math.max(m, q.n), 0) + 1;
+    useQuotes.setState({ quotes: [...quotes, { n, text: text.trim(), at: Date.now() }] });
+    setText('');
+  };
+  const shown = quotes.filter((q) => `#${q.n} ${q.text}`.toLowerCase().includes(find.toLowerCase()));
+  return (
+    <fieldset>
+      <legend>Quotes ({quotes.length})</legend>
+      <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => useQuotes.setState({ enabled: e.target.checked })} /> !quote on</label>
+      <small className="muted">!quote (random), !quote 12, !quote words. Mods: !quote add text, !quote remove 12.</small>
+      {quotes.length > 6 && <input value={find} placeholder="Find a quote" aria-label="Find a quote" onChange={(e) => setFind(e.target.value)} />}
+      <ul className="quote-list">
+        {shown.map((q) => (
+          <li key={q.n}>
+            <span>{formatQuote(q)}{q.by && <small className="muted"> by {q.by}</small>}</span>
+            <button aria-label={`Delete quote ${q.n}`} onClick={() => useQuotes.setState({ quotes: quotes.filter((x) => x.n !== q.n) })}>×</button>
+          </li>
+        ))}
+      </ul>
+      <div className="bot-row">
+        <input value={text} placeholder="New quote" aria-label="New quote" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+        <button onClick={add}>Add</button>
+      </div>
+    </fieldset>
   );
 }
