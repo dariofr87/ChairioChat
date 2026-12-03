@@ -45,18 +45,12 @@ else {
 function start() { app.whenReady().then(() => {
   startServer(OVERLAY_PORT, path.join(__dirname, '../dist'));
 
-  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup, StreamElements bot import, TTS Monster).
-  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*', 'https://api.streamelements.com/*', 'https://api.console.tts.monster/*'] }, (d, cb) => {
+  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup, StreamElements bot import).
+  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*', 'https://api.streamelements.com/*'] }, (d, cb) => {
     const headers = Object.fromEntries(
       Object.entries(d.responseHeaders || {}).filter(([k]) => k.toLowerCase() !== 'access-control-allow-origin'),
     );
     const se = d.url.startsWith('https://api.streamelements.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Accept'] } : {};
-    if (d.url.startsWith('https://api.console.tts.monster/')) {
-      // POST with JSON + Authorization needs a preflight; answer it OK even if the API doesn't handle OPTIONS.
-      const tts = { 'Access-Control-Allow-Headers': ['Authorization, Content-Type'], 'Access-Control-Allow-Methods': ['POST, GET, OPTIONS'] };
-      const preflight = d.method === 'OPTIONS' && (d.statusCode < 200 || d.statusCode > 299) ? { statusLine: 'HTTP/1.1 204 No Content' } : {};
-      return cb({ ...preflight, responseHeaders: { ...headers, ...tts, 'Access-Control-Allow-Origin': ['*'] } });
-    }
     cb({ responseHeaders: { ...headers, ...se, 'Access-Control-Allow-Origin': ['*'] } });
   });
 

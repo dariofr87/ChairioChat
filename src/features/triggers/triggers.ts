@@ -1,5 +1,5 @@
 // Triggers: when an event happens in your channel (follow, sub, raid, redeem, !command...), run actions in order:
-// OBS scene / source / text, sound, TTS Monster voice, chat message, overlay alert, wait, or pick one weighted random option. Saved on this computer; your own channel only.
+// OBS scene / source / text, sound, chat message, overlay alert, wait, or pick one weighted random option. Saved on this computer; your own channel only.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useSession } from '../../session';
@@ -9,7 +9,6 @@ import { say, rank, fill, type Level } from '../bot/bot';
 import { useStats } from '../stream/stats';
 import { duration } from '../../clock';
 import { useChat } from '../chat/store';
-import { speak } from '../tts/ttsmonster';
 
 export const EVENTS = {
   follow: 'Follow',
@@ -37,14 +36,13 @@ export type Action =
   | { type: 'wait'; secs: number }
   | { type: 'random'; options: Option[] }
   | { type: 'text'; source: string; text: string }
-  | { type: 'tts'; text: string; voice: string; volume: number }
   | { type: 'obsAlert'; scene: string; textSource: string; text: string; show: string[]; secs: number };
 /** One choice of a random action: weight 1-100 (chance = weight / sum of weights), runs its own actions. */
 export type Option = { name: string; weight: number; actions: Action[] };
 export const newOption = (): Option => ({ name: '', weight: 50, actions: [] });
-export const ACTIONS: Record<Action['type'], string> = { scene: 'Switch OBS scene', source: 'Show / hide OBS source', sound: 'Play sound', chat: 'Send chat message', overlay: 'Show overlay alert', wait: 'Wait', random: 'Random (pick one)', text: 'Set OBS text', tts: 'TTS Monster (speak)', obsAlert: 'OBS alert (text + show, wait, hide)' };
+export const ACTIONS: Record<Action['type'], string> = { scene: 'Switch OBS scene', source: 'Show / hide OBS source', sound: 'Play sound', chat: 'Send chat message', overlay: 'Show overlay alert', wait: 'Wait', random: 'Random (pick one)', text: 'Set OBS text', obsAlert: 'OBS alert (text + show, wait, hide)' };
 export const newAction = (type: Action['type']): Action =>
-  type === 'obsAlert' ? { type, ...lastAlert(), text: '' } : type === 'text' ? { type, source: '', text: '' } : type === 'tts' ? { type, text: '${user} says ${message}', voice: lastVoice(), volume: 100 }
+  type === 'obsAlert' ? { type, ...lastAlert(), text: '' } : type === 'text' ? { type, source: '', text: '' }
   : type === 'scene' ? { type, scene: '' } : type === 'source' ? { type, scene: '', source: '', show: true, revert: 0 } : type === 'sound' ? { type, file: '', volume: 80 }
   : type === 'wait' ? { type, secs: 2 } : type === 'random' ? { type, options: [newOption(), newOption()] } : { type, text: '' };
 
@@ -57,12 +55,6 @@ function lastAlert() {
   const all = (as: Action[]): Action[] => as.flatMap((a) => (a.type === 'random' ? [a, ...a.options.flatMap((o) => all(o.actions))] : [a]));
   const last = useTriggers.getState().triggers.flatMap((t) => all(t.actions)).filter((a) => a.type === 'obsAlert').at(-1) as Extract<Action, { type: 'obsAlert' }> | undefined;
   return { scene: last?.scene ?? '', textSource: last?.textSource ?? '', show: [...(last?.show ?? [])], secs: last?.secs ?? 8 };
-}
-/** New TTS actions start with the voice you used last. */
-function lastVoice() {
-  const all = (as: Action[]): Action[] => as.flatMap((a) => (a.type === 'random' ? a.options.flatMap((o) => all(o.actions)) : [a]));
-  const last = useTriggers.getState().triggers.flatMap((t) => all(t.actions)).filter((a) => a.type === 'tts').at(-1);
-  return last?.type === 'tts' ? last.voice : '';
 }
 const ALERT_TEXT: Partial<Record<EventType, string>> = {
   follow: '${user} just followed!', sub: '${user} subscribed for ${months} months!', prime: '${user} subscribed with Prime for ${months} months!', gift: '${user} gifted ${gifts} subs! (${totalgifts} total)', bits: '${user} cheered ${bits} bits!',
@@ -177,7 +169,6 @@ async function runList(actions: Action[], v: Vars): Promise<void> {
     else if (a.type === 'source') await sourceToggle(a);
     else if (a.type === 'obsAlert') await obsAlert(a, v);
     else if (a.type === 'text') await setText(a.source, fillVars(a.text, v));
-    else if (a.type === 'tts') await speak(fillVars(a.text, v), a.voice, a.volume);
     else if (a.type === 'sound') {
       const audio = new Audio(soundUrl(a.file));
       audio.volume = Math.min(1, Math.max(0, a.volume / 100));
