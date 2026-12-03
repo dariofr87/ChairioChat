@@ -2,6 +2,7 @@
 import { emit } from '../../twitch/events';
 import { donation } from '../donations/donations';
 import { forget } from './hello';
+import { useStats, demoAd } from '../stream/stats';
 const USERS = [
   ['pixel_wren', '#FF7F50', 'subscriber/12'],
   ['ModMarta', '#1E90FF', 'moderator/1,subscriber/24'],
@@ -42,8 +43,13 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 export function startDemo(onLine: (line: string) => void) {
   let n = 0;
   forget('#demo'); // the regular demo chatters say hello again each time
+  // Fake live stats: a viewer count that drifts, live for 2h14m, an ad due in 4 minutes.
+  useStats.setState({ live: { viewers: 1284, startedAt: Date.now() - (2 * 60 + 14) * 60_000, game: 'Just Chatting' }, ads: { next: Date.now() + 4 * 60_000, snoozes: 3 } });
   const timer = setInterval(() => {
     n++;
+    const { live, ads } = useStats.getState();
+    if (live) useStats.setState({ live: { ...live, viewers: Math.max(900, live.viewers + Math.round((Math.random() - 0.45) * 6)) } });
+    if (ads && ads.next <= Date.now()) demoAd(90, true);
     const [login, color, badges] = USERS[n % USERS.length];
     if (n % 5 === 0 && n / 5 <= 4) return emit(...EVENTS()[n / 5 - 1]);
     if (n % 31 === 0) return donation('generous_gus', '10.00 EUR', 'keep it up!');

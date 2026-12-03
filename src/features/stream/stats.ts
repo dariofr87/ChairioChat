@@ -1,6 +1,8 @@
 // Stream stats: live viewer count/uptime (Helix) and top chatters counted since joining.
 import { create } from 'zustand';
 import { helix } from '../../twitch/helix';
+import { emit } from '../../twitch/events';
+import { useSession } from '../../session';
 
 type Stats = {
   counts: Record<string, { name: string; n: number }>;
@@ -36,11 +38,23 @@ export const adTime = (v: unknown) => (!v ? 0 : /^\d+$/.test(String(v)) ? Number
 const readAds = (d: any) => useStats.setState({ ads: { next: adTime(d.data[0].next_ad_at), snoozes: d.data[0].snooze_count } });
 
 export const refreshAds = async (roomId: string) => readAds(await helix(`/channels/ads?broadcaster_id=${roomId}`));
-export const snoozeAd = async (roomId: string) => readAds(await helix(`/channels/ads/schedule/snooze?broadcaster_id=${roomId}`, { method: 'POST' }));
+export const snoozeAd = async (roomId: string) => {
+  const ads = useStats.getState().ads;
+  if (useSession.getState().demo && ads) return useStats.setState({ ads: { next: ads.next + 5 * 60_000, snoozes: ads.snoozes - 1 } });
+  return readAds(await helix(`/channels/ads/schedule/snooze?broadcaster_id=${roomId}`, { method: 'POST' }));
+};
 
 /** Starts an ad break now. Twitch answers with a cooldown if one ran recently. */
 export async function runAd(roomId: string, length = 90) {
+  if (useSession.getState().demo) return demoAd(length, false);
   const d = (await helix('/channels/commercial', { method: 'POST', body: { broadcaster_id: roomId, length } })).data[0];
   await refreshAds(roomId).catch(() => {});
   return d.message ? String(d.message) : `Running a ${d.length}s ad.`;
+}
+
+/** Demo: an ad break through the real EventSub handler (event line, ad overlay), next one in 20 min. */
+export function demoAd(length: number, automatic: boolean) {
+  emit('channel.ad_break.begin', { duration_seconds: length, started_at: new Date().toISOString(), is_automatic: automatic });
+  useStats.setState((s) => ({ ads: { next: Date.now() + 20 * 60_000, snoozes: s.ads?.snoozes ?? 3 } }));
+  return `Running a ${length}s ad (demo).`;
 }

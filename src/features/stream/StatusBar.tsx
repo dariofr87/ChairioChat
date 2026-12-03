@@ -59,8 +59,9 @@ const EYE = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6
 function Viewers() {
   const live = useStats((s) => s.live);
   const auth = useSession((s) => s.auth);
+  const demo = useSession((s) => s.demo);
   const now = useNow(30_000);
-  if (!auth) return <span className="pill muted"><LineIcon d={EYE} color="#8b8fa3" /> Log in to see viewers</span>;
+  if (!auth && !demo) return <span className="pill muted"><LineIcon d={EYE} color="#8b8fa3" /> Log in to see viewers</span>;
   if (!live) return <span className="pill muted"><LineIcon d={EYE} color="#8b8fa3" /> Offline</span>;
   return (
     <span className="pill live" title={`Live for ${duration(now - live.startedAt)}`}>
@@ -79,7 +80,7 @@ const order = (saved: string) => {
 };
 
 export function StatusBar() {
-  const { auth, roomId, panel } = useSession();
+  const { auth, roomId, panel, demo } = useSession();
   const footerOrder = useSettings((s) => s.footerOrder);
   const [dragging, setDragging] = useState<string | null>(null);
   const broadcaster = !!auth && auth.userId === roomId;
@@ -92,7 +93,7 @@ export function StatusBar() {
 
   const render = (id: string) => {
     if (id === 'viewers') return <Viewers />;
-    if (id === 'ads') return broadcaster ? <AdTimer roomId={roomId!} /> : null;
+    if (id === 'ads') return broadcaster || demo ? <AdTimer roomId={roomId ?? 'demo'} /> : null;
     const p = PANELS.find((x) => x[0] === id)!;
     const [, d, color, title, own] = p;
     if (own && !broadcaster) return null;
