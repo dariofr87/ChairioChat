@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Panel } from '../../Panel';
 import { useChat } from '../chat/store';
 import { useStats, topChatters } from '../stream/stats';
+import { LineIcon, ICONS } from '../../LineIcon';
 import { useBridge, overlaySend, pin, testAds, OVERLAY_PORT, OVERLAY_TYPES } from './bridge';
 
 const base = import.meta.env.DEV ? 'http://localhost:5173' : `http://127.0.0.1:${OVERLAY_PORT}`;
@@ -69,7 +70,7 @@ export function OverlaysPanel() {
             <button onClick={() => pin(null)}>Unpin</button>
           </>
         ) : (
-          <p className="muted">Hover a chat message and click 📌.</p>
+          <p className="muted">Hover a chat message and click the pink pin.</p>
         )}
       </fieldset>
       <fieldset>
@@ -100,7 +101,7 @@ export function PinnedBar() {
   if (!pinned) return null;
   return (
     <div className="pinned">
-      <span>📌 <b>{pinned.name}</b>: {pinned.text}</span>
+      <span><LineIcon d={ICONS.pin} color="#f472b6" /> <b>{pinned.name}</b>: {pinned.text}</span>
       <button aria-label="Unpin" onClick={() => pin(null)}>×</button>
     </div>
   );

@@ -1,9 +1,11 @@
-// Bottom bar: panel buttons, live viewer count/uptime, and (your channel) the next-ad countdown with "Run 90s ad".
+// Bottom bar: panel buttons, live viewer count/uptime, and (your channel) the next-ad countdown with "Run 90s ad". Items can be dragged into any order.
 import { useEffect, useState } from 'react';
 import { useSession } from '../../session';
 import { clock } from '../../clock';
 import { attempt } from '../../Panel';
 import { useStats, runAd, snoozeAd } from './stats';
+import { LineIcon } from '../../LineIcon';
+import { useSettings } from '../../settings';
 
 type PanelId = NonNullable<ReturnType<typeof useSession.getState>['panel']>;
 // [panel, icon path (24x24 line icon), color, title, broadcaster only]
@@ -16,12 +18,6 @@ const PANELS: [PanelId, string, string, string, boolean?][] = [
   ['settings', 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4', '#60a5fa', 'Settings'],
 ];
 
-/** Minimal line icon in the given color (footer). */
-export const LineIcon = ({ d, color }: { d: string; color: string }) => (
-  <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true" style={{ '--c': color } as React.CSSProperties}>
-    <path d={d} />
-  </svg>
-);
 const TV = 'M3 6h18v12H3zM8 21h8M10 9.5v5l4-2.5z';
 
 const duration = (ms: number) => `${Math.floor(ms / 3.6e6)}h ${String(Math.floor(ms / 6e4) % 60).padStart(2, '0')}m`;
@@ -58,23 +54,83 @@ function AdTimer({ roomId }: { roomId: string }) {
   );
 }
 
-export function StatusBar() {
+const EYE = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z';
+
+function Viewers() {
   const live = useStats((s) => s.live);
-  const { auth, roomId, panel } = useSession();
+  const auth = useSession((s) => s.auth);
   const now = useNow(30_000);
+  if (!auth) return <span className="pill muted"><LineIcon d={EYE} color="#8b8fa3" /> Log in to see viewers</span>;
+  if (!live) return <span className="pill muted"><LineIcon d={EYE} color="#8b8fa3" /> Offline</span>;
+  return (
+    <span className="pill live" title={`Live for ${duration(now - live.startedAt)}`}>
+      <i className="live-dot" aria-hidden="true" />
+      <LineIcon d={EYE} color="#ef4444" /> <b>{live.viewers.toLocaleString()}</b>
+      <span className="muted">· {duration(now - live.startedAt)}</span>
+    </span>
+  );
+}
+
+// Footer items in the user's order (hidden setting footerOrder). Drag to reorder, or Alt+arrow keys on a focused item.
+const ITEMS = [...PANELS.map((p) => p[0] as string), 'viewers', 'ads'];
+const order = (saved: string) => {
+  const o = saved.split(',').filter((x) => ITEMS.includes(x));
+  return [...o, ...ITEMS.filter((x) => !o.includes(x))];
+};
+
+export function StatusBar() {
+  const { auth, roomId, panel } = useSession();
+  const footerOrder = useSettings((s) => s.footerOrder);
+  const [dragging, setDragging] = useState<string | null>(null);
   const broadcaster = !!auth && auth.userId === roomId;
+  const items = order(footerOrder);
+  const move = (id: string, to: number) => {
+    const next = items.filter((x) => x !== id);
+    next.splice(Math.max(0, Math.min(next.length, to)), 0, id);
+    useSettings.setState({ footerOrder: next.join(',') });
+  };
+
+  const render = (id: string) => {
+    if (id === 'viewers') return <Viewers />;
+    if (id === 'ads') return broadcaster ? <AdTimer roomId={roomId!} /> : null;
+    const p = PANELS.find((x) => x[0] === id)!;
+    const [, d, color, title, own] = p;
+    if (own && !broadcaster) return null;
+    return (
+      <button aria-label={title} title={title} className={`panel-btn ${panel === id ? 'on' : ''}`} style={{ '--c': color } as React.CSSProperties}
+        onClick={() => useSession.setState({ panel: panel === id ? null : (id as PanelId) })}>
+        <LineIcon d={d} color={color} />
+      </button>
+    );
+  };
+
+  const shown = items.filter((id) => render(id));
   return (
     <footer className="statusbar">
-      <nav className="panel-buttons">
-        {PANELS.filter(([, , , , own]) => !own || broadcaster).map(([id, d, color, title]) => (
-          <button key={id} aria-label={title} title={title} className={panel === id ? 'on' : ''} style={{ '--c': color } as React.CSSProperties}
-            onClick={() => useSession.setState({ panel: panel === id ? null : id })}><LineIcon d={d} color={color} /></button>
-        ))}
-      </nav>
-      {!auth ? <span className="muted">Log in to see viewers</span>
-        : live ? <span><b className="live-dot">●</b> <b>{live.viewers.toLocaleString()}</b> viewers · live {duration(now - live.startedAt)}</span>
-        : <span className="muted">Offline</span>}
-      {broadcaster && <AdTimer roomId={roomId!} />}
+      {items.map((id) => {
+        const el = render(id);
+        return el && (
+          <span
+            key={id}
+            className={`fitem ${dragging === id ? 'dragging' : ''}`}
+            draggable
+            onDragStart={(e) => (setDragging(id), e.dataTransfer.setData('text/plain', id), (e.dataTransfer.effectAllowed = 'move'))}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (dragging && dragging !== id) move(dragging, items.indexOf(id));
+            }}
+            onDragEnd={() => setDragging(null)}
+            onKeyDown={(e) => {
+              if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+              e.preventDefault();
+              const next = shown[shown.indexOf(id) + (e.key === 'ArrowLeft' ? -1 : 1)]; // skip hidden items
+              if (next) move(id, items.indexOf(next));
+            }}
+          >
+            {el}
+          </span>
+        );
+      })}
     </footer>
   );
 }

@@ -8,6 +8,7 @@ import { run } from './commands';
 import type { ChatMsg } from './store';
 import { pin } from '../overlays/bridge';
 import { EventIcon } from './EventIcon';
+import { LineIcon, ICONS } from '../../LineIcon';
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -77,9 +78,9 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       {m.reply && <div className="reply-ctx">↪ @{m.reply.name}: {m.reply.text}</div>}
       {canMod && (
         <span className={`modbtns ${m.deleted ? 'off' : ''}`}>
-          <button title={`Ban ${m.name}`} onClick={() => run(`/ban ${m.login}`)}>⛔</button>
-          <button title="Timeout 10 min" onClick={() => run(`/timeout ${m.login} 600`)}>⏱</button>
-          <button title="Delete message" onClick={() => run(`/delete ${m.id}`)} disabled={m.deleted}>🗑</button>
+          <button title={`Ban ${m.name}`} aria-label={`Ban ${m.name}`} onClick={() => run(`/ban ${m.login}`)}><LineIcon d={ICONS.ban} color="#ef4444" /></button>
+          <button title="Timeout 10 min" aria-label={`Timeout ${m.name} 10 min`} onClick={() => run(`/timeout ${m.login} 600`)}><LineIcon d={ICONS.timeout} color="#f59e0b" /></button>
+          <button title="Delete message" aria-label="Delete message" onClick={() => run(`/delete ${m.id}`)} disabled={m.deleted}><LineIcon d={ICONS.trash} color="#94a3b8" /></button>
         </span>
       )}
       {s.timestamps && <time>{time(m.ts)}</time>}
@@ -102,8 +103,8 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       {m.deleted && <em className="tag"> (deleted)</em>}
       {!m.deleted && m.login !== 'you' && (
         <span className="actions">
-          {twitch && <button title="Reply" onClick={() => useSession.setState({ replyTo: { id: m.id, name: m.name! } })}>↩</button>}
-          <button title="Pin to overlay" onClick={() => pin(m)}>📌</button>
+          {twitch && <button title="Reply" aria-label="Reply" onClick={() => useSession.setState({ replyTo: { id: m.id, name: m.name! } })}><LineIcon d={ICONS.reply} color="#60a5fa" /></button>}
+          <button title="Pin to overlay" aria-label="Pin to overlay" onClick={() => pin(m)}><LineIcon d={ICONS.pin} color="#f472b6" /></button>
         </span>
       )}
     </div>
