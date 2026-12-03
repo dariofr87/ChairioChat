@@ -29,7 +29,7 @@ function AlertEditor({ a, set }: { a: Extract<Action, { type: 'obsAlert' }>; set
   const items = useSceneSources(a.scene);
   const texts = items.filter((i) => i.kind.startsWith('text_'));
   // Sources picked earlier but not in OBS right now (OBS closed or renamed) still show, so nothing is lost silently.
-  const names = [...new Set([...items.map((i) => i.name), ...a.show])];
+  const names = [...new Set([...items.map((i) => i.name), ...a.show])].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true }));
   const toggle = (n: string, on: boolean) => set({ show: on ? [...a.show, n] : a.show.filter((x) => x !== n) });
   return (
     <>
