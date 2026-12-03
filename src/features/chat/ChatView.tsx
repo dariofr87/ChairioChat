@@ -1,5 +1,5 @@
 // Scrolling message list. Freezes while hovered (setting) and shows how many messages are waiting.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useChat } from './store';
 import { useSettings } from '../../settings';
 import { Message } from './Message';
@@ -13,6 +13,9 @@ export function ChatView({ show, empty = 'Waiting for messages…', className = 
   const pauseOnHover = useSettings((s) => s.pauseOnHover);
   const [pausedAt, setPausedAt] = useState<number | null>(null); // last visible seq while paused
   const list = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const paused = useRef(false);
+  paused.current = pausedAt !== null;
 
   // Filter instead of copying, so deletions still show on paused messages.
   const shown = pausedAt === null ? messages : messages.filter((m) => m.seq <= pausedAt);
@@ -22,6 +25,13 @@ export function ChatView({ show, empty = 'Waiting for messages…', className = 
     if (pausedAt === null && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [shown, pausedAt]);
 
+  // Lines can grow after they render (clip previews, emote images loading): stay at the bottom.
+  useEffect(() => {
+    const ro = new ResizeObserver(() => !paused.current && list.current && (list.current.scrollTop = list.current.scrollHeight));
+    ro.observe(inner.current!);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <div className={`chat ${className}`}>
       <div
@@ -30,8 +40,10 @@ export function ChatView({ show, empty = 'Waiting for messages…', className = 
         onMouseEnter={() => pauseOnHover && setPausedAt(messages.at(-1)?.seq ?? 0)}
         onMouseLeave={() => setPausedAt(null)}
       >
-        {shown.length === 0 && <div className="empty">{empty}</div>}
-        {shown.map((m) => <Message key={m.seq} m={m} />)}
+        <div ref={inner}>
+          {shown.length === 0 && <div className="empty">{empty}</div>}
+          {shown.map((m) => <Message key={m.seq} m={m} />)}
+        </div>
       </div>
       {pausedAt !== null && (
         <div className="paused-bar">
