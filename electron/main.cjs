@@ -1,6 +1,32 @@
-// Electron shell: one window, overlay server, CORS fix for Twitch auth and Kick, links open in the system browser.
-const { app, BrowserWindow, shell, session, dialog } = require('electron');
+// Electron shell: one window (remembers its position), overlay server, CORS fix for Twitch auth and Kick, links open in the system browser.
+const { app, BrowserWindow, shell, session, dialog, screen } = require('electron');
 const path = require('node:path');
+const fs = require('node:fs');
+
+// Window position/size, saved in the app's data folder. Ignored if it would open off-screen (e.g. a monitor was unplugged).
+const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
+function savedBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(boundsFile(), 'utf8'));
+    const visible = screen.getAllDisplays().some(({ workArea: a }) => b.x < a.x + a.width - 50 && b.x + b.width > a.x + 50 && b.y >= a.y - 10 && b.y < a.y + a.height - 50);
+    return visible ? b : null;
+  } catch {
+    return null;
+  }
+}
+function rememberBounds(win) {
+  let t;
+  const save = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (win.isDestroyed() || win.isMinimized()) return;
+      try {
+        fs.writeFileSync(boundsFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }));
+      } catch {}
+    }, 500);
+  };
+  ['move', 'resize', 'maximize', 'unmaximize'].forEach((e) => win.on(e, save));
+}
 const { startServer } = require('./server.cjs');
 
 const OVERLAY_PORT = 3737; // shortcut: fixed port, must match src/features/overlays/bridge.ts
@@ -27,12 +53,16 @@ function start() { app.whenReady().then(() => {
     cb({ responseHeaders: { ...headers, 'Access-Control-Allow-Origin': ['*'] } });
   });
 
+  const saved = savedBounds();
   const win = new BrowserWindow({
-    width: 1000,
-    height: 820,
+    width: saved?.width ?? 1000,
+    height: saved?.height ?? 820,
+    ...(saved ? { x: saved.x, y: saved.y } : {}),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });
+  if (saved?.maximized) win.maximize();
+  rememberBounds(win);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };

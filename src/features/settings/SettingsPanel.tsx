@@ -50,8 +50,8 @@ export function SettingsPanel() {
             })}
           </fieldset>
           {sec === 'Look' && <FontPicker />}
-          {sec === 'Event colors' && (
-            <button onClick={() => fields.forEach((f) => f.section === sec && set(f.key, f.def))}>Reset event colors</button>
+          {sec.endsWith(' colors') && (
+            <button onClick={() => fields.forEach((f) => f.section === sec && set(f.key, f.def))}>Reset {sec.toLowerCase()}</button>
           )}
         </div>
       ))}

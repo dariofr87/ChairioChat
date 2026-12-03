@@ -29,6 +29,14 @@ export const FIELDS = [
   { key: 'alertRaids', label: 'Raids', def: true, section: 'Alerts in chat' },
   { key: 'alertRedeems', label: 'Channel point redemptions', def: true, section: 'Alerts in chat' },
   { key: 'alertDonations', label: 'Donations', def: true, section: 'Alerts in chat' },
+  // Chat highlight colors: key hlX styles .hl-x and its chip through --hl-x (applied in App.tsx).
+  { key: 'hlMention', label: 'Mentions of you', def: '#8f6cff', section: 'Highlight colors', color: true },
+  { key: 'hlKeyword', label: 'Keywords', def: '#d29922', section: 'Highlight colors', color: true },
+  { key: 'hlFirst', label: 'First-time chatters (1st)', def: '#3fb950', section: 'Highlight colors', color: true },
+  { key: 'hlHello', label: 'First message today (hello)', def: '#2ea043', section: 'Highlight colors', color: true },
+  { key: 'hlReturning', label: 'Returning chatters', def: '#4c8dff', section: 'Highlight colors', color: true },
+  { key: 'hlBits', label: 'Bits messages', def: '#d29922', section: 'Highlight colors', color: true },
+  { key: 'hlStreak', label: 'Watch streaks', def: '#f97316', section: 'Highlight colors', color: true },
   // Event card colors: key evX styles class .ev-x through the CSS var --ev-x (applied in App.tsx).
   { key: 'evFollow', label: 'Follows', def: '#f472b6', section: 'Event colors', color: true },
   { key: 'evSub', label: 'Subs', def: '#9146ff', section: 'Event colors', color: true },

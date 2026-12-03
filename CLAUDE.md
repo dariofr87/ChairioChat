@@ -10,7 +10,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - `start.bat` (Windows): git pull, rebuild if changed, launch. The user runs the app this way, so pushes to main reach them on next launch
 
 ## Map
-- `electron/main.cjs`: window, starts overlay server, CORS header fix for id.twitch.tv + kick.com/api, external links
+- `electron/main.cjs`: window (position saved to userData/window.json), starts overlay server, CORS header fix for id.twitch.tv + kick.com/api, external links
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
 - `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
 - `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo)
@@ -28,7 +28,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `obs/`: obs-websocket v5 client (`obsCall`) + `ObsPanel` (scenes, sources)
   - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)
   - `donations/`: StreamElements + Streamlabs via a tiny socket.io v2 client (`socketIo`)
-  - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; section "Event colors" keys `evX` drive CSS var `--ev-x`); `FontPicker.tsx` for chat font/weight/custom fonts
+  - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; keys `evX`/`hlX` drive CSS vars `--ev-x`/`--hl-x` via `App.tsx`); `FontPicker.tsx` for chat font/weight/custom fonts
   - `greet/GreetBox.tsx`: "Say hello" box on top of the events column (first message today/ever, 3 min, `hello`/`first` flags)
   - `auth/LoginButton.tsx`
 - `src/App.tsx`: top bar, startup, per-channel loading, panel switching

@@ -43,10 +43,10 @@ export function App() {
     document.documentElement.style.fontSize = `${Math.min(32, Math.max(9, fontSize || 14))}px`;
   }, [fontSize]);
 
-  // Event colors from settings: evFollow -> --ev-follow (used in styles.css).
+  // Event and highlight colors from settings: evFollow -> --ev-follow, hlFirst -> --hl-first (used in styles.css).
   useEffect(() => {
     const apply = (s: Record<string, unknown>) =>
-      FIELDS.forEach((f) => 'color' in f && f.section === 'Event colors' && document.documentElement.style.setProperty(`--ev-${f.key.slice(2).toLowerCase()}`, String(s[f.key])));
+      FIELDS.forEach((f) => 'color' in f && /^(ev|hl)[A-Z]/.test(f.key) && document.documentElement.style.setProperty(`--${f.key.slice(0, 2)}-${f.key.slice(2).toLowerCase()}`, String(s[f.key])));
     apply(useSettings.getState());
     return useSettings.subscribe(apply);
   }, []);
