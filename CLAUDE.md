@@ -33,11 +33,12 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `auth/LoginButton.tsx`
   - `modes/`: `modes.ts` (ROOMSTATE -> `session.room`, `setModes` via PATCH /chat/settings + shield mode), `ModesButton.tsx` (footer item `modes`, mods only)
   - `automod/automod.ts`: held messages as event lines (`held` field) with Allow/Deny (`decide`)
-  - `usercard/UserCard.tsx`: `openCard(login, name)` modal (account age, follow, sub, recent messages, timeout/ban)
+  - `usercard/UserCard.tsx`: `openCard(login, name)` modal (account age, follow, sub, mod actions this session via `target`, recent messages, timeout/ban with reason)
 - `src/App.tsx`: top bar, startup, per-channel loading, panel switching
 - `src/Panel.tsx`: side panel frame + `attempt()` error helper
 - `src/useConnection.ts`: start/stop a background connection from settings (used in `App.tsx`)
 - `src/clock.ts`: shared time formatting
+- `src/useOutside.ts`: close a popover on outside click / Esc
 - `src/LineIcon.tsx`: colored line icons (`ICONS`) for mod/reply/pin buttons
 - `src/fonts.ts`: font list + Google Fonts loader, shared by app and overlays (chat overlay gets a retained `style` message from `bridge.ts`)
 - `src/styles.css`: theme tokens at the top; style with the vars

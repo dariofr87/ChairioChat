@@ -7,6 +7,7 @@ import { useStats, runAd, snoozeAd } from './stats';
 import { LineIcon } from '../../LineIcon';
 import { useSettings } from '../../settings';
 import { ModesButton } from '../modes/ModesButton';
+import { useOutside } from '../../useOutside';
 
 type PanelId = NonNullable<ReturnType<typeof useSession.getState>['panel']>;
 // [panel, icon path (24x24 line icon), color, title, broadcaster only]
@@ -37,10 +38,11 @@ function AdTimer({ roomId }: { roomId: string }) {
   const now = useNow(1000);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
+  const ref = useOutside<HTMLSpanElement>(open, () => setOpen(false));
   const act = (f: () => Promise<unknown>) => attempt(f).then((e) => (setMsg(e), !e && setOpen(false)));
   const scheduled = ads && ads.next > now;
   return (
-    <span className="ad-timer">
+    <span className="ad-timer" ref={ref}>
       <button className="link" onClick={() => (setOpen(!open), setMsg(''))} title="Ads">
         <LineIcon d={TV} color="#fb923c" /> {scheduled ? `Ad in ${clock(ads.next - now)}` : 'No ad scheduled'}
       </button>

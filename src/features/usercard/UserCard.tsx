@@ -6,7 +6,7 @@ import { helix } from '../../twitch/helix';
 import { useChat } from '../chat/store';
 import { run } from '../chat/commands';
 import { badgeMap } from '../chat/emotes';
-import { Text } from '../chat/Message';
+import { Text, Message } from '../chat/Message';
 
 export const openCard = (login: string, name: string) => useSession.setState({ userCard: { login, name } });
 const close = () => useSession.setState({ userCard: null });
@@ -62,6 +62,7 @@ export function UserCard() {
 
   if (!card) return null;
   const msgs = all.filter((m) => m.kind === 'msg' && m.login === card.login && !m.platform);
+  const modLog = all.filter((m) => m.kind === 'mod' && m.target?.toLowerCase() === card.login);
   const last = msgs.at(-1);
   const subBadge = last?.badges?.split(',').find((b) => b.startsWith('subscriber/'));
   const sub = last?.subMonths ? `${last.subMonths} month${last.subMonths === 1 ? '' : 's'}` : subBadge ? 'yes' : 'no';
@@ -101,6 +102,12 @@ export function UserCard() {
             <button className="ban" onClick={() => act(`/ban ${card.login}`)}>Ban</button>
             <button className="unban" onClick={() => run(`/unban ${card.login}`)}>Unban</button>
           </div>
+        )}
+        {modLog.length > 0 && (
+          <>
+            <h3>Mod actions ({modLog.length})</h3>
+            <div className="ucard-mod">{modLog.slice(-10).map((m) => <Message key={m.seq} m={m} />)}</div>
+          </>
         )}
         <h3>Recent messages</h3>
         <div className="ucard-msgs">

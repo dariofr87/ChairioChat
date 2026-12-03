@@ -14,7 +14,7 @@ export function modEvent(ev: any, modColor?: string, targetColor?: string, now =
   const target = info.user_name ? { name: info.user_name, color: targetColor } : null;
   const names = target ? [mod, target] : [mod];
   const by = ` by ${mod.name}`;
-  const base = { kind: 'mod' as const, names, say: info.reason || undefined };
+  const base = { kind: 'mod' as const, names, say: info.reason || undefined, target: info.user_login };
   switch (a) {
     case 'ban':
       return { ...base, icon: 'ban', text: `${target?.name} was banned${by}`, unban: info.user_login };
@@ -35,9 +35,10 @@ export function modEvent(ev: any, modColor?: string, targetColor?: string, now =
 export function clearchatEvent(login?: string, secs?: string): Event {
   if (!login) return { kind: 'mod', icon: 'mod', text: 'Chat was cleared.' };
   const names = [{ name: login, color: knownColor(login) }];
+  const target = login;
   return secs
-    ? { kind: 'mod', icon: 'timeout', names, text: `${login} was timed out for ${duration(Number(secs))}`, unban: login }
-    : { kind: 'mod', icon: 'ban', names, text: `${login} was banned`, unban: login };
+    ? { kind: 'mod', icon: 'timeout', names, target, text: `${login} was timed out for ${duration(Number(secs))}`, unban: login }
+    : { kind: 'mod', icon: 'ban', names, target, text: `${login} was banned`, unban: login };
 }
 
 on('channel.moderate', '2', 'mod', async (ev) => {

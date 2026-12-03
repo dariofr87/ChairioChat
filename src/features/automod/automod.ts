@@ -16,6 +16,7 @@ export function heldEvent(ev: any) {
     id: lineId(ev.message_id),
     text: `AutoMod held a message from ${ev.user_name} (${why})`,
     names: [{ name: ev.user_name, color: knownColor(ev.user_login) }],
+    target: ev.user_login,
     held: { msgId: ev.message_id, text: ev.message?.text ?? '' },
   };
 }

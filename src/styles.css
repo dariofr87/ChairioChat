@@ -248,3 +248,5 @@ button.link:hover { text-decoration: underline; }
 .ucard-actions .t { border-color: #f59e0b; } .ucard-actions .ban { border-color: #ef4444; } .ucard-actions .unban { border-color: #3fb950; }
 .ucard-msgs { max-height: 14rem; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .ucard-msgs p { margin: 0; overflow-wrap: anywhere; } .ucard-msgs time { color: var(--muted); font-size: .85em; }
+.ucard-mod { display: flex; flex-direction: column; gap: 4px; }
+.ucard-mod .line { margin: 0; }
