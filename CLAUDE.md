@@ -35,6 +35,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `automod/automod.ts`: held messages (`held` field) shown in the chat column, red (`hlAutomod`), with Allow/Deny (`decide`)
   - `raid/`: `raid.ts` (live followed channels, `startRaid`/`cancelRaid`, also `/raid` `/unraid`), `RaidPanel` (footer 'raid', broadcaster)
   - `bot/`: `bot.ts` (custom !commands + timed messages, SE-style `${var}` replies via `fill`, `handle()` called from ingest/Composer, runs only in your own channel; `importStreamElements`), `BotPanel` (footer 'bot')
+  - `triggers/`: `triggers.ts` (`fire(type, vars)` from alerts/ingest/donations/Composer; actions: OBS scene/source, sound (path -> file:// URL), chat via bot `say`, overlay alert, wait; own channel only), `TriggersPanel` (footer 'triggers')
   - `suspicious/suspicious.ts`: low-trust users (`useSuspects` by login) -> monitored/restricted chips; restricted messages added to chat
   - `shared/SharedSource.tsx`: shared chat source channel avatar (`source` = source-room-id)
   - `usercard/notes.ts`: private per-user notes (persisted), ✎ next to names
@@ -45,6 +46,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - `src/useConnection.ts`: start/stop a background connection from settings (used in `App.tsx`)
 - `src/clock.ts`: shared time formatting
 - Chat search: Ctrl+F in `ChatView` (`searchable`, `matches`)
+- `src/useOpen.ts`: keeps `<details>` items open while editing (Bot/Triggers panels)
 - `src/useOutside.ts`: close a popover on outside click / Esc
 - `src/LineIcon.tsx`: colored line icons (`ICONS`) for mod/reply/pin buttons
 - `src/fonts.ts`: font list + Google Fonts loader, shared by app and overlays (chat overlay gets a retained `style` message from `bridge.ts`)

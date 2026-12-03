@@ -16,6 +16,7 @@ import { LoginButton } from './features/auth/LoginButton';
 import { TimersPanel } from './features/timers/TimersPanel';
 import { RaidPanel } from './features/raid/RaidPanel';
 import { BotPanel } from './features/bot/BotPanel';
+import { TriggersPanel } from './features/triggers/TriggersPanel';
 import { ObsPanel } from './features/obs/ObsPanel';
 import { OverlaysPanel, PinnedBar } from './features/overlays/OverlaysPanel';
 import { startKick } from './features/kick/kick';
@@ -153,6 +154,7 @@ export function App() {
         {panel === 'timers' && <TimersPanel />}
         {panel === 'raid' && (broadcaster || demo) && <RaidPanel />}
         {panel === 'bot' && <BotPanel />}
+        {panel === 'triggers' && <TriggersPanel />}
         {panel === 'overlays' && <OverlaysPanel />}
         {panel === 'obs' && <ObsPanel />}
       </main>

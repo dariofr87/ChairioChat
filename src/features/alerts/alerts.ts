@@ -6,6 +6,7 @@ import { useChat, type ChatMsg } from '../chat/store';
 import { credit, useStats } from '../stream/stats';
 import { colorOf, knownColor } from '../chat/colors';
 import { isFirstToday } from '../chat/hello';
+import { fire } from '../triggers/triggers';
 
 type Alert = Pick<ChatMsg, 'text' | 'login' | 'name' | 'raid' | 'icon' | 'names' | 'say' | 'badges'>;
 
@@ -45,7 +46,21 @@ export function watchStreak(m: IrcMsg): Omit<ChatMsg, 'seq'> | null {
   };
 }
 
+/** USERNOTICE -> trigger event (fires even when the alert line is turned off). */
+function fireUsernotice(m: IrcMsg) {
+  const t = m.tags;
+  const id = t['msg-id'] ?? '';
+  const user = t['display-name'] || t.login || '';
+  const plan = t['msg-param-sub-plan'];
+  const tier = plan === 'Prime' ? 'Prime' : plan ? `Tier ${Number(plan) / 1000}` : undefined;
+  if (id === 'sub' || id === 'resub') fire('sub', { user, amount: Number(t['msg-param-cumulative-months']) || 1, tier, message: m.params[1] });
+  else if (id === 'submysterygift') fire('gift', { user, amount: Number(t['msg-param-mass-gift-count']) || 1, tier });
+  else if (id === 'subgift' && !t['msg-param-community-gift-id']) fire('gift', { user, amount: 1, tier });
+  else if (id === 'raid') fire('raid', { user, amount: Number(t['msg-param-viewerCount']) || 0 });
+}
+
 export function addUsernotice(m: IrcMsg) {
+  fireUsernotice(m);
   const streak = watchStreak(m);
   // A watch streak counts as the user's first message today when it is (so it shows in the Say hello box).
   if (streak) return useChat.getState().add({ ...streak, hello: isFirstToday(m.params[0], streak.login!) });
@@ -64,14 +79,17 @@ async function alert(text: string, icon: ChatMsg['icon'], name?: string, login?:
 
 on('channel.follow', '2', 'mod', (ev) => {
   credit('Followers', ev.user_name);
+  fire('follow', { user: ev.user_name });
   if (useSettings.getState().alertFollows) alert(`${ev.user_name} followed`, 'follow', ev.user_name, ev.user_login, ev.user_id);
 });
-on('channel.channel_points_custom_reward_redemption.add', '1', 'broadcaster', (ev) =>
-  useSettings.getState().alertRedeems &&
-  alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)`, 'redeem', ev.user_name, ev.user_login, ev.user_id, ev.user_input || undefined),
-);
+on('channel.channel_points_custom_reward_redemption.add', '1', 'broadcaster', (ev) => {
+  fire('redeem', { user: ev.user_name, reward: ev.reward.title, amount: ev.reward.cost, message: ev.user_input });
+  if (useSettings.getState().alertRedeems)
+    alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)`, 'redeem', ev.user_name, ev.user_login, ev.user_id, ev.user_input || undefined);
+});
 on('channel.ad_break.begin', '1', 'broadcaster', (ev) => {
   const start = Date.parse(ev.started_at) || Date.now();
   useStats.setState({ adRun: { start, end: start + ev.duration_seconds * 1000 } });
+  fire('ad', { user: '', amount: ev.duration_seconds });
   alert(`Ad break started: ${ev.duration_seconds}s${ev.is_automatic ? ' (automatic)' : ''}`, 'ad');
 });

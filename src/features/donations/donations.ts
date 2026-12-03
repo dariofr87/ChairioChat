@@ -2,6 +2,7 @@
 import { useChat } from '../chat/store';
 import { useSettings } from '../../settings';
 import { credit } from '../stream/stats';
+import { fire } from '../triggers/triggers';
 
 type Emit = (event: string, data: unknown) => void;
 
@@ -35,6 +36,7 @@ export function socketIo(url: string, onOpen: (emit: Emit) => void, onEvent: (na
 
 export function donation(name: string, amount: string, message?: string) {
   credit('Donations', name);
+  fire('donation', { user: name, amount, message });
   if (useSettings.getState().alertDonations) useChat.getState().add({ kind: 'alert', icon: 'donation', text: `${name} donated ${amount}`, say: message || undefined, names: [{ name }] });
 }
 

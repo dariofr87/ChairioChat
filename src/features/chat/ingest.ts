@@ -10,6 +10,7 @@ import { rememberColor } from './colors';
 import { clearchatEvent } from './modlog';
 import { applyRoom } from '../modes/modes';
 import { handle as botHandle } from '../bot/bot';
+import { fire } from '../triggers/triggers';
 
 export function ingest(m: IrcMsg) {
   const chat = useChat.getState();
@@ -26,6 +27,7 @@ export function ingest(m: IrcMsg) {
       if (t.bits) {
         credit('Cheers', t['display-name'] || login);
         const name = t['display-name'] || login;
+        fire('bits', { user: t['display-name'] || login, amount: Number(t.bits), message: text, badges: t.badges });
         if (useSettings.getState().alertBits) chat.add({ kind: 'alert', icon: 'bits', text: `${name} cheered ${t.bits} bits`, names: [{ name, color: t.color }] });
       }
       chat.add({
@@ -47,7 +49,12 @@ export function ingest(m: IrcMsg) {
         bits: Number(t.bits) || undefined,
         reply: t['reply-parent-display-name'] ? { name: t['reply-parent-display-name'], text: t['reply-parent-msg-body'] } : undefined,
       });
-      if (!source) botHandle({ id: t.id, login, name: t['display-name'] || login, text, badges: t.badges });
+      if (!source) {
+        const name = t['display-name'] || login;
+        botHandle({ id: t.id, login, name, text, badges: t.badges });
+        if (t['first-msg'] === '1') fire('first', { user: name, message: text, badges: t.badges });
+        if (text[0] === '!') fire('command', { user: name, command: text.slice(1).split(/\s+/)[0], message: text.split(/\s+/).slice(1).join(' '), badges: t.badges });
+      }
       break;
     }
     case 'USERNOTICE':

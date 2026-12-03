@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Panel, attempt } from '../../Panel';
 import { useSettings } from '../../settings';
+import { useOpen } from '../../useOpen';
 import { useBot, newCmd, newTimer, importStreamElements, unsupported, VARIABLES, type Cmd, type Timer, type Level } from './bot';
 
 const LEVELS: [Level, string][] = [['everyone', 'Everyone'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods'], ['broadcaster', 'Only me']];
@@ -11,6 +12,7 @@ export function BotPanel() {
   const seToken = useSettings((s) => s.seToken);
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState('');
+  const { props: openProps, openItem } = useOpen();
   const setCmd = (i: number, p: Partial<Cmd>) => useBot.setState({ commands: commands.map((c, j) => (j === i ? { ...c, ...p, warn: p.reply !== undefined ? undefined : c.warn } : c)) });
   const setTimer = (i: number, p: Partial<Timer>) => useBot.setState({ timers: timers.map((t, j) => (j === i ? { ...t, ...p } : t)) });
   const doImport = () => attempt(async () => {
@@ -32,7 +34,7 @@ export function BotPanel() {
         <legend>Commands ({commands.length})</legend>
         {commands.length > 6 && <input value={filter} placeholder="Find a command" aria-label="Find a command" onChange={(e) => setFilter(e.target.value)} />}
         {commands.map((c, i) => !`${c.trigger} ${c.reply}`.toLowerCase().includes(filter.toLowerCase()) ? null : (
-          <details key={i} className={`bot-item ${c.enabled ? '' : 'off'}`} open={!c.trigger}>
+          <details key={i} className={`bot-item ${c.enabled ? '' : 'off'}`} {...openProps(`c${i}`)}>
             <summary>{c.warn || unsupported(c.reply).length ? '⚠ ' : ''}<b>!{c.trigger || '…'}</b> <span className="muted">{c.reply}</span></summary>
             {c.warn && <small className="error">{c.warn}</small>}
             <label>Command <input value={c.trigger} placeholder="discord" onChange={(e) => setCmd(i, { trigger: e.target.value.replace(/^!/, '').trim() })} /></label>
@@ -49,13 +51,13 @@ export function BotPanel() {
             </div>
           </details>
         ))}
-        <button onClick={() => (setFilter(''), useBot.setState({ commands: [...commands, newCmd()] }))}>+ Add command</button>
+        <button onClick={() => (setFilter(''), openItem(`c${commands.length}`), useBot.setState({ commands: [...commands, newCmd()] }))}>+ Add command</button>
       </fieldset>
 
       <fieldset>
         <legend>Timed messages ({timers.length})</legend>
         {timers.map((t, i) => (
-          <details key={i} className={`bot-item ${t.enabled ? '' : 'off'}`} open={!t.messages.some((m) => m.trim())}>
+          <details key={i} className={`bot-item ${t.enabled ? '' : 'off'}`} {...openProps(`t${i}`)}>
             <summary>every {t.every} min <span className="muted">{t.messages.filter(Boolean).join(' / ')}</span></summary>
             <label>Messages (one per line, they take turns) <textarea rows={3} value={t.messages.join('\n')} onChange={(e) => setTimer(i, { messages: e.target.value.split('\n') })} /></label>
             <div className="bot-row">
@@ -68,7 +70,7 @@ export function BotPanel() {
             </div>
           </details>
         ))}
-        <button onClick={() => useBot.setState({ timers: [...timers, newTimer()] })}>+ Add timed message</button>
+        <button onClick={() => (openItem(`t${timers.length}`), useBot.setState({ timers: [...timers, newTimer()] }))}>+ Add timed message</button>
       </fieldset>
     </Panel>
   );

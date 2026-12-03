@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useSession } from '../../session';
 import { run, HELP } from './commands';
 import { handle as botHandle } from '../bot/bot';
+import { fire } from '../triggers/triggers';
 
 export function Composer() {
   const [text, setText] = useState('');
@@ -14,7 +15,12 @@ export function Composer() {
     if (await run(sent)) {
       setText('');
       const me = useSession.getState().auth?.login ?? 'you';
-      if (sent.trim().startsWith('!')) botHandle({ login: me, name: me, text: sent.trim(), self: true }); // Twitch doesn't echo your own messages
+      const s = sent.trim();
+      if (s.startsWith('!')) {
+        // Twitch doesn't echo your own messages, so bot and triggers hear them here.
+        botHandle({ login: me, name: me, text: s, self: true });
+        fire('command', { user: me, command: s.slice(1).split(/\s+/)[0], message: s.split(/\s+/).slice(1).join(' '), badges: 'broadcaster/1' });
+      }
     }
   };
 

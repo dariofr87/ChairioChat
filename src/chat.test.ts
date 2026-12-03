@@ -225,3 +225,27 @@ describe('bot, suspicious users, search', () => {
     expect(matches({ ...m, text: 'hello' }, '', true, 'me')).toBe(false);
   });
 });
+
+import { matchesTrigger, fillVars, soundUrl, newTrigger } from './features/triggers/triggers';
+describe('triggers', () => {
+  it('matches events with filters', () => {
+    const t = { ...newTrigger(), on: 'bits' as const, filter: '500' };
+    expect(matchesTrigger(t, 'bits', { user: 'a', amount: 100 })).toBe(false);
+    expect(matchesTrigger(t, 'bits', { user: 'a', amount: 500 })).toBe(true);
+    expect(matchesTrigger(t, 'raid', { user: 'a', amount: 500 })).toBe(false);
+    const r = { ...newTrigger(), on: 'redeem' as const, filter: 'hydrate' };
+    expect(matchesTrigger(r, 'redeem', { user: 'a', reward: 'Hydrate!' })).toBe(true);
+    const c = { ...newTrigger(), on: 'command' as const, filter: '!scene', level: 'mod' as const };
+    expect(matchesTrigger(c, 'command', { user: 'a', command: 'scene', badges: 'subscriber/1' })).toBe(false);
+    expect(matchesTrigger(c, 'command', { user: 'a', command: 'Scene', badges: 'moderator/1' })).toBe(true);
+    expect(matchesTrigger({ ...c, enabled: false }, 'command', { user: 'a', command: 'scene', badges: 'moderator/1' })).toBe(false);
+  });
+  it('fills variables without letting viewer text start a command', () => {
+    expect(fillVars('Thanks ${user} for ${amount} bits: ${message}', { user: 'Ann', amount: 100, message: 'hi' })).toBe('Thanks Ann for 100 bits: hi');
+    expect(fillVars('${message}', { user: 'x', message: '/ban me' })).toBe('ban me');
+  });
+  it('turns paths into sound URLs', () => {
+    expect(soundUrl('C:\\sounds\\horn.mp3')).toBe('file:///C:/sounds/horn.mp3');
+    expect(soundUrl('https://x.com/a.mp3')).toBe('https://x.com/a.mp3');
+  });
+});

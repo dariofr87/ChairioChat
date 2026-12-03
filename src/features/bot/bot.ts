@@ -64,7 +64,7 @@ function active() {
   return !!channel && useBot.getState().enabled && (demo || (!!auth && auth.userId === roomId));
 }
 
-async function say(text: string, replyTo?: string) {
+export async function say(text: string, replyTo?: string) {
   const { auth, roomId, demo } = useSession.getState();
   if (!text.trim()) return;
   if (text.startsWith('/')) return void run(text);
