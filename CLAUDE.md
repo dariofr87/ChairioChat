@@ -38,7 +38,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 
 ## Conventions
 - New feature: new folder in `src/features/`, mount in `App.tsx`. Twitch events: call `on()` at module top level (see `alerts.ts`). New scope: add to `SCOPES`.
-- New panel: wrap in `<Panel>`, add its id to `Session.panel`, add a toolbar button in `App.tsx`.
+- New panel: wrap in `<Panel>`, add its id to `Session.panel`, add it to `PANELS` in `StatusBar.tsx`, render it in `App.tsx`.
 - New overlay: add a handler in `src/overlay/overlay.ts`, its name to `OVERLAY_TYPES`, send with `overlaySend`.
 - New platform/service: `startX(settings) => stop` function + a `useConnection` line in `App.tsx`.
 - Chat column vs events column: `isEvent` in `App.tsx` (kind `alert`/`mod` go right).
