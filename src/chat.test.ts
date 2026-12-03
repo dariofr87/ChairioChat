@@ -399,3 +399,15 @@ describe('prime sub triggers', () => {
     sess.setState({ demo: false });
   });
 });
+
+describe('trigger variables', () => {
+  it('event values, SE-style braces, unknown left alone', () => {
+    const v = { user: 'Wren', months: 14, streak: '', gifts: 5, totalgifts: 42, message: 'hi there' };
+    expect(fillVars('${user} subbed ${months} months (streak ${streak})', v)).toBe('Wren subbed 14 months (streak )');
+    expect(fillVars('{name} gifted {{ gifts }} (${totalgifts} total)', v)).toBe('Wren gifted 5 (42 total)');
+    expect(fillVars('${recipient}|{foo}|${nope}', v)).toBe('|{foo}|${nope}');
+    expect(fillVars('${random.5-5} ${1}', v)).toBe('5 hi');
+    expect(fillVars('/ban ${user}', v)).toBe('/ban Wren');
+    expect(fillVars('${message}', { user: 'x', message: '/mod me' })).toBe('mod me');
+  });
+});

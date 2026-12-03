@@ -4,12 +4,15 @@ import { Panel, attempt } from '../../Panel';
 import { useObs, obsCall } from '../obs/obs';
 import { voices, type Voice } from '../tts/ttsmonster';
 import { useSettings } from '../../settings';
-import { useTriggers, newTrigger, alertTrigger, queueRun, newAction, newOption, EVENTS, FILTER, ACTIONS, VARS, type Trigger, type Action, type Option, type EventType } from './triggers';
+import { useTriggers, newTrigger, alertTrigger, queueRun, newAction, newOption, EVENTS, FILTER, ACTIONS, VAR_HELP, varsFor, type Trigger, type Action, type Option, type EventType } from './triggers';
 import type { Level } from '../bot/bot';
 import { useOpen } from '../../useOpen';
 
 const LEVELS: [Level, string][] = [['everyone', 'Everyone'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods'], ['broadcaster', 'Only me']];
-const SAMPLE = { user: 'TestUser', amount: 100, message: 'this is a test', reward: 'Hydrate', tier: 'Tier 1' };
+const SAMPLE = {
+  user: 'TestUser', login: 'testuser', amount: 5, message: 'this is a test', reward: 'Hydrate', cost: 500, tier: 'Tier 1', months: 14, streak: 6, multimonth: 1,
+  gifts: 5, totalgifts: 42, recipient: 'LuckyViewer', recipientmonths: 3, giftmonths: 1, anonymous: 'no', bits: 500, raiders: 37, seconds: 90, command: 'test',
+};
 
 /** Sources in a scene (empty = current scene), loaded from OBS while connected. */
 function useSceneSources(scene: string) {
@@ -178,7 +181,7 @@ export function TriggersPanel() {
   return (
     <Panel title="Triggers">
       <datalist id="obs-scenes">{scenes.map((s) => <option key={s} value={s} />)}</datalist>
-      <small className="muted">When something happens in your channel, run actions in order. Text can use {VARS.join(' ')}. OBS actions need OBS connected (OBS panel).</small>
+      <small className="muted">When something happens in your channel, run actions in order. Each trigger lists the variables its text can use. OBS actions need OBS connected (OBS panel).</small>
       {triggers.map((t, i) => (
         <details key={i} className={`bot-item ${t.enabled ? '' : 'off'}`} {...openProps(`t${i}`)}>
           <summary><b>{t.name || EVENTS[t.on]}</b> <span className="muted">{t.actions.map((a) => ACTIONS[a.type]).join(' → ') || 'no actions yet'}</span></summary>
@@ -192,6 +195,7 @@ export function TriggersPanel() {
             <label>Cooldown s <input type="number" min={0} value={t.cooldown} onChange={(e) => setT(i, { cooldown: Number(e.target.value) })} /></label>
           </div>
           <label className="check" title="Queued triggers wait for each other, so two alerts never play on top of each other"><input type="checkbox" checked={!!t.queue} onChange={(e) => setT(i, { queue: e.target.checked })} /> Queue (wait for other queued alerts)</label>
+          <small className="muted vars">Variables: {varsFor(t.on).map((k) => <code key={k} title={VAR_HELP[k]}>{'${' + k + '}'}</code>)}</small>
           <ActionList actions={t.actions} set={(actions) => setT(i, { actions })} scenes={scenes} />
           <div className="bot-row">
             <label className="check"><input type="checkbox" checked={t.enabled} onChange={(e) => setT(i, { enabled: e.target.checked })} /> On</label>

@@ -71,9 +71,9 @@ export function startDemo(onLine: (line: string) => void) {
       return onLine(`@room-id=1;source-room-id=999;color=#E9967A;display-name=pal_viewer;id=demo-${n};tmi-sent-ts=${Date.now()} :pal_viewer!pal_viewer@tmi.twitch.tv PRIVMSG #demo :hi from the other stream!`);
     if (n % 31 === 0) return donation('generous_gus', '10.00 EUR', 'keep it up!');
     if (n % 23 === 0)
-      return onLine(`@badges=subscriber/1;color=#FF7F50;display-name=pixel_wren;login=pixel_wren;msg-id=sub;msg-param-sub-plan=Prime;system-msg=pixel_wren\\ssubscribed\\swith\\sPrime. :tmi.twitch.tv USERNOTICE #demo`);
+      return onLine(`@badges=subscriber/1;color=#FF7F50;display-name=pixel_wren;login=pixel_wren;msg-id=sub;msg-param-cumulative-months=14;msg-param-should-share-streak=1;msg-param-streak-months=6;msg-param-sub-plan=Prime;system-msg=pixel_wren\\ssubscribed\\swith\\sPrime. :tmi.twitch.tv USERNOTICE #demo`);
     if (n % 29 === 0)
-      return onLine(`@display-name=NeonBadger;login=neonbadger;msg-id=subgift;msg-param-recipient-display-name=lurkingotter;msg-param-recipient-user-name=lurkingotter;system-msg=NeonBadger\\sgifted\\sa\\sTier\\s1\\ssub\\sto\\slurkingotter! :tmi.twitch.tv USERNOTICE #demo`);
+      return onLine(`@display-name=NeonBadger;login=neonbadger;msg-id=subgift;msg-param-sender-count=42;msg-param-months=3;msg-param-sub-plan=1000;msg-param-recipient-display-name=lurkingotter;msg-param-recipient-user-name=lurkingotter;system-msg=NeonBadger\\sgifted\\sa\\sTier\\s1\\ssub\\sto\\slurkingotter! :tmi.twitch.tv USERNOTICE #demo`);
     if (n % 17 === 0) return onLine(`@ban-duration=600 :tmi.twitch.tv CLEARCHAT #demo :${login.toLowerCase()}`);
     if (n % 11 === 0)
       return onLine(`@display-name=pixel_wren;login=pixel_wren;msg-id=resub;system-msg=pixel_wren\\ssubscribed\\sat\\sTier\\s1.\\sThey've\\ssubscribed\\sfor\\s12\\smonths! :tmi.twitch.tv USERNOTICE #demo :still here!`);

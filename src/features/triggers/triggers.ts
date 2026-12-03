@@ -5,7 +5,9 @@ import { persist } from 'zustand/middleware';
 import { useSession } from '../../session';
 import { obsCall } from '../obs/obs';
 import { overlaySend } from '../overlays/bridge';
-import { say, rank, type Level } from '../bot/bot';
+import { say, rank, fill, type Level } from '../bot/bot';
+import { useStats } from '../stream/stats';
+import { duration } from '../../clock';
 import { useChat } from '../chat/store';
 import { speak } from '../tts/ttsmonster';
 
@@ -63,20 +65,57 @@ function lastVoice() {
   return last?.type === 'tts' ? last.voice : '';
 }
 const ALERT_TEXT: Partial<Record<EventType, string>> = {
-  follow: '${user} just followed!', sub: '${user} subscribed for ${amount} months!', prime: '${user} subscribed with Prime for ${amount} months!', gift: '${user} gifted ${amount} subs!', bits: '${user} cheered ${amount} bits!',
-  raid: '${user} is raiding with ${amount} viewers!', redeem: '${user} redeemed ${reward}', donation: '${user} donated ${amount}!',
+  follow: '${user} just followed!', sub: '${user} subscribed for ${months} months!', prime: '${user} subscribed with Prime for ${months} months!', gift: '${user} gifted ${gifts} subs! (${totalgifts} total)', bits: '${user} cheered ${bits} bits!',
+  raid: '${user} is raiding with ${raiders} viewers!', redeem: '${user} redeemed ${reward}', donation: '${user} donated ${amount}!',
 };
 /** Ready-made alert trigger: one OBS alert action, queued. */
 export const alertTrigger = (on: EventType): Trigger => ({ ...newTrigger(), name: `${EVENTS[on]} alert`, on, queue: true, actions: [{ type: 'obsAlert', ...lastAlert(), text: ALERT_TEXT[on] ?? '${user}' }] });
 
 export const useTriggers = create<{ triggers: Trigger[] }>()(persist(() => ({ triggers: [] as Trigger[] }), { name: 'triggers' }));
 
-export type Vars = { user: string; amount?: number | string; message?: string; reward?: string; tier?: string; command?: string; badges?: string };
-export const VARS = ['${user}', '${amount}', '${message}', '${reward}', '${tier}'];
+/** Event values. Every key is usable in text as ${key}; `badges` is only for the "who" check. */
+export type Vars = { user: string; badges?: string; [key: string]: string | number | undefined };
 
-/** Event variables into text. Viewer text can't turn the result into a /command. */
+/** What each variable means, for the panel. */
+export const VAR_HELP: Record<string, string> = {
+  user: 'display name', login: 'login name', amount: 'the main number of the event (months, gifts, bits, raiders, points, donation)',
+  message: 'their message', months: 'total months subscribed', streak: 'streak months (empty if they hid it)', tier: 'Tier 1/2/3 or Prime',
+  multimonth: 'months bought at once', gifts: 'subs gifted this time', totalgifts: 'all subs they ever gifted here (empty if anonymous)',
+  recipient: 'who got the gifted sub', recipientmonths: 'gift receiver total months', giftmonths: 'months in the gift', anonymous: 'yes if anonymous gift',
+  bits: 'bits cheered', raiders: 'raiders', reward: 'reward name', cost: 'points spent', command: 'command without !', seconds: 'ad length',
+  '1': 'first word after the command (also ${2}… and ${touser})', touser: 'first word after the command, or the user',
+  channel: 'your channel', game: 'current category', uptime: 'time live', viewers: 'current viewers', date: "today's date", time: 'time now',
+  'random.1-100': 'random number', "random.pick 'a' 'b'": 'random choice',
+};
+const COMMON = ['user', 'login', 'channel', 'game', 'uptime', 'viewers', 'date', 'time', 'random.1-100', "random.pick 'a' 'b'"];
+/** Variables per event, shown under each trigger. */
+export const EVENT_VARS: Record<EventType, string[]> = {
+  follow: [], sub: ['months', 'streak', 'tier', 'multimonth', 'message', 'amount'], prime: ['months', 'streak', 'tier', 'message', 'amount'],
+  gift: ['gifts', 'totalgifts', 'recipient', 'recipientmonths', 'giftmonths', 'tier', 'anonymous', 'amount'], bits: ['bits', 'message', 'amount'],
+  raid: ['raiders', 'amount'], redeem: ['reward', 'cost', 'message', 'amount'], donation: ['amount', 'message'], first: ['message'],
+  command: ['command', 'message', '1', 'touser'], ad: ['seconds', 'amount'],
+};
+export const varsFor = (type: EventType) => [...EVENT_VARS[type], ...COMMON];
+
+// StreamElements alert names -> ours, so their texts paste in: {name}, {amount}, {{message}}, ${sender}...
+const ALIAS: Record<string, string> = { name: 'user', sender: 'user', username: 'login', viewercount: 'viewers' };
+
+/** Event variables into text: ${x}, and StreamElements-style {x} / {{x}} for known names. Viewer text can't turn the result into a /command. */
 export function fillVars(text: string, v: Vars) {
-  const out = text.replace(/\$\{(user|amount|message|reward|tier)\}/g, (_, k: keyof Vars) => String(v[k] ?? ''));
+  const live = useStats.getState().live;
+  const now = new Date();
+  const value = (raw: string): string | undefined => {
+    const k = ALIAS[raw.toLowerCase()] ?? raw.toLowerCase();
+    if (k !== 'badges' && v[k] !== undefined) return String(v[k]);
+    if (k === 'viewers') return live ? String(live.viewers) : '0';
+    if (k === 'date') return now.toLocaleDateString();
+    if (k === 'time') return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (VAR_HELP[k] && !COMMON.includes(k) && !['1', 'touser'].includes(k)) return ''; // known but not sent by this event
+  };
+  // Command words, random, channel, game, uptime: same as bot replies.
+  const words = String(v.message ?? '').split(/\s+/).filter(Boolean);
+  const base = fill(text, { user: v.user, args: words, count: 0, channel: useSession.getState().channel, uptime: live ? duration((Date.now() - live.startedAt) / 1000) : undefined, game: live?.game });
+  const out = base.replace(/\$\{([\w.]+)\}|\{\{\s*([\w.]+)\s*\}\}|\{([\w.]+)\}/g, (all, a, b, c) => value(a ?? b ?? c) ?? all);
   return text.startsWith('/') ? out : out.replace(/^\/+/, '');
 }
 
@@ -86,8 +125,8 @@ const LEVELS: Record<Level, number> = { everyone: 0, sub: 1, vip: 2, mod: 3, bro
 export function matchesTrigger(t: Trigger, type: EventType, v: Vars) {
   if (!t.enabled || t.on !== type) return false;
   const f = t.filter.trim().toLowerCase();
-  if (type === 'command') return !!f && v.command?.toLowerCase() === f.replace(/^!/, '') && rank(v.badges) >= LEVELS[t.level];
-  if (type === 'redeem') return !f || !!v.reward?.toLowerCase().includes(f);
+  if (type === 'command') return !!f && String(v.command ?? '').toLowerCase() === f.replace(/^!/, '') && rank(v.badges) >= LEVELS[t.level];
+  if (type === 'redeem') return !f || String(v.reward ?? '').toLowerCase().includes(f);
   if (type === 'bits' || type === 'raid' || type === 'gift') return !f || Number(v.amount) >= Number(f);
   return true;
 }

@@ -304,3 +304,5 @@ button.link:hover { text-decoration: underline; }
 .random-option .bot-row input { flex: 1; min-width: 0; }
 .actions-list .bot-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spacer { flex: 1; }
+.vars { display: flex; flex-wrap: wrap; gap: 3px 6px; }
+.vars code { font-size: .9em; cursor: help; }

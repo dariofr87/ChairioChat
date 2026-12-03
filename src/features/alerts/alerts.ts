@@ -53,10 +53,27 @@ function fireUsernotice(m: IrcMsg) {
   const user = t['display-name'] || t.login || '';
   const plan = t['msg-param-sub-plan'];
   const tier = plan === 'Prime' ? 'Prime' : plan ? `Tier ${Number(plan) / 1000}` : undefined;
-  if (id === 'sub' || id === 'resub') fire(plan === 'Prime' ? 'prime' : 'sub', { user, amount: Number(t['msg-param-cumulative-months']) || 1, tier, message: m.params[1] });
-  else if (id === 'submysterygift') fire('gift', { user, amount: Number(t['msg-param-mass-gift-count']) || 1, tier });
-  else if (id === 'subgift' && !t['msg-param-community-gift-id']) fire('gift', { user, amount: 1, tier });
-  else if (id === 'raid') fire('raid', { user, amount: Number(t['msg-param-viewerCount']) || 0 });
+  const login = t.login ?? '';
+  const num = (k: string) => Number(t[k]) || 0;
+  if (id === 'sub' || id === 'resub') {
+    const months = num('msg-param-cumulative-months') || 1;
+    fire(plan === 'Prime' ? 'prime' : 'sub', {
+      user, login, tier, amount: months, months, message: m.params[1] ?? '',
+      streak: t['msg-param-should-share-streak'] === '1' ? num('msg-param-streak-months') : '',
+      multimonth: num('msg-param-multimonth-duration') || 1,
+    });
+  } else if (id === 'submysterygift' || (id === 'subgift' && !t['msg-param-community-gift-id'])) {
+    // A gift bomb is one submysterygift followed by one subgift per sub (those have community-gift-id): fire once.
+    const anonymous = /^ananonymousgifter$/i.test(login);
+    const gifts = id === 'subgift' ? 1 : num('msg-param-mass-gift-count') || 1;
+    fire('gift', {
+      user: anonymous ? 'Anonymous' : user, login, tier, amount: gifts, gifts, anonymous: anonymous ? 'yes' : 'no',
+      totalgifts: anonymous ? '' : num('msg-param-sender-count') || '',
+      recipient: id === 'subgift' ? t['msg-param-recipient-display-name'] ?? '' : '',
+      recipientmonths: id === 'subgift' ? num('msg-param-months') || 1 : '',
+      giftmonths: num('msg-param-gift-months') || 1,
+    });
+  } else if (id === 'raid') fire('raid', { user, login, amount: num('msg-param-viewerCount'), raiders: num('msg-param-viewerCount') });
 }
 
 export function addUsernotice(m: IrcMsg) {
@@ -79,17 +96,17 @@ async function alert(text: string, icon: ChatMsg['icon'], name?: string, login?:
 
 on('channel.follow', '2', 'mod', (ev) => {
   credit('Followers', ev.user_name);
-  fire('follow', { user: ev.user_name });
+  fire('follow', { user: ev.user_name, login: ev.user_login });
   if (useSettings.getState().alertFollows) alert(`${ev.user_name} followed`, 'follow', ev.user_name, ev.user_login, ev.user_id);
 });
 on('channel.channel_points_custom_reward_redemption.add', '1', 'broadcaster', (ev) => {
-  fire('redeem', { user: ev.user_name, reward: ev.reward.title, amount: ev.reward.cost, message: ev.user_input });
+  fire('redeem', { user: ev.user_name, login: ev.user_login, reward: ev.reward.title, amount: ev.reward.cost, cost: ev.reward.cost, message: ev.user_input });
   if (useSettings.getState().alertRedeems)
     alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)`, 'redeem', ev.user_name, ev.user_login, ev.user_id, ev.user_input || undefined);
 });
 on('channel.ad_break.begin', '1', 'broadcaster', (ev) => {
   const start = Date.parse(ev.started_at) || Date.now();
   useStats.setState({ adRun: { start, end: start + ev.duration_seconds * 1000 } });
-  fire('ad', { user: '', amount: ev.duration_seconds });
+  fire('ad', { user: '', amount: ev.duration_seconds, seconds: ev.duration_seconds });
   alert(`Ad break started: ${ev.duration_seconds}s${ev.is_automatic ? ' (automatic)' : ''}`, 'ad');
 });

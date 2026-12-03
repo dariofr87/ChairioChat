@@ -29,7 +29,7 @@ export function ingest(m: IrcMsg) {
       if (t.bits) {
         credit('Cheers', t['display-name'] || login);
         const name = t['display-name'] || login;
-        fire('bits', { user: t['display-name'] || login, amount: Number(t.bits), message: text, badges: t.badges });
+        fire('bits', { user: t['display-name'] || login, login, amount: Number(t.bits), bits: Number(t.bits), message: text, badges: t.badges });
         if (useSettings.getState().alertBits) chat.add({ kind: 'alert', icon: 'bits', text: `${name} cheered ${t.bits} bits`, names: [{ name, color: t.color }] });
       }
       chat.add({
@@ -54,8 +54,8 @@ export function ingest(m: IrcMsg) {
       if (!source && !fromBot && !isEcho(login, text)) {
         const name = t['display-name'] || login;
         botHandle({ id: t.id, login, name, text, badges: t.badges });
-        if (t['first-msg'] === '1') fire('first', { user: name, message: text, badges: t.badges });
-        if (text[0] === '!') fire('command', { user: name, command: text.slice(1).split(/\s+/)[0], message: text.split(/\s+/).slice(1).join(' '), badges: t.badges });
+        if (t['first-msg'] === '1') fire('first', { user: name, login, message: text, badges: t.badges });
+        if (text[0] === '!') fire('command', { user: name, login, command: text.slice(1).split(/\s+/)[0], message: text.split(/\s+/).slice(1).join(' '), badges: t.badges });
       }
       break;
     }
