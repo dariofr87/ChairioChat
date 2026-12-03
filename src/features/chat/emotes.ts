@@ -17,17 +17,20 @@ const ffz = (sets: any) => Object.values(sets ?? {}).forEach((s: any) => s.emoti
 const seventv = (e: any) => add(e.name, `https:${e.data.host.url}/1x.webp`);
 
 /** Global emotes, then the channel's on top. Failures are ignored: chat still works without them. */
+let loading = ''; // channel whose emotes are wanted: answers for a channel you already left are dropped
 export async function loadEmotes(channelId: string) {
+  loading = channelId;
   emoteMap.clear();
+  const mine = <T,>(f: (d: T) => void) => (d: T) => void (loading === channelId && f(d));
   await Promise.allSettled([
-    json('https://api.betterttv.net/3/cached/emotes/global').then((d) => d.forEach(bttv)),
-    json('https://api.frankerfacez.com/v1/set/global').then((d) => ffz(d.sets)),
-    json('https://7tv.io/v3/emote-sets/global').then((d) => d.emotes.forEach(seventv)),
+    json('https://api.betterttv.net/3/cached/emotes/global').then(mine((d: any) => d.forEach(bttv))),
+    json('https://api.frankerfacez.com/v1/set/global').then(mine((d: any) => ffz(d.sets))),
+    json('https://7tv.io/v3/emote-sets/global').then(mine((d: any) => d.emotes.forEach(seventv))),
   ]);
   await Promise.allSettled([
-    json(`https://api.betterttv.net/3/cached/users/twitch/${channelId}`).then((d) => [...d.channelEmotes, ...d.sharedEmotes].forEach(bttv)),
-    json(`https://api.frankerfacez.com/v1/room/id/${channelId}`).then((d) => ffz(d.sets)),
-    json(`https://7tv.io/v3/users/twitch/${channelId}`).then((d) => d.emote_set?.emotes.forEach(seventv)),
+    json(`https://api.betterttv.net/3/cached/users/twitch/${channelId}`).then(mine((d: any) => [...d.channelEmotes, ...d.sharedEmotes].forEach(bttv))),
+    json(`https://api.frankerfacez.com/v1/room/id/${channelId}`).then(mine((d: any) => ffz(d.sets))),
+    json(`https://7tv.io/v3/users/twitch/${channelId}`).then(mine((d: any) => d.emote_set?.emotes.forEach(seventv))),
   ]);
 }
 
