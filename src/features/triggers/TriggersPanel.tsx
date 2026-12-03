@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Panel, attempt } from '../../Panel';
 import { useObs, obsCall } from '../obs/obs';
+import { voices, type Voice } from '../tts/ttsmonster';
+import { useSettings } from '../../settings';
 import { useTriggers, newTrigger, alertTrigger, queueRun, newAction, newOption, EVENTS, FILTER, ACTIONS, VARS, type Trigger, type Action, type Option, type EventType } from './triggers';
 import type { Level } from '../bot/bot';
 import { useOpen } from '../../useOpen';
@@ -49,6 +51,32 @@ function AlertEditor({ a, set }: { a: Extract<Action, { type: 'obsAlert' }>; set
   );
 }
 
+function TtsEditor({ a, set }: { a: Extract<Action, { type: 'tts' }>; set: (p: Partial<Action>) => void }) {
+  const key = useSettings((s) => s.ttsMonsterKey);
+  const [list, setList] = useState<Voice[]>([]);
+  const [err, setErr] = useState('');
+  const load = (fresh = false) => (key ? voices(fresh).then((v) => (setList(v), setErr('')), (e) => setErr(e.message)) : setErr('Add your TTS Monster API key in Settings → TTS Monster.'));
+  useEffect(() => void load(), [key]);
+  const known = list.some((v) => v.id === a.voice);
+  return (
+    <>
+      <label>Text <textarea rows={2} value={a.text} placeholder="${user} says ${message}" onChange={(e) => set({ text: e.target.value })} /></label>
+      <div className="bot-row">
+        <label>Voice
+          {list.length ? (
+            <select value={a.voice} onChange={(e) => set({ voice: e.target.value })}>
+              {!known && <option value={a.voice}>{a.voice ? `ID ${a.voice}` : 'Pick a voice…'}</option>}
+              {list.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          ) : <input value={a.voice} placeholder="Voice ID" onChange={(e) => set({ voice: e.target.value.trim() })} />}
+        </label>
+        <label style={{ maxWidth: '5rem' }}>Volume % <input type="number" min={0} max={100} value={a.volume} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>
+      </div>
+      {err && <small className="error">{err} <button onClick={() => load(true)}>Retry</button></small>}
+    </>
+  );
+}
+
 function ActionEditor({ a, set, scenes }: { a: Action; set: (p: Partial<Action>) => void; scenes: string[] }) {
   const sceneInput = (v: string, onChange: (s: string) => void, placeholder: string) => (
     <input list="obs-scenes" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
@@ -81,6 +109,8 @@ function ActionEditor({ a, set, scenes }: { a: Action; set: (p: Partial<Action>)
       return <label>Seconds <input type="number" min={0} step={0.5} value={a.secs} onChange={(e) => set({ secs: Number(e.target.value) })} /></label>;
     case 'obsAlert':
       return <AlertEditor a={a} set={set} />;
+    case 'tts':
+      return <TtsEditor a={a} set={set} />;
     case 'text':
       return (
         <>

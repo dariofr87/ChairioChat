@@ -10,7 +10,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - `start.bat` (Windows): git pull, rebuild if changed, launch. The user runs the app this way, so pushes to main reach them on next launch
 
 ## Map
-- `electron/main.cjs`: window (position saved to userData/window.json), starts overlay server, CORS header fix for id.twitch.tv + kick.com/api + api.streamelements.com, external links
+- `electron/main.cjs`: window (position saved to userData/window.json), starts overlay server, CORS header fix for id.twitch.tv + kick.com/api + api.streamelements.com + api.console.tts.monster (also answers its preflight), external links
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
 - `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
 - `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo, `room` chat modes, `userCard`)
@@ -36,6 +36,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `raid/`: `raid.ts` (live followed channels, `startRaid`/`cancelRaid`, also `/raid` `/unraid`), `RaidPanel` (footer 'raid', broadcaster)
   - `bot/`: `bot.ts` (custom !commands + timed messages, SE-style `${var}` replies via `fill`, `handle()` called from ingest/Composer, runs only in your own channel; `importStreamElements` also brings quotes; mods edit commands from chat via `manageCommand` (`!cmd add|edit|remove`, setting `modsEdit`, replies can't start with `/`)), `quotes.ts` (`!quote`, SE-style, numbers never reused), `BotPanel` (footer 'bot'); `account.ts`: optional second account the bot speaks as (`useBotAccount`, own Device Code login + refresh, `sendAsBot`; its messages are never greeted/answered)
   - `triggers/`: `triggers.ts` (`fire(type, vars)` from alerts/ingest/donations/Composer; actions: OBS scene/source, sound (path -> file:// URL), chat via bot `say`, overlay alert, wait, `random` = weighted options (1-100, `pickWeighted`) each with its own action list; `obsAlert` = set text + show sources, wait, hide (new ones copy the last alert's scene/sources; `alertTrigger(event)` template); `text` = set OBS text; `queue` triggers run one at a time via `queueRun`; own channel only), `TriggersPanel` (footer 'triggers')
+  - `tts/ttsmonster.ts`: TTS Monster `speak(text, voiceId, volume)` (one at a time, resolves when done), `voices()`; key in setting `ttsMonsterKey`; trigger action `tts`
   - `suspicious/suspicious.ts`: low-trust users (`useSuspects` by login) -> monitored/restricted chips; restricted messages added to chat
   - `shared/SharedSource.tsx`: shared chat source channel avatar (`source` = source-room-id)
   - `usercard/notes.ts`: private per-user notes (persisted), ✎ next to names
@@ -72,5 +73,6 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 
 ## Known gaps
 - Kick/YouTube are read-only (sending needs their OAuth). Ko-fi/Patreon need public webhooks: not built.
+- TTS Monster: generate endpoint from its docs (search result); `/voices` response shape guessed (tolerant parse). Not tried with a real key.
 - Overlay port 3737 is fixed (`electron/main.cjs` + `bridge.ts`).
 - Nothing was tested against live Twitch/Kick/YouTube/OBS from the build environment; demo + unit tests only.
