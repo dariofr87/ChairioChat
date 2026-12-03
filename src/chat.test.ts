@@ -185,3 +185,43 @@ describe('chat modes and automod', () => {
       .toMatchObject({ id: 'automod-x1', text: 'AutoMod held a message from Tom (swearing)', held: { msgId: 'x1', text: 'bad' } });
   });
 });
+
+import { fill, fromSE, rank, unsupported } from './features/bot/bot';
+import { suspect } from './features/suspicious/suspicious';
+import { matches } from './features/chat/ChatView';
+describe('bot, suspicious users, search', () => {
+  const ctx = { user: 'Ann', args: ['@Bob', 'x'], count: 3, channel: 'me' };
+  it('fills StreamElements-style variables', () => {
+    expect(fill('${user} hugs ${touser} (${count})', ctx)).toBe('Ann hugs Bob (3)');
+    expect(fill('hi ${touser}', { ...ctx, args: [] })).toBe('hi Ann');
+    expect(fill('${random.5-5}', ctx)).toBe('5');
+    expect(fill("${random.pick 'a b'}", ctx)).toBe('a b');
+  });
+  it('never lets viewer input start a /command', () => {
+    expect(fill('${1} hello', { ...ctx, args: ['/ban'] })).toBe('ban hello');
+    expect(fill('${touser}', { ...ctx, args: ['/timeout;x'] })).toBe('timeoutx');
+    expect(fill('/me waves at ${touser}', ctx)).toBe('/me waves at Bob');
+  });
+  it('imports SE commands and flags unknown variables', () => {
+    const c = fromSE({ command: '!so', aliases: ['!shout'], reply: 'go ${touser} ${user.time_following}', accessLevel: 500, cooldown: { global: 3, user: 9 } });
+    expect(c).toMatchObject({ trigger: 'so', aliases: ['shout'], level: 'mod', cooldown: 3, userCooldown: 9, enabled: true });
+    expect(c.warn).toContain('${user.time_following}');
+    expect(unsupported('${user} ${count}')).toEqual([]);
+  });
+  it('ranks badges', () => {
+    expect(rank('broadcaster/1')).toBe(4);
+    expect(rank('vip/1,subscriber/3')).toBe(2);
+    expect(rank('')).toBe(0);
+  });
+  it('maps suspicious user status', () => {
+    expect(suspect({ low_trust_status: 'restricted', ban_evasion_evaluation: 'likely', types: ['ban_evader_detector'] })).toEqual({ status: 'restricted', why: 'likely ban evader, ban evader detector' });
+    expect(suspect({ low_trust_status: 'none' })).toBeNull();
+  });
+  it('searches names and text, and mentions', () => {
+    const m = { seq: 1, id: '1', ts: 0, kind: 'msg' as const, text: 'hey @me nice', login: 'ann', name: 'Ann' };
+    expect(matches(m, 'ann nice', false)).toBe(true);
+    expect(matches(m, 'bob', false)).toBe(false);
+    expect(matches(m, '', true, 'me')).toBe(true);
+    expect(matches({ ...m, text: 'hello' }, '', true, 'me')).toBe(false);
+  });
+});

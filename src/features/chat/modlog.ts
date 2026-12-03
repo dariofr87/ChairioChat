@@ -24,12 +24,18 @@ export function modEvent(ev: any, modColor?: string, targetColor?: string, now =
       return { ...base, icon: 'unban', text: `${target?.name} was unbanned${by}` };
     case 'untimeout':
       return { ...base, icon: 'unban', text: `${target?.name}'s timeout was removed${by}` };
+    case 'warn':
+      return { ...base, icon: 'warn', text: `${target?.name} was warned${by}` };
     case 'delete':
       return { ...base, icon: 'mod', text: `${mod.name} deleted a message from ${target?.name}`, say: info.message_body };
     default:
       return { ...base, icon: 'mod', text: `${mod.name} ${a.replace(/_/g, ' ')}${target ? ` ${target.name}` : ''}` };
   }
 }
+
+on('channel.warning.acknowledge', '1', 'mod', (ev) =>
+  useChat.getState().add({ kind: 'mod', icon: 'warn', target: ev.user_login, names: [{ name: ev.user_name, color: knownColor(ev.user_login) }], text: `${ev.user_name} acknowledged the warning` }),
+);
 
 /** IRC CLEARCHAT, used when the EventSub mod log is off: no mod name available. */
 export function clearchatEvent(login?: string, secs?: string): Event {

@@ -14,6 +14,8 @@ type PanelId = NonNullable<ReturnType<typeof useSession.getState>['panel']>;
 const PANELS: [PanelId, string, string, string, boolean?][] = [
   ['stream', 'M4 20V11M10 20V5M16 20v-6M21 20H3', '#22d3ee', 'Stream'],
   ['polls', 'M9 6h11M9 12h11M9 18h11M4.5 6h0M4.5 12h0M4.5 18h0', '#a78bfa', 'Polls & predictions', true],
+  ['raid', 'M3 11a9 7 0 0 1 18 0M3 11l7 7M21 11l-7 7M12 11v7M10 18h4v3h-4z', '#fb7185', 'Raid', true],
+  ['bot', 'M5 8h14v11H5zM12 4v4M9.5 12.5h0M14.5 12.5h0M9 16h6M2 13v2M22 13v2', '#c084fc', 'Bot commands & timers'],
   ['timers', 'M12 5.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 1 0 0-15zM12 9.5V13l2.5 1.5M10 2.5h4', '#facc15', 'Timers'],
   ['overlays', 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', '#f472b6', 'Overlays'],
   ['obs', 'M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5z', '#3fb950', 'OBS'],
@@ -100,7 +102,7 @@ export function StatusBar() {
     if (id === 'ads') return broadcaster || demo ? <AdTimer roomId={roomId ?? 'demo'} /> : null;
     const p = PANELS.find((x) => x[0] === id)!;
     const [, d, color, title, own] = p;
-    if (own && !broadcaster) return null;
+    if (own && !broadcaster && !(demo && id === 'raid')) return null;
     return (
       <button aria-label={title} title={title} className={`panel-btn ${panel === id ? 'on' : ''}`} style={{ '--c': color } as React.CSSProperties}
         onClick={() => useSession.setState({ panel: panel === id ? null : (id as PanelId) })}>

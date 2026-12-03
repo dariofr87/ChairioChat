@@ -7,7 +7,8 @@ import { ingest } from './ingest';
 import { startDemo } from './demo';
 import { useStats } from '../stream/stats';
 import './modlog'; // registers the mod log EventSub handler
-import '../automod/automod'; // registers the AutoMod queue handlers
+import '../automod/automod';
+import '../suspicious/suspicious'; // registers the AutoMod queue handlers
 import { loadShield } from '../modes/modes';
 
 let irc: ReturnType<typeof connectIrc> | null = null;

@@ -45,12 +45,13 @@ else {
 function start() { app.whenReady().then(() => {
   startServer(OVERLAY_PORT, path.join(__dirname, '../dist'));
 
-  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup).
-  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*'] }, (d, cb) => {
+  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup, StreamElements bot import).
+  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*', 'https://api.streamelements.com/*'] }, (d, cb) => {
     const headers = Object.fromEntries(
       Object.entries(d.responseHeaders || {}).filter(([k]) => k.toLowerCase() !== 'access-control-allow-origin'),
     );
-    cb({ responseHeaders: { ...headers, 'Access-Control-Allow-Origin': ['*'] } });
+    const se = d.url.startsWith('https://api.streamelements.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Accept'] } : {};
+    cb({ responseHeaders: { ...headers, ...se, 'Access-Control-Allow-Origin': ['*'] } });
   });
 
   const saved = savedBounds();

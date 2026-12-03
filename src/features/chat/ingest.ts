@@ -9,6 +9,7 @@ import { isFirstToday } from './hello';
 import { rememberColor } from './colors';
 import { clearchatEvent } from './modlog';
 import { applyRoom } from '../modes/modes';
+import { handle as botHandle } from '../bot/bot';
 
 export function ingest(m: IrcMsg) {
   const chat = useChat.getState();
@@ -19,6 +20,7 @@ export function ingest(m: IrcMsg) {
       const me = text.match(/^\x01ACTION (.*)\x01$/);
       if (me) text = me[1];
       const login = m.prefix.split('!')[0];
+      const source = t['source-room-id'] && t['room-id'] && t['source-room-id'] !== t['room-id'] ? t['source-room-id'] : undefined; // shared chat
       countChatter(login, t['display-name'] || login);
       rememberColor(login, t.color);
       if (t.bits) {
@@ -38,12 +40,14 @@ export function ingest(m: IrcMsg) {
         subMonths: Number(/subscriber\/(\d+)/.exec(t['badge-info'] ?? '')?.[1]) || undefined,
         emotes: t.emotes,
         action: !!me,
-        first: t['first-msg'] === '1',
+        first: !source && t['first-msg'] === '1',
         returning: t['returning-chatter'] === '1',
-        hello: isFirstToday(m.params[0], login),
+        hello: !source && isFirstToday(m.params[0], login),
+        source,
         bits: Number(t.bits) || undefined,
         reply: t['reply-parent-display-name'] ? { name: t['reply-parent-display-name'], text: t['reply-parent-msg-body'] } : undefined,
       });
+      if (!source) botHandle({ id: t.id, login, name: t['display-name'] || login, text, badges: t.badges });
       break;
     }
     case 'USERNOTICE':

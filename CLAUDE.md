@@ -10,7 +10,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - `start.bat` (Windows): git pull, rebuild if changed, launch. The user runs the app this way, so pushes to main reach them on next launch
 
 ## Map
-- `electron/main.cjs`: window (position saved to userData/window.json), starts overlay server, CORS header fix for id.twitch.tv + kick.com/api, external links
+- `electron/main.cjs`: window (position saved to userData/window.json), starts overlay server, CORS header fix for id.twitch.tv + kick.com/api + api.streamelements.com, external links
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
 - `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
 - `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo, `room` chat modes, `userCard`)
@@ -33,12 +33,18 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `auth/LoginButton.tsx`
   - `modes/`: `modes.ts` (ROOMSTATE -> `session.room`, `setModes` via PATCH /chat/settings + shield mode), `ModesButton.tsx` (footer item `modes`, mods only)
   - `automod/automod.ts`: held messages (`held` field) shown in the chat column, red (`hlAutomod`), with Allow/Deny (`decide`)
+  - `raid/`: `raid.ts` (live followed channels, `startRaid`/`cancelRaid`, also `/raid` `/unraid`), `RaidPanel` (footer 'raid', broadcaster)
+  - `bot/`: `bot.ts` (custom !commands + timed messages, SE-style `${var}` replies via `fill`, `handle()` called from ingest/Composer, runs only in your own channel; `importStreamElements`), `BotPanel` (footer 'bot')
+  - `suspicious/suspicious.ts`: low-trust users (`useSuspects` by login) -> monitored/restricted chips; restricted messages added to chat
+  - `shared/SharedSource.tsx`: shared chat source channel avatar (`source` = source-room-id)
+  - `usercard/notes.ts`: private per-user notes (persisted), ✎ next to names
   - `clips/ClipPreview.tsx`: preview card (title, thumbnail, views) under chat lines with a clip link
   - `usercard/UserCard.tsx`: `openCard(login, name)` modal (account age, follow, sub, mod actions this session via `target`, recent messages, timeout/ban with reason)
 - `src/App.tsx`: top bar, startup, per-channel loading, panel switching
 - `src/Panel.tsx`: side panel frame + `attempt()` error helper
 - `src/useConnection.ts`: start/stop a background connection from settings (used in `App.tsx`)
 - `src/clock.ts`: shared time formatting
+- Chat search: Ctrl+F in `ChatView` (`searchable`, `matches`)
 - `src/useOutside.ts`: close a popover on outside click / Esc
 - `src/LineIcon.tsx`: colored line icons (`ICONS`) for mod/reply/pin buttons
 - `src/fonts.ts`: font list + Google Fonts loader, shared by app and overlays (chat overlay gets a retained `style` message from `bridge.ts`)

@@ -23,6 +23,8 @@ const LINES: [string, string][] = [
   ['catJAM catJAM', ''],
   ['💜 love this stream Kappa', '25:19-23'],
   ['did you see this?? https://clips.twitch.tv/InsaneClutchDemo-AbC123xyz', ''],
+  ['!discord', ''],
+  ['!lurk', ''],
 ];
 
 // Fake EventSub events (follows, mod actions by ModMarta), sent through the real handlers.
@@ -58,6 +60,15 @@ export function startDemo(onLine: (line: string) => void) {
         user_name: 'sp1cy_tom', user_login: 'sp1cy_tom', message_id: `demo-held-${n}`, reason: 'automod',
         automod: { category: 'swearing', level: 3 }, message: { text: 'this game is f***ing rigged lol' },
       });
+    if (n === 3) emit('channel.suspicious_user.update', { user_login: 'lurkingotter', user_name: 'lurkingotter', low_trust_status: 'active_monitoring', types: ['manually_added'] });
+    if (n % 41 === 0)
+      return emit('channel.suspicious_user.message', {
+        user_login: 'sneaky_alt', user_name: 'sneaky_alt', low_trust_status: 'restricted', ban_evasion_evaluation: 'likely', types: ['ban_evader_detector'],
+        message: { message_id: `demo-sus-${n}`, text: 'hey remember me' },
+      });
+    // Shared chat: a message from another channel in the session.
+    if (n % 9 === 4)
+      return onLine(`@room-id=1;source-room-id=999;color=#E9967A;display-name=pal_viewer;id=demo-${n};tmi-sent-ts=${Date.now()} :pal_viewer!pal_viewer@tmi.twitch.tv PRIVMSG #demo :hi from the other stream!`);
     if (n % 31 === 0) return donation('generous_gus', '10.00 EUR', 'keep it up!');
     if (n % 23 === 0)
       return onLine(`@badges=subscriber/1;color=#FF7F50;display-name=pixel_wren;login=pixel_wren;msg-id=sub;msg-param-sub-plan=Prime;system-msg=pixel_wren\\ssubscribed\\swith\\sPrime. :tmi.twitch.tv USERNOTICE #demo`);

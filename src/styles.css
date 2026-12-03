@@ -189,6 +189,7 @@ button.link:hover { text-decoration: underline; }
 .ev-timeout { --c: var(--ev-timeout); }
 .ev-unban { --c: var(--ev-unban); }
 .ev-ad, .ev-mod { --c: var(--ev-other); }
+.ev-warn { --c: var(--ev-warn); }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
 @keyframes evblink { 50% { background: color-mix(in srgb, var(--c) 42%, var(--panel)); box-shadow: 0 0 0 2px var(--c); } }
@@ -247,7 +248,7 @@ button.link:hover { text-decoration: underline; }
 .ucard dt { color: var(--muted); } .ucard dd { margin: 0; }
 .ucard-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .ucard-actions .reason { flex-basis: 100%; }
-.ucard-actions .t { border-color: #f59e0b; } .ucard-actions .ban { border-color: #ef4444; } .ucard-actions .unban { border-color: #3fb950; }
+.ucard-actions .t { border-color: #f59e0b; } .ucard-actions .ban { border-color: #ef4444; } .ucard-actions .warn { border-color: #f59e0b; } .ucard-actions .unban { border-color: #3fb950; }
 .ucard-msgs { max-height: 14rem; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .ucard-msgs p { margin: 0; overflow-wrap: anywhere; } .ucard-msgs time { color: var(--muted); font-size: .85em; }
 .ucard-mod { display: flex; flex-direction: column; gap: 4px; }
@@ -260,3 +261,30 @@ button.link:hover { text-decoration: underline; }
 .clip-card > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .clip-card b { overflow-wrap: anywhere; }
 .clip-card small { color: var(--muted); }
+.ucard-note { display: flex; flex-direction: column; gap: 4px; }
+.ucard-note textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; color: inherit; resize: vertical; }
+.note-mark { color: var(--muted); margin-left: 3px; cursor: help; }
+.searchbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.searchbar input:not([type]) { flex: 1; min-width: 0; }
+.searchbar label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: .9em; }
+.raid-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.raid-list li { display: flex; gap: 8px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 8px; }
+.raid-list img, .raid-thumb { width: 4.5rem; aspect-ratio: 16 / 9; border-radius: 4px; object-fit: cover; flex: none; }
+.raid-thumb { display: grid; place-items: center; background: linear-gradient(135deg, #fb7185, #1f1f23); color: #fff; font-weight: 700; }
+.raid-list li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.raid-list small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-list .viewers { color: #ef4444; font-size: .85em; }
+.row-buttons input { flex: 1; min-width: 0; }
+.chip.sus.monitored { background: color-mix(in srgb, #f59e0b 70%, #000); }
+.chip.sus.restricted { background: color-mix(in srgb, #ef4444 70%, #000); }
+.shared-src { display: inline-grid; place-items: center; width: 1.15em; height: 1.15em; border-radius: 50%; margin-right: 4px; vertical-align: -.2em; object-fit: cover; background: #9146ff; color: #fff; font-size: .75em; font-weight: 700; }
+.bot-item { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
+.bot-item[open] { gap: 6px; }
+.bot-item.off { opacity: .55; }
+.bot-item summary { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-item label:not(.check) { display: flex; flex-direction: column; gap: 3px; }
+.bot-item label + label, .bot-item .bot-row { margin-top: 6px; }
+.bot-row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.bot-row label { flex: 1; min-width: 5rem; }
+.bot-row input[type=number] { width: 100%; }
+.check { display: flex; align-items: center; gap: 6px; }

@@ -14,6 +14,8 @@ import { PollsPanel } from './features/polls/PollsPanel';
 import { HypeBanner } from './features/hype/HypeBanner';
 import { LoginButton } from './features/auth/LoginButton';
 import { TimersPanel } from './features/timers/TimersPanel';
+import { RaidPanel } from './features/raid/RaidPanel';
+import { BotPanel } from './features/bot/BotPanel';
 import { ObsPanel } from './features/obs/ObsPanel';
 import { OverlaysPanel, PinnedBar } from './features/overlays/OverlaysPanel';
 import { startKick } from './features/kick/kick';
@@ -123,7 +125,7 @@ export function App() {
           <PinnedBar />
           {!splitEvents && <GreetBox />}
           <div className="columns" ref={cols} style={{ '--events-w': `${eventsWidth}%` } as React.CSSProperties}>
-            <ChatView show={splitEvents ? (m) => !isEvent(m) : undefined} />
+            <ChatView searchable show={splitEvents ? (m) => !isEvent(m) : undefined} />
             {splitEvents && (
               <div
                 className="splitter"
@@ -149,6 +151,8 @@ export function App() {
         {panel === 'stream' && <StreamPanel />}
         {panel === 'polls' && broadcaster && <PollsPanel />}
         {panel === 'timers' && <TimersPanel />}
+        {panel === 'raid' && (broadcaster || demo) && <RaidPanel />}
+        {panel === 'bot' && <BotPanel />}
         {panel === 'overlays' && <OverlaysPanel />}
         {panel === 'obs' && <ObsPanel />}
       </main>

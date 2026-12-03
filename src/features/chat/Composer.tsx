@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useSession } from '../../session';
 import { run, HELP } from './commands';
+import { handle as botHandle } from '../bot/bot';
 
 export function Composer() {
   const [text, setText] = useState('');
@@ -9,7 +10,12 @@ export function Composer() {
   const canSend = useSession((s) => !!s.auth || s.demo);
 
   const send = async () => {
-    if (await run(text)) setText('');
+    const sent = text;
+    if (await run(sent)) {
+      setText('');
+      const me = useSession.getState().auth?.login ?? 'you';
+      if (sent.trim().startsWith('!')) botHandle({ login: me, name: me, text: sent.trim(), self: true }); // Twitch doesn't echo your own messages
+    }
   };
 
   return (

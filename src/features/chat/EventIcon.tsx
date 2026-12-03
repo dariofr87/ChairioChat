@@ -2,7 +2,7 @@
 import { badgeMap } from './emotes';
 import type { ChatMsg } from './store';
 
-export type IconName = 'automod' | 'bits' | 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod';
+export type IconName = 'automod' | 'bits' | 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod' | 'warn';
 
 const PATHS: Record<IconName, string> = {
   automod: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v5M12 16.5h0',
@@ -19,6 +19,7 @@ const PATHS: Record<IconName, string> = {
   timeout: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 7v5l3 2',
   unban: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM8 12l3 3 5-6',
   mod: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  warn: 'M12 3 2 20h20zM12 10v4M12 17h0',
 };
 
 export function EventIcon({ m }: { m: ChatMsg }) {

@@ -7,6 +7,7 @@ import { useChat } from '../chat/store';
 import { run } from '../chat/commands';
 import { badgeMap } from '../chat/emotes';
 import { Text, Message } from '../chat/Message';
+import { useNotes } from './notes';
 
 export const openCard = (login: string, name: string) => useSession.setState({ userCard: { login, name } });
 const close = () => useSession.setState({ userCard: null });
@@ -44,6 +45,7 @@ export function UserCard() {
   const all = useChat((s) => s.messages);
   const [info, setInfo] = useState<Info>({});
   const [reason, setReason] = useState('');
+  const note = useNotes((s) => (card ? s.notes[card.login] ?? '' : ''));
 
   useEffect(() => {
     if (!card) return;
@@ -95,10 +97,11 @@ export function UserCard() {
         </dl>
         {mod && (
           <div className="ucard-actions">
-            <input className="reason" placeholder="Reason (optional, for timeout and ban)" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+            <input className="reason" placeholder="Reason (optional for timeout and ban, needed to warn)" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             {[[60, '1m'], [600, '10m'], [3600, '1h'], [86400, '24h']].map(([s, l]) => (
               <button key={l} className="t" onClick={() => act(`/timeout ${card.login} ${s}`)}>Timeout {l}</button>
             ))}
+            <button className="warn" disabled={!reason.trim()} title={reason.trim() ? 'They must acknowledge it before chatting again' : 'Type a reason first'} onClick={() => act(`/warn ${card.login}`)}>Warn</button>
             <button className="ban" onClick={() => act(`/ban ${card.login}`)}>Ban</button>
             <button className="unban" onClick={() => run(`/unban ${card.login}`)}>Unban</button>
           </div>
@@ -109,6 +112,10 @@ export function UserCard() {
             <div className="ucard-mod">{modLog.slice(-10).map((m) => <Message key={m.seq} m={m} />)}</div>
           </>
         )}
+        <label className="ucard-note">
+          <h3>Notes (only you see these)</h3>
+          <textarea rows={2} value={note} placeholder="e.g. regular, plays bass" onChange={(e) => useNotes.getState().setNote(card.login, e.target.value)} />
+        </label>
         <h3>Recent messages</h3>
         <div className="ucard-msgs">
           {msgs.length === 0 && <p className="muted">No messages since you joined.</p>}

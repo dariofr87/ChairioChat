@@ -31,6 +31,7 @@ export type ChatMsg = {
   unban?: string; // ban/timeout lines: login for the Unban button
   target?: string; // mod/AutoMod lines: login of the user it was about, for the user card
   held?: { msgId: string; text: string; why?: string; status?: string }; // AutoMod: held message; status approved/denied/expired once decided
+  source?: string; // shared chat: room id of the channel the message came from (unset = this channel)
   subMonths?: number; // from badge-info, for the user card
 };
 

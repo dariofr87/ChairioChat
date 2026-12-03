@@ -17,7 +17,7 @@ type Session = {
   modLog: boolean; // EventSub mod log active, so IRC skips its own (nameless) mod lines
   status: string;
   replyTo: { id: string; name: string } | null;
-  panel: 'settings' | 'stream' | 'polls' | 'timers' | 'obs' | 'overlays' | null;
+  panel: 'settings' | 'stream' | 'polls' | 'timers' | 'obs' | 'overlays' | 'raid' | 'bot' | null;
   room: Room; // chat modes
   userCard: { login: string; name: string } | null; // open user card
 };

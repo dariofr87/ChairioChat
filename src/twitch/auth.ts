@@ -35,6 +35,11 @@ export const SCOPES = [
   'moderator:manage:shield_mode',
   'moderator:read:shield_mode',
   'moderator:manage:automod',
+  // warnings, raids, suspicious users
+  'moderator:manage:warnings',
+  'user:read:follows',
+  'channel:manage:raids',
+  'moderator:read:suspicious_users',
 ].join(' ');
 
 const ID = 'https://id.twitch.tv/oauth2';

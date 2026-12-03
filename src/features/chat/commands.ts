@@ -4,8 +4,9 @@ import { helix, userId } from '../../twitch/helix';
 import { useSession } from '../../session';
 import { useChat } from './store';
 import { ircSend } from './connection';
+import { startRaid, cancelRaid } from '../raid/raid';
 
-export const HELP = '/me text, /ban user [reason], /unban user, /timeout user [seconds] [reason], /untimeout user, /delete messageId, /clear, /shoutout user, /clip';
+export const HELP = '/me text, /ban user [reason], /unban user, /timeout user [seconds] [reason], /untimeout user, /warn user reason, /delete messageId, /clear, /shoutout user, /clip, /raid user, /unraid';
 
 /** Returns true when the input was handled and the composer can be cleared. */
 export async function run(input: string): Promise<boolean> {
@@ -50,7 +51,10 @@ async function command([cmd, arg, ...rest]: string[]) {
       const secs = Number(rest[0]) || 600;
       const reason = (cmd === 'timeout' && Number(rest[0]) ? rest.slice(1) : rest).join(' ');
       chat.add(modEvent({ action: cmd, moderator_user_name: 'you', [cmd]: { user_name: arg, user_login: arg, expires_at: new Date(Date.now() + secs * 1000).toISOString(), reason } }));
-    } else if (cmd === 'clear') chat.deleteAll();
+    } else if (cmd === 'warn') chat.add(modEvent({ action: 'warn', moderator_user_name: 'you', warn: { user_name: arg, user_login: arg, reason: rest.join(' ') } }));
+    else if (cmd === 'clear') chat.deleteAll();
+    else if (cmd === 'raid') await startRaid({ login: arg, name: arg });
+    else if (cmd === 'unraid') await cancelRaid();
     else if (cmd === 'shoutout') chat.notice(`Shoutout sent to ${arg} (demo)`, 'mod');
     else chat.notice(`/${cmd} does nothing in demo mode.`);
     return;
@@ -72,6 +76,11 @@ async function command([cmd, arg, ...rest]: string[]) {
       await helix(`/moderation/bans?${q}&user_id=${await userId(arg)}`, { method: 'DELETE' });
       chat.notice(`${arg} can chat again.`, 'mod');
       return;
+    case 'warn':
+      need();
+      if (!rest.length) throw new Error('A warning needs a reason: /warn user reason');
+      await helix(`/moderation/warnings?${q}`, { method: 'POST', body: { data: { user_id: await userId(arg), reason: rest.join(' ') } } });
+      return;
     case 'delete':
       need();
       await helix(`/moderation/chat?${q}&message_id=${encodeURIComponent(arg)}`, { method: 'DELETE' });
@@ -83,6 +92,15 @@ async function command([cmd, arg, ...rest]: string[]) {
       need();
       await helix(`/chat/shoutouts?from_broadcaster_id=${roomId}&to_broadcaster_id=${await userId(arg)}&moderator_id=${auth.userId}`, { method: 'POST' });
       chat.notice(`Shoutout sent to ${arg}.`, 'mod');
+      return;
+    case 'raid':
+      need();
+      await startRaid({ login: arg, name: arg });
+      chat.notice(`Raiding ${arg}: Twitch starts it in about 90s. /unraid to cancel.`, 'mod');
+      return;
+    case 'unraid':
+      await cancelRaid();
+      chat.notice('Raid cancelled.', 'mod');
       return;
     case 'clip': {
       const d = await helix(`/clips?broadcaster_id=${roomId}`, { method: 'POST' });

@@ -13,6 +13,9 @@ import { decide } from '../automod/automod';
 import { openCard } from '../usercard/UserCard';
 import { attempt } from '../../Panel';
 import { ClipPreview } from '../clips/ClipPreview';
+import { useNotes } from '../usercard/notes';
+import { useSuspects } from '../suspicious/suspicious';
+import { SharedSource } from '../shared/SharedSource';
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -56,6 +59,8 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
   const me = useSession((x) => x.auth?.login);
   const isMod = useSession((x) => x.isMod);
   const [unbanned, setUnbanned] = useState(false);
+  const note = useNotes((x) => (m.login ? x.notes[m.login] : undefined));
+  const sus = useSuspects((x) => (m.login && m.kind === 'msg' && !m.platform ? x[m.login] : undefined));
 
   if (m.held) {
     const who = m.names?.[0];
@@ -115,6 +120,8 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
           return img && <img key={b} className="badge" src={img.url} alt={img.title} title={img.title} />;
         })}
       {m.platform && <span className={`platform ${m.platform}`}>{m.platform === 'kick' ? 'K' : 'YT'}</span>}
+      {m.source && <SharedSource id={m.source} />}
+      {sus && <span className={`chip sus ${sus.status}`} title={`Suspicious user: ${sus.why}`}>{sus.status}</span>}
       {m.streak && <span className="chip streak" title={`Watch streak: ${m.streak} streams in a row`}>🔥 {m.streak}</span>}
       {m.first && <span className="chip first">1st</span>}
       {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
@@ -124,6 +131,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       ) : (
         <b className="name" style={{ color: s.nameColors && m.color ? m.color : undefined }}>{m.name}</b>
       )}
+      {note && <span className="note-mark" title={note}>✎</span>}
       {m.action ? ' ' : m.text ? ': ' : ''}
       {m.bits && <b className="bits">{m.bits} bits </b>}
       <span className={m.action ? 'action' : ''}>
