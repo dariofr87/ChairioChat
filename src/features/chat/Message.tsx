@@ -3,7 +3,7 @@
 import { memo, useState } from 'react';
 import { useSettings, type Settings } from '../../settings';
 import { useSession } from '../../session';
-import { tokenize, badgeMap, type Part } from './emotes';
+import { tokenize, stripCheers, badgeMap, type Part } from './emotes';
 import { run } from './commands';
 import type { ChatMsg } from './store';
 import { pin } from '../overlays/bridge';
@@ -23,8 +23,9 @@ export function highlight(m: ChatMsg, s: Settings, me?: string): string {
   return '';
 }
 
-export function Text({ text, emotes, parts }: { text: string; emotes?: string; parts?: Part[] }) {
-  return (parts ?? tokenize(text, emotes)).map((p, i) =>
+export function Text({ text, emotes, parts, bits }: { text: string; emotes?: string; parts?: Part[]; bits?: number }) {
+  const ps = parts ?? tokenize(text, emotes);
+  return (bits ? stripCheers(ps, text, bits) : ps).map((p, i) =>
     p.t === 'emote' ? <img key={i} className="emote" src={p.url} alt={p.v} title={p.v} />
     : p.t === 'link' ? <a key={i} href={p.v} target="_blank" rel="noreferrer">{p.v}</a>
     : p.t === 'mention' ? <b key={i} className="mention">{p.v}</b>
@@ -96,7 +97,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       {m.action ? ' ' : m.text ? ': ' : ''}
       {m.bits && <b className="bits">{m.bits} bits </b>}
       <span className={m.action ? 'action' : ''}>
-        <Text text={m.text} emotes={m.emotes} parts={m.parts} />
+        <Text text={m.text} emotes={m.emotes} parts={m.parts} bits={m.bits} />
       </span>
       {m.deleted && <em className="tag"> (deleted)</em>}
       {!m.deleted && m.login !== 'you' && (

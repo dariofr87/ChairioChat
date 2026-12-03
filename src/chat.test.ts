@@ -160,3 +160,13 @@ describe('say hello', () => {
     expect(got).toEqual([true, false]);
   });
 });
+
+import { stripCheers } from './features/chat/emotes';
+describe('cheers', () => {
+  const run = (text: string, bits: number) => stripCheers(tokenize(text), text, bits).map((p) => p.v).join('');
+  it('drops cheermotes that add up to the bits, keeps other words', () => {
+    expect(run('Cheer100 great stream', 100)).toBe('great stream');
+    expect(run('Kappa50 hi Cheer50', 100)).toBe('hi ');
+    expect(run('Cheer100 see you at 9pm2', 100)).toBe('see you at 9pm2');
+  });
+});

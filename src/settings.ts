@@ -10,6 +10,7 @@ export const FIELDS = [
   { key: 'theme', label: 'Theme', def: 'dark', section: 'Look', options: ['dark', 'light'] },
   { key: 'fontFamily', label: 'Chat font', def: 'System UI', section: 'Look', hidden: true },
   { key: 'fontWeight', label: 'Chat font weight', def: '400', section: 'Look', hidden: true },
+  { key: 'greetPlace', label: 'Say hello box position', def: 'top', section: 'Look', options: ['top', 'bottom'] },
   { key: 'eventsWidth', label: 'Events column width (%)', def: 40, section: 'Look', hidden: true },
   { key: 'customFonts', label: 'Added fonts', def: '', section: 'Look', hidden: true },
   { key: 'fontSize', label: 'Font size (px)', def: 14, section: 'Look' },

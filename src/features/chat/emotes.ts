@@ -82,3 +82,14 @@ function words(s: string, out: Part[]) {
     }
   }
 }
+
+/**
+ * Bits messages: drops cheermote words (Cheer100, Kappa50, custom ones). Words like that are only all removed when
+ * they add up to the bits sent; otherwise just "cheerN" words go, so normal words with digits survive.
+ */
+export function stripCheers(parts: Part[], text: string, bits: number): Part[] {
+  const words = text.match(/(?<!\S)[a-z]+\d+(?!\S)/gi) ?? [];
+  const sum = words.reduce((n, w) => n + Number(/\d+$/.exec(w)![0]), 0);
+  const re = sum === bits ? /(?<!\S)[a-z]+\d+(?!\S)\s*/gi : /(?<!\S)cheer\d+(?!\S)\s*/gi;
+  return parts.map((p) => (p.t === 'text' ? { ...p, v: p.v.replace(re, '') } : p)).filter((p) => p.t !== 'text' || p.v);
+}

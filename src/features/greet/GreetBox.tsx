@@ -1,4 +1,4 @@
-// "Say hello" box on top of the events column: each chatter's first message today (or ever), shown for 3 minutes.
+// "Say hello" box at the top or bottom of the events column (setting greetPlace): each chatter's first message today (or ever), shown for 3 minutes.
 import { useEffect, useState } from 'react';
 import { useChat } from '../chat/store';
 import { useSession } from '../../session';
@@ -10,7 +10,7 @@ const LIFE = 3 * 60_000;
 export function GreetBox() {
   const messages = useChat((s) => s.messages);
   const me = useSession((s) => s.auth?.login);
-  const { nameColors, fontSize } = useSettings();
+  const { nameColors, fontSize, greetPlace } = useSettings();
   const [done, setDone] = useState<Set<string>>(new Set());
   const [now, setNow] = useState(Date.now());
 
@@ -26,10 +26,13 @@ export function GreetBox() {
   const dismiss = (ids: string[]) => setDone((d) => new Set([...d, ...ids]));
 
   return (
-    <section className="greet" aria-label="Say hello" style={{ fontSize }}>
+    <section className={`greet ${greetPlace}`} aria-label="Say hello" style={{ fontSize }}>
       <header>
         <b>👋 Say hello</b>
         <span className="muted">{list.length}</span>
+        <button className="move" title={`Move to the ${greetPlace === 'top' ? 'bottom' : 'top'}`} onClick={() => useSettings.setState({ greetPlace: greetPlace === 'top' ? 'bottom' : 'top' })}>
+          {greetPlace === 'top' ? '↓' : '↑'}
+        </button>
         <button onClick={() => dismiss(list.map((m) => m.id))}>Clear</button>
       </header>
       {list.map((m) => (
@@ -40,7 +43,7 @@ export function GreetBox() {
           </span>
           {m.first && <span className="chip first">1st</span>}
           {m.streak && <span className="chip streak">🔥 {m.streak}</span>}
-          <b style={{ color: nameColors && m.color ? m.color : undefined }}>{m.name}</b>: <Text text={m.text} emotes={m.emotes} parts={m.parts} />
+          <b style={{ color: nameColors && m.color ? m.color : undefined }}>{m.name}</b>: <Text text={m.text} emotes={m.emotes} parts={m.parts} bits={m.bits} />
         </div>
       ))}
     </section>
