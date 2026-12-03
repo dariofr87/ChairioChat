@@ -2,12 +2,15 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-type Field = { key: string; label: string; def: string | number | boolean; section: string; options?: string[]; help?: string; secret?: boolean };
+type Field = { key: string; label: string; def: string | number | boolean; section: string; options?: string[]; help?: string; secret?: boolean; hidden?: boolean };
 
 export const FIELDS = [
-  { key: 'clientId', label: 'Twitch Client ID', def: '', section: 'Account', help: 'From dev.twitch.tv/console. App type: Public. See README.' },
+  { key: 'clientId', label: 'Twitch Client ID', def: '', section: 'Account', secret: true, help: 'From dev.twitch.tv/console. App type: Public. See README.' },
   { key: 'channel', label: 'Channel to open on start (empty = your own)', def: '', section: 'Account' },
   { key: 'theme', label: 'Theme', def: 'dark', section: 'Look', options: ['dark', 'light'] },
+  { key: 'fontFamily', label: 'Chat font', def: 'System UI', section: 'Look', hidden: true },
+  { key: 'fontWeight', label: 'Chat font weight', def: '400', section: 'Look', hidden: true },
+  { key: 'customFonts', label: 'Added fonts', def: '', section: 'Look', hidden: true },
   { key: 'fontSize', label: 'Font size (px)', def: 14, section: 'Look' },
   { key: 'timestamps', label: 'Show timestamps', def: true, section: 'Look' },
   { key: 'showBadges', label: 'Show badges', def: true, section: 'Look' },
@@ -24,6 +27,9 @@ export const FIELDS = [
   { key: 'alertRaids', label: 'Raids', def: true, section: 'Alerts in chat' },
   { key: 'alertRedeems', label: 'Channel point redemptions', def: true, section: 'Alerts in chat' },
   { key: 'alertDonations', label: 'Donations', def: true, section: 'Alerts in chat' },
+  { key: 'overlayFontSize', label: 'Font size (px)', def: 22, section: 'Chat overlay (OBS)' },
+  { key: 'overlayPadding', label: 'Vertical padding per message (px)', def: 6, section: 'Chat overlay (OBS)' },
+  { key: 'overlayBgOpacity', label: 'Message background opacity (0 = transparent, 100 = solid)', def: 45, section: 'Chat overlay (OBS)' },
   { key: 'obsUrl', label: 'obs-websocket address', def: 'ws://127.0.0.1:4455', section: 'OBS' },
   { key: 'obsPassword', label: 'obs-websocket password', def: '', section: 'OBS', secret: true, help: 'OBS → Tools → WebSocket Server Settings → Show Connect Info.' },
   { key: 'seToken', label: 'StreamElements JWT token', def: '', section: 'Donations', secret: true, help: 'streamelements.com → your avatar → Account → Channels → Show secrets → JWT Token.' },

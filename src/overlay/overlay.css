@@ -8,10 +8,11 @@ small { opacity: .7; font-size: .6em; }
 .alert { background: rgb(40 28 90 / .9); border: 3px solid #8f6cff; border-radius: 14px; padding: 24px 36px; max-width: 80vw; text-align: center; animation: pop .4s ease-out; }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 
-.chat #root { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px; font-size: 22px; }
-.line { margin: 4px 0; animation: pop .25s ease-out; }
+.chat #root { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px; font-size: var(--size, 22px); font-family: var(--font, system-ui); font-weight: var(--weight, 600); }
+.line { margin: 4px 0; padding: var(--pad, 6px) 12px; border-radius: 8px; background: rgb(0 0 0 / var(--bg-a, .45)); animation: pop .25s ease-out; }
+.line b { font-weight: 700; }
 
-.pin #root { padding: 12px; }
+.pin #root { padding: 12px; font-family: var(--font, system-ui); font-weight: var(--weight, 600); }
 .pin .pin { background: rgb(0 0 0 / .6); border-left: 6px solid #8f6cff; border-radius: 8px; padding: 12px 16px; }
 
 .timer #root { display: flex; flex-direction: column; gap: 8px; padding: 12px; }

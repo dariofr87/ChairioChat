@@ -33,7 +33,7 @@ main { flex: 1; display: flex; min-height: 0; }
 
 .chat-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; min-width: 0; position: relative; }
-.list { flex: 1; overflow-y: auto; padding: 6px 0; }
+.list { flex: 1; overflow-y: auto; padding: 6px 0; font-family: var(--chat-font, inherit); font-weight: var(--chat-weight, 400); }
 .empty { color: var(--muted); padding: 16px; }
 .line { padding: 7px 12px; position: relative; overflow-wrap: anywhere; line-height: 1.5; border-bottom: 1px solid var(--line); }
 .list .line.msg:nth-child(even) { background: var(--row-alt); }
@@ -131,3 +131,34 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 12px; }
 
 .statusbar { display: flex; gap: 12px; padding: 4px 10px; font-size: 12px; border-top: 1px solid var(--line); background: var(--panel); }
 .live-dot { color: #e5534b; }
+
+/* Mod buttons, always visible (like Twitchat) */
+.modbtns { display: inline-flex; gap: 2px; margin-right: 6px; vertical-align: -.1em; }
+.modbtns button { padding: 0 3px; font-size: 13px; line-height: 1.3; border: 0; background: transparent; opacity: .55; }
+.modbtns button:hover, .modbtns button:focus-visible { opacity: 1; background: var(--line); }
+.modbtns.off button { opacity: .2; }
+.chip.streak { background: #c2410c; }
+.list .line.hl-streak { border-color: #f97316; background: var(--bits); }
+
+/* Footer */
+.statusbar { align-items: center; flex-wrap: wrap; position: relative; }
+.panel-buttons { display: flex; gap: 2px; }
+.panel-buttons button { padding: 1px 7px; font-size: 14px; border-color: transparent; background: transparent; }
+.panel-buttons button.on, .panel-buttons button:hover { border-color: var(--accent); }
+.ad-timer { position: relative; margin-left: auto; }
+button.link { border: 0; background: transparent; padding: 0 4px; color: var(--fg); font-size: 12px; }
+button.link:hover { text-decoration: underline; }
+.popover { position: absolute; bottom: calc(100% + 8px); right: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .35); width: 220px; z-index: 5; }
+
+/* Settings extras */
+.secret { display: flex; gap: 6px; }
+.secret input { flex: 1; min-width: 0; }
+.font-preview { padding: 8px; border: 1px dashed var(--line); border-radius: 6px; font-size: 15px; }
+.add-font { display: flex; gap: 6px; }
+.add-font input { flex: 1; min-width: 0; }
+.font-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 8px; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; }
+.font-chip button { padding: 0 5px; border: 0; }
+/* Panels never scroll sideways: fieldsets default to min-content width, which wide selects can push past the panel. */
+.panel { flex-shrink: 0; overflow-x: hidden; }
+.panel fieldset { min-width: 0; }
+.panel select, .panel input:not([type=checkbox]) { max-width: 100%; min-width: 0; }

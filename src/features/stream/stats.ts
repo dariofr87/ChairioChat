@@ -6,9 +6,10 @@ type Stats = {
   counts: Record<string, { name: string; n: number }>;
   live: { viewers: number; startedAt: number; game: string } | null;
   credits: Record<string, string[]>; // section -> names, for the credits overlay
+  ads: { next: number; snoozes: number } | null; // broadcaster only
 };
 
-export const useStats = create<Stats>(() => ({ counts: {}, live: null, credits: {} }));
+export const useStats = create<Stats>(() => ({ counts: {}, live: null, credits: {}, ads: null }));
 
 export function credit(section: string, name?: string) {
   if (!name) return;
@@ -27,4 +28,18 @@ export const topChatters = (counts: Stats['counts'], n = 5) => Object.values(cou
 export async function refreshLive(roomId: string) {
   const s = (await helix(`/streams?user_id=${roomId}`)).data[0];
   useStats.setState({ live: s ? { viewers: s.viewer_count, startedAt: Date.parse(s.started_at), game: s.game_name } : null });
+}
+
+// Twitch documents next_ad_at loosely: accept unix seconds or an ISO date.
+export const adTime = (v: unknown) => (!v ? 0 : /^\d+$/.test(String(v)) ? Number(v) * 1000 : Date.parse(String(v)));
+const readAds = (d: any) => useStats.setState({ ads: { next: adTime(d.data[0].next_ad_at), snoozes: d.data[0].snooze_count } });
+
+export const refreshAds = async (roomId: string) => readAds(await helix(`/channels/ads?broadcaster_id=${roomId}`));
+export const snoozeAd = async (roomId: string) => readAds(await helix(`/channels/ads/schedule/snooze?broadcaster_id=${roomId}`, { method: 'POST' }));
+
+/** Starts an ad break now. Twitch answers with a cooldown if one ran recently. */
+export async function runAd(roomId: string, length = 90) {
+  const d = (await helix('/channels/commercial', { method: 'POST', body: { broadcaster_id: roomId, length } })).data[0];
+  await refreshAds(roomId).catch(() => {});
+  return d.message ? String(d.message) : `Running a ${d.length}s ad.`;
 }

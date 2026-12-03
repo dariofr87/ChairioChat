@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { useChat, type ChatMsg } from '../chat/store';
 import { tokenize } from '../chat/emotes';
+import { useSettings, type Settings } from '../../settings';
 
 export const OVERLAY_PORT = 3737; // shortcut: fixed port, must match electron/main.cjs
 export const OVERLAY_TYPES = ['alerts', 'chat', 'pin', 'timer', 'wheel', 'credits'] as const;
@@ -49,3 +50,9 @@ useChat.subscribe((s) => {
   }
   last = s.messages.at(-1)?.seq ?? last;
 });
+
+// Chat overlay look (own settings) + the chat font, retained so OBS gets it on load.
+const sendStyle = (s: Settings) =>
+  overlaySend('style', { size: s.overlayFontSize, padding: s.overlayPadding, bg: s.overlayBgOpacity, font: s.fontFamily, weight: s.fontWeight }, true);
+sendStyle(useSettings.getState());
+useSettings.subscribe(sendStyle);

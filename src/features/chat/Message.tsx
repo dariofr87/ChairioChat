@@ -1,4 +1,4 @@
-// One chat line: badges, name, emotes, highlight, and hover actions (reply / delete / timeout / ban).
+// One chat line: mod buttons (always visible), badges, tags, name, emotes, highlight; reply/pin on hover.
 import { memo } from 'react';
 import { useSettings, type Settings } from '../../settings';
 import { useSession } from '../../session';
@@ -44,12 +44,19 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       </div>
     );
 
-  const hl = m.bits && s.alertBits ? 'hl-bits' : highlight(m, s, me);
+  const hl = m.streak ? 'hl-streak' : m.bits && s.alertBits ? 'hl-bits' : highlight(m, s, me);
   const twitch = !m.platform;
   const canMod = twitch && isMod && m.login && m.login !== me && m.login !== 'you';
   return (
     <div className={`line msg ${hl} ${m.deleted ? 'deleted' : ''}`}>
       {m.reply && <div className="reply-ctx">↪ @{m.reply.name}: {m.reply.text}</div>}
+      {canMod && (
+        <span className={`modbtns ${m.deleted ? 'off' : ''}`}>
+          <button title={`Ban ${m.name}`} onClick={() => run(`/ban ${m.login}`)}>⛔</button>
+          <button title="Timeout 10 min" onClick={() => run(`/timeout ${m.login} 600`)}>⏱</button>
+          <button title="Delete message" onClick={() => run(`/delete ${m.id}`)} disabled={m.deleted}>🗑</button>
+        </span>
+      )}
       {s.timestamps && <time>{time(m.ts)}</time>}
       {s.showBadges &&
         m.badges?.split(',').map((b) => {
@@ -57,11 +64,12 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
           return img && <img key={b} className="badge" src={img.url} alt={img.title} title={img.title} />;
         })}
       {m.platform && <span className={`platform ${m.platform}`}>{m.platform === 'kick' ? 'K' : 'YT'}</span>}
+      {m.streak && <span className="chip streak" title="Watch streak">🔥 {m.streak}-stream streak</span>}
       {m.first && <span className="chip first">1st</span>}
       {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
       {m.returning && <span className="chip returning">returning</span>}
       <b className="name" style={{ color: s.nameColors && m.color ? m.color : undefined }}>{m.name}</b>
-      {m.action ? ' ' : ': '}
+      {m.action ? ' ' : m.text ? ': ' : ''}
       {m.bits && <b className="bits">{m.bits} bits </b>}
       <span className={m.action ? 'action' : ''}>
         <Text text={m.text} emotes={m.emotes} parts={m.parts} />
@@ -71,9 +79,6 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
         <span className="actions">
           {twitch && <button title="Reply" onClick={() => useSession.setState({ replyTo: { id: m.id, name: m.name! } })}>↩</button>}
           <button title="Pin to overlay" onClick={() => pin(m)}>📌</button>
-          {canMod && <button title="Delete message" onClick={() => run(`/delete ${m.id}`)}>🗑</button>}
-          {canMod && <button title="Timeout 10 min" onClick={() => run(`/timeout ${m.login} 600`)}>⏱</button>}
-          {canMod && <button title="Ban" onClick={() => run(`/ban ${m.login}`)}>⛔</button>}
         </span>
       )}
     </div>

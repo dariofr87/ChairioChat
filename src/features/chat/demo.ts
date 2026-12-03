@@ -28,6 +28,8 @@ export function startDemo(onLine: (line: string) => void) {
     if (n % 17 === 0) return onLine(`@ban-duration=600 :tmi.twitch.tv CLEARCHAT #demo :${login.toLowerCase()}`);
     if (n % 11 === 0)
       return onLine(`@display-name=pixel_wren;login=pixel_wren;msg-id=resub;system-msg=pixel_wren\\ssubscribed\\sat\\sTier\\s1.\\sThey've\\ssubscribed\\sfor\\s12\\smonths! :tmi.twitch.tv USERNOTICE #demo :still here!`);
+    if (n % 19 === 0)
+      return onLine(`@badges=subscriber/3;color=#DA70D6;display-name=tea_and_tactics;login=tea_and_tactics;msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=7;id=demo-${n};tmi-sent-ts=${Date.now()} :tmi.twitch.tv USERNOTICE #demo :7 in a row let's go`);
     if (n % 13 === 0)
       return onLine(`@display-name=NeonBadger;login=neonbadger;msg-id=raid;msg-param-viewerCount=42;system-msg=42\\sraiders\\sfrom\\sNeonBadger\\shave\\sjoined! :tmi.twitch.tv USERNOTICE #demo`);
     if (n % 7 === 0)

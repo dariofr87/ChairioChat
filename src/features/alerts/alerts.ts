@@ -19,7 +19,27 @@ export function usernoticeToAlert(m: IrcMsg, s: Settings): Alert | null {
   return { text, login: t.login, name: t['display-name'], raid: id === 'raid' ? t.login : undefined };
 }
 
+/** Watch streak ("viewermilestone"): a chat message with a streak chip, not an event. */
+export function watchStreak(m: IrcMsg): Omit<ChatMsg, 'seq'> | null {
+  const t = m.tags;
+  if (t['msg-id'] !== 'viewermilestone' || t['msg-param-category'] !== 'watch-streak') return null;
+  return {
+    kind: 'msg',
+    id: t.id || crypto.randomUUID(),
+    ts: Number(t['tmi-sent-ts']) || Date.now(),
+    login: t.login,
+    name: t['display-name'] || t.login,
+    color: t.color,
+    badges: t.badges,
+    emotes: t.emotes,
+    text: m.params[1] ?? '',
+    streak: Number(t['msg-param-value']) || 1,
+  };
+}
+
 export function addUsernotice(m: IrcMsg) {
+  const streak = watchStreak(m);
+  if (streak) return useChat.getState().add(streak);
   const a = usernoticeToAlert(m, useSettings.getState());
   if (!a) return;
   useChat.getState().add({ kind: 'alert', ...a });

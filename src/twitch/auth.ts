@@ -29,6 +29,7 @@ export const SCOPES = [
   'channel:read:ads',
   'channel:manage:ads',
   'clips:edit',
+  'channel:edit:commercial', // run ads from the footer
 ].join(' ');
 
 const ID = 'https://id.twitch.tv/oauth2';

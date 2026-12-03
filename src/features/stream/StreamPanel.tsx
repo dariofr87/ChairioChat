@@ -4,7 +4,7 @@ import { Panel, attempt } from '../../Panel';
 import { useSession } from '../../session';
 import { helix } from '../../twitch/helix';
 import { run } from '../chat/commands';
-import { useStats, refreshLive, topChatters } from './stats';
+import { useStats, refreshLive, topChatters, runAd, snoozeAd } from './stats';
 
 const duration = (ms: number) => `${Math.floor(ms / 3.6e6)}h ${Math.floor(ms / 6e4) % 60}m`;
 
@@ -94,31 +94,19 @@ function ChannelInfo({ id }: { id: string }) {
   );
 }
 
-// Twitch documents next_ad_at loosely: accept unix seconds or an ISO date.
-const adTime = (v: unknown) => (!v ? 0 : /^\d+$/.test(String(v)) ? Number(v) * 1000 : Date.parse(String(v)));
-
 function Ads({ id }: { id: string }) {
-  const [ad, setAd] = useState<{ next: number; snoozes: number } | null>(null);
+  const ad = useStats((s) => s.ads);
   const [msg, setMsg] = useState('');
-  const read = (d: any) => setAd({ next: adTime(d.data[0].next_ad_at), snoozes: d.data[0].snooze_count });
-
-  useEffect(() => {
-    helix(`/channels/ads?broadcaster_id=${id}`).then(read, (e) => setMsg(e.message));
-  }, [id]);
-
+  const act = (f: () => Promise<unknown>) => attempt(f).then(setMsg);
   return (
     <fieldset>
       <legend>Ads</legend>
       {msg && <small>{msg}</small>}
       {ad && (ad.next > Date.now() ? <p>Next ad in {Math.round((ad.next - Date.now()) / 60000)} min</p> : <p className="muted">No ad scheduled</p>)}
-      {ad && (
-        <button
-          disabled={!ad.snoozes}
-          onClick={() => helix(`/channels/ads/schedule/snooze?broadcaster_id=${id}`, { method: 'POST' }).then(read, (e) => setMsg(e.message))}
-        >
-          Snooze 5 min ({ad.snoozes} left)
-        </button>
-      )}
+      <div className="row-buttons">
+        <button onClick={() => attempt(async () => setMsg(await runAd(id))).then((e) => e && setMsg(e))}>Run 90s ad</button>
+        {ad && <button disabled={!ad.snoozes} onClick={() => act(() => snoozeAd(id))}>Snooze 5 min ({ad.snoozes} left)</button>}
+      </div>
     </fieldset>
   );
 }

@@ -21,22 +21,27 @@ import { startYouTube } from './features/youtube/youtube';
 import { startStreamElements, startStreamlabs } from './features/donations/donations';
 import { useConnection } from './useConnection';
 import { StatusBar } from './features/stream/StatusBar';
-import { refreshLive } from './features/stream/stats';
+import { refreshLive, refreshAds } from './features/stream/stats';
+import { fontStack, loadFont } from './fonts';
 import type { ChatMsg } from './features/chat/store';
 
 const isEvent = (m: ChatMsg) => m.kind === 'alert' || m.kind === 'mod';
 
-type PanelId = NonNullable<ReturnType<typeof useSession.getState>['panel']>;
-
 export function App() {
   const { channel, status, roomId, isMod, demo, auth, panel } = useSession();
-  const { theme, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
+  const { theme, fontFamily, fontWeight, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
   const [input, setInput] = useState('');
   const broadcaster = !!auth && auth.userId === roomId;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  useEffect(() => {
+    loadFont(fontFamily);
+    document.documentElement.style.setProperty('--chat-font', fontStack(fontFamily));
+    document.documentElement.style.setProperty('--chat-weight', fontWeight);
+  }, [fontFamily, fontWeight]);
 
   // Startup: refresh the saved login (tokens expire after ~4h), then open a channel.
   useEffect(() => {
@@ -60,19 +65,20 @@ export function App() {
   // Viewer count for the status bar, every minute.
   useEffect(() => {
     if (!auth || !roomId) return;
-    const tick = () => refreshLive(roomId).catch(() => {});
+    const tick = () => {
+      refreshLive(roomId).catch(() => {});
+      if (auth.userId === roomId) refreshAds(roomId).catch(() => {});
+    };
     tick();
     const t = setInterval(tick, 60_000);
     return () => clearInterval(t);
-  }, [!!auth, roomId]);
+  }, [auth?.userId, roomId]);
 
   // Other platforms and donations: connected while their settings are filled in.
   useConnection(kickChannel ? () => startKick(kickChannel) : null, [kickChannel]);
   useConnection(youtubeKey && youtubeSource ? () => startYouTube(youtubeKey, youtubeSource) : null, [youtubeKey, youtubeSource]);
   useConnection(seToken ? () => startStreamElements(seToken) : null, [seToken]);
   useConnection(slToken ? () => startStreamlabs(slToken) : null, [slToken]);
-
-  const toggle = (p: PanelId) => useSession.setState({ panel: panel === p ? null : p });
 
   return (
     <div className="app">
@@ -83,12 +89,6 @@ export function App() {
         </form>
         <span className={`status ${status}`} title={status}>{demo ? 'demo' : status}</span>
         <LoginButton />
-        <button aria-label="Stream" title="Stream" onClick={() => toggle('stream')}>📊</button>
-        {broadcaster && <button aria-label="Polls" title="Polls & predictions" onClick={() => toggle('polls')}>🗳</button>}
-        <button aria-label="Timers" title="Timers" onClick={() => toggle('timers')}>⏱</button>
-        <button aria-label="Overlays" title="Overlays" onClick={() => toggle('overlays')}>🖼</button>
-        <button aria-label="OBS" title="OBS" onClick={() => toggle('obs')}>🎬</button>
-        <button aria-label="Settings" title="Settings" onClick={() => toggle('settings')}>⚙</button>
       </header>
       <main>
         <div className="chat-col">

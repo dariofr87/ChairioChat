@@ -17,6 +17,7 @@ export type ChatMsg = {
   first?: boolean;
   returning?: boolean;
   hello?: boolean; // first message today (see hello.ts)
+  streak?: number; // watch streak length, shown as a chip
   reply?: { name: string; text: string };
   deleted?: boolean;
   bits?: number;

@@ -1,6 +1,7 @@
 // OBS browser-source overlays: one page, ?type=alerts|chat|pin|timer|wheel|credits. Data comes from the app via the local relay.
 import './overlay.css';
 import { clock } from '../clock';
+import { fontStack, loadFont } from '../fonts';
 
 type Part = { t: string; v: string; url?: string };
 type ChatLine = { name: string; color?: string; parts: Part[]; platform?: string };
@@ -101,11 +102,22 @@ const handlers: Record<string, (d: any) => void> = {
   credits: (d) => credits(d.sections),
 };
 
+function applyStyle(d: { size: number; padding: number; bg: number; font: string; weight: string }) {
+  const r = document.documentElement.style;
+  r.setProperty('--size', `${d.size}px`);
+  r.setProperty('--pad', `${d.padding}px`);
+  r.setProperty('--bg-a', String(Math.min(100, Math.max(0, d.bg)) / 100));
+  r.setProperty('--font', fontStack(d.font));
+  r.setProperty('--weight', d.weight);
+  loadFont(d.font);
+}
+
 function connect() {
   const ws = new WebSocket(`ws://127.0.0.1:${q.get('port') ?? '3737'}`);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === type) handlers[type]?.(m.data);
+    if (m.type === 'style') applyStyle(m.data);
+    else if (m.type === type) handlers[type]?.(m.data);
   };
   ws.onclose = () => setTimeout(connect, 2000);
 }

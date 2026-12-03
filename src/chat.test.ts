@@ -119,3 +119,18 @@ describe('first message of the day', () => {
     expect(isFirstToday('#a', 'bob', 'day2')).toBe(true);
   });
 });
+
+import { watchStreak } from './features/alerts/alerts';
+import { adTime } from './features/stream/stats';
+describe('watch streaks and ads', () => {
+  it('turns a watch-streak USERNOTICE into a chat message', () => {
+    const m = parseLine('@login=tea;display-name=Tea;msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=7 :tmi.twitch.tv USERNOTICE #c :7 in a row');
+    expect(watchStreak(m)).toMatchObject({ kind: 'msg', name: 'Tea', text: '7 in a row', streak: 7 });
+    expect(watchStreak(parseLine('@msg-id=sub :tmi.twitch.tv USERNOTICE #c'))).toBeNull();
+  });
+  it('reads next_ad_at as unix seconds or ISO', () => {
+    expect(adTime('1700000000')).toBe(1700000000000);
+    expect(adTime('2023-11-14T22:13:20Z')).toBe(1700000000000);
+    expect(adTime('')).toBe(0);
+  });
+});
