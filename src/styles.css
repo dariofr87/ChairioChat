@@ -150,7 +150,8 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 0.857rem; }
 .panel-btn { padding: 3px 6px; line-height: 0; border-radius: 8px; border-color: transparent; background: transparent; }
 .panel-btn:hover { background: color-mix(in srgb, var(--c) 14%, transparent); border-color: transparent; }
 .panel-btn.on { background: color-mix(in srgb, var(--c) 22%, transparent); border-color: var(--c); }
-.ad-timer .line-icon { width: 1.15em; height: 1.15em; margin-right: 2px; }
+.ad-timer .line-icon { width: 1.15em; height: 1.15em; vertical-align: 0; }
+.ad-timer > button { display: inline-flex; align-items: center; gap: 5px; }
 .ad-timer { position: relative; }
 button.link { border: 0; background: transparent; padding: 0 4px; color: var(--fg); font-size: 0.857rem; }
 button.link:hover { text-decoration: underline; }
@@ -243,6 +244,7 @@ button.link:hover { text-decoration: underline; }
 .ucard dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: .929rem; }
 .ucard dt { color: var(--muted); } .ucard dd { margin: 0; }
 .ucard-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ucard-actions .reason { flex-basis: 100%; }
 .ucard-actions .t { border-color: #f59e0b; } .ucard-actions .ban { border-color: #ef4444; } .ucard-actions .unban { border-color: #3fb950; }
 .ucard-msgs { max-height: 14rem; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .ucard-msgs p { margin: 0; overflow-wrap: anywhere; } .ucard-msgs time { color: var(--muted); font-size: .85em; }

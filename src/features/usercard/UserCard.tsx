@@ -43,10 +43,12 @@ export function UserCard() {
   const nameColors = useSettings((s) => s.nameColors);
   const all = useChat((s) => s.messages);
   const [info, setInfo] = useState<Info>({});
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     if (!card) return;
     setInfo({});
+    setReason('');
     if (demo) return setInfo(demoInfo(card.login));
     if (!auth) return setInfo({ error: 'Log in to see account details.' });
     loadInfo(card.login).then(setInfo, (e) => setInfo({ error: e.message }));
@@ -65,7 +67,7 @@ export function UserCard() {
   const sub = last?.subMonths ? `${last.subMonths} month${last.subMonths === 1 ? '' : 's'}` : subBadge ? 'yes' : 'no';
   const color = nameColors && last?.color ? last.color : undefined;
   const mod = isMod && card.login !== auth?.login;
-  const act = (cmd: string) => run(`${cmd}`);
+  const act = (cmd: string) => run(reason.trim() ? `${cmd} ${reason.trim()}` : cmd);
 
   return (
     <div className="ucard-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -92,11 +94,12 @@ export function UserCard() {
         </dl>
         {mod && (
           <div className="ucard-actions">
+            <input className="reason" placeholder="Reason (optional, for timeout and ban)" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             {[[60, '1m'], [600, '10m'], [3600, '1h'], [86400, '24h']].map(([s, l]) => (
               <button key={l} className="t" onClick={() => act(`/timeout ${card.login} ${s}`)}>Timeout {l}</button>
             ))}
             <button className="ban" onClick={() => act(`/ban ${card.login}`)}>Ban</button>
-            <button className="unban" onClick={() => act(`/unban ${card.login}`)}>Unban</button>
+            <button className="unban" onClick={() => run(`/unban ${card.login}`)}>Unban</button>
           </div>
         )}
         <h3>Recent messages</h3>
