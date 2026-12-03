@@ -35,7 +35,12 @@ function startServer(port, root) {
   });
   // Port taken (another ChatDeck or app): log and keep the app running without overlays. wss re-emits server
   // errors and throws if nobody listens, which was the crash.
-  const onError = (e) => console.error(`Overlay server could not start on port ${port}:`, e.message);
+  // Retries a few times: when switching copies, the old one may still be letting go of the port.
+  let tries = 0;
+  const onError = (e) => {
+    if (e.code === 'EADDRINUSE' && ++tries <= 5) return setTimeout(() => server.listen(port, '127.0.0.1'), 1000);
+    console.error(`Overlay server could not start on port ${port}:`, e.message);
+  };
   server.on('error', onError);
   wss.on('error', onError);
   server.listen(port, '127.0.0.1');
