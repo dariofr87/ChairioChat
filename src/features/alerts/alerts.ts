@@ -53,7 +53,7 @@ function fireUsernotice(m: IrcMsg) {
   const user = t['display-name'] || t.login || '';
   const plan = t['msg-param-sub-plan'];
   const tier = plan === 'Prime' ? 'Prime' : plan ? `Tier ${Number(plan) / 1000}` : undefined;
-  if (id === 'sub' || id === 'resub') fire('sub', { user, amount: Number(t['msg-param-cumulative-months']) || 1, tier, message: m.params[1] });
+  if (id === 'sub' || id === 'resub') fire(plan === 'Prime' ? 'prime' : 'sub', { user, amount: Number(t['msg-param-cumulative-months']) || 1, tier, message: m.params[1] });
   else if (id === 'submysterygift') fire('gift', { user, amount: Number(t['msg-param-mass-gift-count']) || 1, tier });
   else if (id === 'subgift' && !t['msg-param-community-gift-id']) fire('gift', { user, amount: 1, tier });
   else if (id === 'raid') fire('raid', { user, amount: Number(t['msg-param-viewerCount']) || 0 });

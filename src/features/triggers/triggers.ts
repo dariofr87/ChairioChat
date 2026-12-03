@@ -12,6 +12,7 @@ import { speak } from '../tts/ttsmonster';
 export const EVENTS = {
   follow: 'Follow',
   sub: 'Sub / resub',
+  prime: 'Prime sub / resub',
   gift: 'Gifted subs',
   bits: 'Bits',
   raid: 'Raid',
@@ -62,7 +63,7 @@ function lastVoice() {
   return last?.type === 'tts' ? last.voice : '';
 }
 const ALERT_TEXT: Partial<Record<EventType, string>> = {
-  follow: '${user} just followed!', sub: '${user} subscribed for ${amount} months!', gift: '${user} gifted ${amount} subs!', bits: '${user} cheered ${amount} bits!',
+  follow: '${user} just followed!', sub: '${user} subscribed for ${amount} months!', prime: '${user} subscribed with Prime for ${amount} months!', gift: '${user} gifted ${amount} subs!', bits: '${user} cheered ${amount} bits!',
   raid: '${user} is raiding with ${amount} viewers!', redeem: '${user} redeemed ${reward}', donation: '${user} donated ${amount}!',
 };
 /** Ready-made alert trigger: one OBS alert action, queued. */
@@ -168,6 +169,8 @@ const mine = () => {
 /** Features call this when something happens. */
 export function fire(type: EventType, v: Vars) {
   if (!mine()) return;
+  // Prime subs use your Sub triggers until you make a Prime one.
+  if (type === 'prime' && !useTriggers.getState().triggers.some((t) => t.enabled && t.on === 'prime')) type = 'sub';
   for (const t of useTriggers.getState().triggers) {
     if (!matchesTrigger(t, type, v)) continue;
     const now = Date.now();

@@ -379,3 +379,23 @@ describe('random trigger action', () => {
     expect(hits / 4000).toBeLessThan(0.8);
   });
 });
+
+import { fire as fireT, useTriggers as trig, newTrigger as nt } from './features/triggers/triggers';
+describe('prime sub triggers', () => {
+  it('prime uses a Prime trigger, or Sub triggers when there is none', async () => {
+    sess.setState({ demo: true });
+    const said: string[] = [];
+    const mk = (on: 'sub' | 'prime') => ({ ...nt(), on, actions: [{ type: 'overlay' as const, text: on }] });
+    const bridge = await import('./features/overlays/bridge');
+    const spy = vi.spyOn(bridge, 'overlaySend').mockImplementation((_t, d: any) => void said.push(d.text));
+    trig.setState({ triggers: [mk('sub')] });
+    fireT('prime', { user: 'a' });
+    trig.setState({ triggers: [mk('sub'), mk('prime')] });
+    fireT('prime', { user: 'b' });
+    fireT('sub', { user: 'c' });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(said).toEqual(['sub', 'prime', 'sub']);
+    spy.mockRestore();
+    sess.setState({ demo: false });
+  });
+});
