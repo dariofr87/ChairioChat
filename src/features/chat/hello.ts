@@ -21,3 +21,8 @@ export function isFirstToday(channel: string, login: string, day = new Date().to
   }
   return true;
 }
+
+/** Forgets who said hello in a channel today (the demo starts fresh each time). */
+export function forget(channel: string) {
+  for (const k of Object.keys(saved.seen)) if (k.startsWith(`${channel}/`)) delete saved.seen[k];
+}

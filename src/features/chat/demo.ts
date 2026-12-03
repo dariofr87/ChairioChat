@@ -1,6 +1,7 @@
 // Demo mode (channel "demo"): fake IRC lines through the real parser, so the UI works without Twitch.
 import { emit } from '../../twitch/events';
 import { donation } from '../donations/donations';
+import { forget } from './hello';
 const USERS = [
   ['pixel_wren', '#FF7F50', 'subscriber/12'],
   ['ModMarta', '#1E90FF', 'moderator/1,subscriber/24'],
@@ -32,8 +33,15 @@ const EVENTS = (): [string, any][] => [
   ['channel.moderate', { ...modBy, action: 'timeout', timeout: { user_name: 'loudLarry', user_login: 'loudlarry', expires_at: at(45) } }],
 ];
 
+// New chatters every ~13s so the Say hello box keeps getting entries (every other one is a first-ever chatter).
+const NEW_NAMES = ['sunny_fern', 'byte_bandit', 'cozy_crow', 'lofi_luna', 'mossy_mike', 'pip_squeak', 'zen_zebra', 'noodle_nick'];
+const NEW_LINES = ['hi everyone!', 'first time here, love the vibe', 'hello from Lisbon 👋', 'just found this stream', 'yo what are we playing today?'];
+const NEW_COLORS = ['#00C2A8', '#FF69B4', '#5F9EA0', '#DAA520', '#8A2BE2', '#3CB371'];
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
 export function startDemo(onLine: (line: string) => void) {
   let n = 0;
+  forget('#demo'); // the regular demo chatters say hello again each time
   const timer = setInterval(() => {
     n++;
     const [login, color, badges] = USERS[n % USERS.length];
@@ -50,6 +58,10 @@ export function startDemo(onLine: (line: string) => void) {
       return onLine(`@badges=subscriber/3;color=#DA70D6;display-name=tea_and_tactics;login=tea_and_tactics;msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=7;id=demo-${n};tmi-sent-ts=${Date.now()} :tmi.twitch.tv USERNOTICE #demo :7 in a row let's go`);
     if (n % 13 === 0)
       return onLine(`@display-name=NeonBadger;login=neonbadger;msg-id=raid;msg-param-viewerCount=42;system-msg=42\\sraiders\\sfrom\\sNeonBadger\\shave\\sjoined! :tmi.twitch.tv USERNOTICE #demo`);
+    if (n % 15 === 0) {
+      const name = `${pick(NEW_NAMES)}${100 + Math.floor(Math.random() * 900)}`;
+      return onLine(`@color=${pick(NEW_COLORS)};display-name=${name};first-msg=${(n / 15) % 2};id=demo-${n};tmi-sent-ts=${Date.now()} :${name}!${name}@tmi.twitch.tv PRIVMSG #demo :${pick(NEW_LINES)}`);
+    }
     if (n % 7 === 0)
       return onLine(`@bits=100;display-name=tea_and_tactics;color=#DA70D6;id=demo-${n};tmi-sent-ts=${Date.now()} :tea_and_tactics!tea_and_tactics@tmi.twitch.tv PRIVMSG #demo :Cheer100 great stream`);
     const [text, emotes] = LINES[n % LINES.length];
