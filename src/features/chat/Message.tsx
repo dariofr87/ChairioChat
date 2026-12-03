@@ -53,7 +53,8 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
 
   if (m.kind !== 'msg')
     return (
-      <div className={`line ${m.kind} ${m.icon ? `ev-${m.icon}` : ''}`}>
+      // fresh: blinks for 3s when it arrives (not when an old line re-mounts)
+      <div className={`line ${m.kind} ${m.icon ? `ev-${m.icon}` : ''} ${m.icon && Date.now() - m.ts < 3000 ? 'fresh' : ''}`}>
         {s.timestamps && <time>{time(m.ts)}</time>}
         <EventIcon m={m} />
         {m.icon || m.names ? <EventText m={m} colors={s.nameColors} /> : <Text text={m.text} />}

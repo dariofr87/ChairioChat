@@ -181,3 +181,6 @@ button.link:hover { text-decoration: underline; }
 .ev-ad, .ev-mod { --c: #8b8fa3; }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
+@keyframes evblink { 50% { background: color-mix(in srgb, var(--c) 42%, var(--panel)); box-shadow: 0 0 0 2px var(--c); } }
+.list .line.fresh { animation: evblink 1s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .list .line.fresh { animation: none; } }
