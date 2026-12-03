@@ -22,6 +22,7 @@ import { startStreamElements, startStreamlabs } from './features/donations/donat
 import { useConnection } from './useConnection';
 import { StatusBar } from './features/stream/StatusBar';
 import { GreetBox } from './features/greet/GreetBox';
+import { UserCard } from './features/usercard/UserCard';
 import { refreshLive, refreshAds } from './features/stream/stats';
 import { fontStack, loadFont } from './fonts';
 import type { ChatMsg } from './features/chat/store';
@@ -153,6 +154,7 @@ export function App() {
       </main>
       <Composer />
       <StatusBar />
+      <UserCard />
     </div>
   );
 }

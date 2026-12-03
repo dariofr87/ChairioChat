@@ -29,6 +29,8 @@ export type ChatMsg = {
   names?: { name: string; color?: string }[]; // event lines: names to bold (and color) in text
   say?: string; // event lines: the user's own message or a reason, shown after the text in normal weight
   unban?: string; // ban/timeout lines: login for the Unban button
+  held?: { msgId: string; text: string; status?: string }; // AutoMod: held message; status approved/denied/expired once decided
+  subMonths?: number; // from badge-info, for the user card
 };
 
 const MAX = 500;
@@ -39,6 +41,7 @@ type Chat = {
   add: (m: Omit<ChatMsg, 'seq' | 'id' | 'ts'> & Partial<Pick<ChatMsg, 'id' | 'ts'>>) => void;
   notice: (text: string, kind?: 'notice' | 'mod') => void;
   markDeleted: (id: string) => void;
+  patch: (id: string, p: Partial<ChatMsg>) => void;
   deleteUser: (login: string) => void;
   deleteAll: () => void;
   reset: () => void;
@@ -55,6 +58,7 @@ export const useChat = create<Chat>((set, get) => ({
     })),
   notice: (text, kind = 'notice') => get().add({ kind, text }),
   markDeleted: (id) => set((s) => ({ messages: mark(s.messages, (m) => m.id === id) })),
+  patch: (id, p) => set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, ...p } : m)) })),
   deleteUser: (login) => set((s) => ({ messages: mark(s.messages, (m) => m.login === login.toLowerCase()) })),
   deleteAll: () => set((s) => ({ messages: mark(s.messages, () => true) })),
   reset: () => set({ messages: [] }),

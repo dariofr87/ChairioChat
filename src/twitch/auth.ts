@@ -30,6 +30,11 @@ export const SCOPES = [
   'channel:manage:ads',
   'clips:edit',
   'channel:edit:commercial', // run ads from the footer
+  // chat modes, AutoMod queue
+  'moderator:manage:chat_settings',
+  'moderator:manage:shield_mode',
+  'moderator:read:shield_mode',
+  'moderator:manage:automod',
 ].join(' ');
 
 const ID = 'https://id.twitch.tv/oauth2';

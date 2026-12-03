@@ -4,6 +4,7 @@ import { useChat } from '../chat/store';
 import { useSession } from '../../session';
 import { useSettings } from '../../settings';
 import { Text } from '../chat/Message';
+import { openCard } from '../usercard/UserCard';
 
 const LIFE = 3 * 60_000;
 
@@ -43,7 +44,7 @@ export function GreetBox() {
           </span>
           {m.first && <span className="chip first">1st</span>}
           {m.streak && <span className="chip streak">🔥 {m.streak}</span>}
-          <b style={{ color: nameColors && m.color ? m.color : undefined }}>{m.name}</b>: <Text text={m.text} emotes={m.emotes} parts={m.parts} bits={m.bits} />
+          <button className="namebtn" style={{ color: nameColors && m.color ? m.color : undefined }} onClick={() => m.login && !m.platform && openCard(m.login, m.name!)}>{m.name}</button>: <Text text={m.text} emotes={m.emotes} parts={m.parts} bits={m.bits} />
         </div>
       ))}
     </section>

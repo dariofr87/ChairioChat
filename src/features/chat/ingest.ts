@@ -8,6 +8,7 @@ import { countChatter, credit } from '../stream/stats';
 import { isFirstToday } from './hello';
 import { rememberColor } from './colors';
 import { clearchatEvent } from './modlog';
+import { applyRoom } from '../modes/modes';
 
 export function ingest(m: IrcMsg) {
   const chat = useChat.getState();
@@ -34,6 +35,7 @@ export function ingest(m: IrcMsg) {
         name: t['display-name'] || login,
         color: t.color,
         badges: t.badges,
+        subMonths: Number(/subscriber\/(\d+)/.exec(t['badge-info'] ?? '')?.[1]) || undefined,
         emotes: t.emotes,
         action: !!me,
         first: t['first-msg'] === '1',
@@ -60,6 +62,7 @@ export function ingest(m: IrcMsg) {
     }
     case 'ROOMSTATE':
       if (t['room-id']) useSession.setState({ roomId: t['room-id'] });
+      applyRoom(t);
       break;
     case 'USERSTATE':
       useSession.setState({ isMod: /(^|,)(moderator|broadcaster)\//.test(t.badges ?? '') });

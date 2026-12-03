@@ -13,7 +13,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - `electron/main.cjs`: window (position saved to userData/window.json), starts overlay server, CORS header fix for id.twitch.tv + kick.com/api, external links
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
 - `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
-- `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo)
+- `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo, `room` chat modes, `userCard`)
 - `src/settings.ts`: every setting. Add one line to `FIELDS` and the panel shows it
 - `src/twitch/`: shared Twitch layer, no UI
   - `irc.ts`: IRC parser + socket. `eventsub.ts`: EventSub socket. `helix.ts`: API fetch with token refresh, `userId()`
@@ -31,10 +31,14 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; keys `evX`/`hlX` drive CSS vars `--ev-x`/`--hl-x` via `App.tsx`); `FontPicker.tsx` for chat font/weight/custom fonts
   - `greet/GreetBox.tsx`: "Say hello" box on top of the events column (first message today/ever, 3 min, `hello`/`first` flags)
   - `auth/LoginButton.tsx`
+  - `modes/`: `modes.ts` (ROOMSTATE -> `session.room`, `setModes` via PATCH /chat/settings + shield mode), `ModesButton.tsx` (footer item `modes`, mods only)
+  - `automod/automod.ts`: held messages as event lines (`held` field) with Allow/Deny (`decide`)
+  - `usercard/UserCard.tsx`: `openCard(login, name)` modal (account age, follow, sub, recent messages, timeout/ban)
 - `src/App.tsx`: top bar, startup, per-channel loading, panel switching
 - `src/Panel.tsx`: side panel frame + `attempt()` error helper
 - `src/useConnection.ts`: start/stop a background connection from settings (used in `App.tsx`)
 - `src/clock.ts`: shared time formatting
+- `src/LineIcon.tsx`: colored line icons (`ICONS`) for mod/reply/pin buttons
 - `src/fonts.ts`: font list + Google Fonts loader, shared by app and overlays (chat overlay gets a retained `style` message from `bridge.ts`)
 - `src/styles.css`: theme tokens at the top; style with the vars
 

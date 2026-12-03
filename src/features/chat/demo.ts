@@ -52,6 +52,11 @@ export function startDemo(onLine: (line: string) => void) {
     if (ads && ads.next <= Date.now()) demoAd(90, true);
     const [login, color, badges] = USERS[n % USERS.length];
     if (n % 5 === 0 && n / 5 <= 4) return emit(...EVENTS()[n / 5 - 1]);
+    if (n % 37 === 0)
+      return emit('automod.message.hold', {
+        user_name: 'sp1cy_tom', user_login: 'sp1cy_tom', message_id: `demo-held-${n}`, reason: 'automod',
+        automod: { category: 'swearing', level: 3 }, message: { text: 'this game is f***ing rigged lol' },
+      });
     if (n % 31 === 0) return donation('generous_gus', '10.00 EUR', 'keep it up!');
     if (n % 23 === 0)
       return onLine(`@badges=subscriber/1;color=#FF7F50;display-name=pixel_wren;login=pixel_wren;msg-id=sub;msg-param-sub-plan=Prime;system-msg=pixel_wren\\ssubscribed\\swith\\sPrime. :tmi.twitch.tv USERNOTICE #demo`);

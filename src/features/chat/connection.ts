@@ -1,12 +1,14 @@
 // Joins a channel: IRC chat (or the demo feed), plus EventSub events when you moderate there (mod log: modlog.ts).
 import { connectIrc, parseLine } from '../../twitch/irc';
 import { startEvents, stopEvents } from '../../twitch/events';
-import { useSession } from '../../session';
+import { useSession, ROOM_OFF } from '../../session';
 import { useChat } from './store';
 import { ingest } from './ingest';
 import { startDemo } from './demo';
 import { useStats } from '../stream/stats';
 import './modlog'; // registers the mod log EventSub handler
+import '../automod/automod'; // registers the AutoMod queue handlers
+import { loadShield } from '../modes/modes';
 
 let irc: ReturnType<typeof connectIrc> | null = null;
 let stopDemo: (() => void) | null = null;
@@ -17,7 +19,7 @@ export function join(channel: string) {
   const demo = channel === 'demo';
   useChat.getState().reset();
   useStats.setState({ counts: {}, live: null, credits: {}, ads: null, adRun: null });
-  useSession.setState({ channel, demo, isMod: demo, roomId: null, modLog: false, replyTo: null });
+  useSession.setState({ channel, demo, isMod: demo, roomId: null, modLog: false, replyTo: null, room: ROOM_OFF, userCard: null });
   if (demo) {
     useSession.setState({ status: 'demo' });
     stopDemo = startDemo((line) => ingest(parseLine(line)));
@@ -40,6 +42,7 @@ export const ircSend = (raw: string) => irc?.send(raw);
 export function startChannelEvents() {
   const { auth, roomId } = useSession.getState();
   if (!auth || !roomId) return;
+  loadShield().catch(() => {});
   startEvents(roomId, auth.userId, (ok, failed) => {
     useSession.setState({ modLog: ok.includes('channel.moderate') });
     if (failed.length) useChat.getState().notice(`Some live events are off (${failed.join(', ')}). Log out and in again to grant access.`);

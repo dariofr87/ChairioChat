@@ -186,6 +186,7 @@ button.link:hover { text-decoration: underline; }
 .ev-ban { --c: var(--ev-ban); }
 .ev-timeout { --c: var(--ev-timeout); }
 .ev-unban { --c: var(--ev-unban); }
+.ev-automod { --c: var(--ev-automod); }
 .ev-ad, .ev-mod { --c: var(--ev-other); }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
@@ -214,3 +215,34 @@ button.link:hover { text-decoration: underline; }
 .live-dot { width: .5em; height: .5em; border-radius: 50%; background: #ef4444; animation: livepulse 2s ease-in-out infinite; }
 @keyframes livepulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
+/* Chat modes popover */
+.modes.active { color: #f59e0b; } .modes.shield { color: #ef4444; }
+.modes-pop label { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--fg); }
+.mode.on { background: color-mix(in srgb, #f59e0b 22%, var(--panel)); border-color: #f59e0b; }
+.mode.shield.on { background: color-mix(in srgb, #ef4444 22%, var(--panel)); border-color: #ef4444; }
+
+/* AutoMod held message */
+.held-text { display: block; margin: 4px 0 2px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.held-btns { display: inline-flex; gap: 6px; }
+.held-btns .allow { border-color: #3fb950; } .held-btns .deny { border-color: #ef4444; }
+.held-status { font-size: .85em; font-weight: 600; text-transform: capitalize; }
+.held-status.approved { color: #3fb950; } .held-status.denied { color: #ef4444; } .held-status.expired { color: var(--muted); }
+
+/* Clickable names + user card */
+.namebtn { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--name); cursor: pointer; }
+.namebtn:hover { text-decoration: underline; }
+.ucard-back { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: grid; place-items: center; padding: 16px; }
+.ucard { width: 25rem; max-width: 100%; max-height: 88vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: 0 12px 40px rgb(0 0 0 / .45); display: flex; flex-direction: column; gap: 10px; }
+.ucard header { display: flex; gap: 10px; align-items: center; }
+.ucard header > div { flex: 1; min-width: 0; }
+.ucard h2 { margin: 0; font-size: 1.286rem; overflow-wrap: anywhere; }
+.ucard h3 { margin: 0; font-size: .857rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.avatar { width: 3.4rem; height: 3.4rem; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; color: #fff; object-fit: cover; }
+.ucard .x { align-self: flex-start; }
+.ucard dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: .929rem; }
+.ucard dt { color: var(--muted); } .ucard dd { margin: 0; }
+.ucard-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ucard-actions .t { border-color: #f59e0b; } .ucard-actions .ban { border-color: #ef4444; } .ucard-actions .unban { border-color: #3fb950; }
+.ucard-msgs { max-height: 14rem; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.ucard-msgs p { margin: 0; overflow-wrap: anywhere; } .ucard-msgs time { color: var(--muted); font-size: .85em; }

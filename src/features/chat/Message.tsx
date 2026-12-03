@@ -5,10 +5,13 @@ import { useSettings, type Settings } from '../../settings';
 import { useSession } from '../../session';
 import { tokenize, stripCheers, badgeMap, type Part } from './emotes';
 import { run } from './commands';
-import type { ChatMsg } from './store';
+import { useChat, type ChatMsg } from './store';
 import { pin } from '../overlays/bridge';
 import { EventIcon } from './EventIcon';
 import { LineIcon, ICONS } from '../../LineIcon';
+import { decide } from '../automod/automod';
+import { openCard } from '../usercard/UserCard';
+import { attempt } from '../../Panel';
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -61,6 +64,14 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
         <EventIcon m={m} />
         {m.icon || m.names ? <EventText m={m} colors={s.nameColors} /> : <Text text={m.text} />}
         {m.say && <span className="say"> · <Text text={m.say} /></span>}
+        {m.held && <span className="held-text"><Text text={m.held.text} /></span>}
+        {m.held && (m.held.status ? <span className={`held-status ${m.held.status}`}>{m.held.status}</span>
+          : isMod && (
+            <span className="held-btns">
+              <button className="allow" onClick={() => attempt(() => decide(m.held!.msgId, true)).then((e) => e && useChat.getState().notice(e))}>Allow</button>
+              <button className="deny" onClick={() => attempt(() => decide(m.held!.msgId, false)).then((e) => e && useChat.getState().notice(e))}>Deny</button>
+            </span>
+          ))}
         {m.raid && isMod && <button className="inline" onClick={() => run(`/shoutout ${m.raid}`)}>Shoutout {m.raid}</button>}
         {m.unban && isMod && (
           <button className="inline" disabled={unbanned} onClick={() => run(`/unban ${m.unban}`).then((ok) => ok && setUnbanned(true))}>
@@ -94,7 +105,11 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       {m.first && <span className="chip first">1st</span>}
       {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
       {m.returning && <span className="chip returning">returning</span>}
-      <b className="name" style={{ color: s.nameColors && m.color ? m.color : undefined }}>{m.name}</b>
+      {twitch && m.login && m.login !== 'you' ? (
+        <button className="name namebtn" style={{ color: s.nameColors && m.color ? m.color : undefined }} onClick={() => openCard(m.login!, m.name!)}>{m.name}</button>
+      ) : (
+        <b className="name" style={{ color: s.nameColors && m.color ? m.color : undefined }}>{m.name}</b>
+      )}
       {m.action ? ' ' : m.text ? ': ' : ''}
       {m.bits && <b className="bits">{m.bits} bits </b>}
       <span className={m.action ? 'action' : ''}>

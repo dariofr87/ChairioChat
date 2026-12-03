@@ -6,6 +6,7 @@ import { attempt } from '../../Panel';
 import { useStats, runAd, snoozeAd } from './stats';
 import { LineIcon } from '../../LineIcon';
 import { useSettings } from '../../settings';
+import { ModesButton } from '../modes/ModesButton';
 
 type PanelId = NonNullable<ReturnType<typeof useSession.getState>['panel']>;
 // [panel, icon path (24x24 line icon), color, title, broadcaster only]
@@ -73,14 +74,14 @@ function Viewers() {
 }
 
 // Footer items in the user's order (hidden setting footerOrder). Drag to reorder, or Alt+arrow keys on a focused item.
-const ITEMS = [...PANELS.map((p) => p[0] as string), 'viewers', 'ads'];
+const ITEMS = [...PANELS.map((p) => p[0] as string), 'viewers', 'ads', 'modes'];
 const order = (saved: string) => {
   const o = saved.split(',').filter((x) => ITEMS.includes(x));
   return [...o, ...ITEMS.filter((x) => !o.includes(x))];
 };
 
 export function StatusBar() {
-  const { auth, roomId, panel, demo } = useSession();
+  const { auth, roomId, panel, demo, isMod } = useSession();
   const footerOrder = useSettings((s) => s.footerOrder);
   const [dragging, setDragging] = useState<string | null>(null);
   const broadcaster = !!auth && auth.userId === roomId;
@@ -93,6 +94,7 @@ export function StatusBar() {
 
   const render = (id: string) => {
     if (id === 'viewers') return <Viewers />;
+    if (id === 'modes') return isMod ? <ModesButton /> : null;
     if (id === 'ads') return broadcaster || demo ? <AdTimer roomId={roomId ?? 'demo'} /> : null;
     const p = PANELS.find((x) => x[0] === id)!;
     const [, d, color, title, own] = p;

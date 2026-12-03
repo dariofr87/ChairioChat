@@ -170,3 +170,18 @@ describe('cheers', () => {
     expect(run('Cheer100 see you at 9pm2', 100)).toBe('see you at 9pm2');
   });
 });
+
+import { roomFromTags, activeModes } from './features/modes/modes';
+import { heldEvent } from './features/automod/automod';
+import { ROOM_OFF } from './session';
+describe('chat modes and automod', () => {
+  it('reads ROOMSTATE and labels active modes', () => {
+    const r = { ...ROOM_OFF, ...roomFromTags({ 'emote-only': '1', 'followers-only': '10', slow: '30', 'subs-only': '0', r9k: '0' }) };
+    expect(activeModes(r)).toEqual(['Emote only', 'Followers 10m', 'Slow 30s']);
+    expect(roomFromTags({ slow: '0' })).toEqual({ slow: 0 }); // partial updates only touch what changed
+  });
+  it('turns a held message into an event with its text and reason', () => {
+    expect(heldEvent({ user_name: 'Tom', user_login: 'tom', message_id: 'x1', reason: 'automod', automod: { category: 'swearing' }, message: { text: 'bad' } }))
+      .toMatchObject({ id: 'automod-x1', text: 'AutoMod held a message from Tom (swearing)', held: { msgId: 'x1', text: 'bad' } });
+  });
+});
