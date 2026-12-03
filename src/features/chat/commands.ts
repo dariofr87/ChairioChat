@@ -1,4 +1,5 @@
 // Composer input: plain text is sent via Helix, /commands run moderation calls. Mod buttons reuse these.
+import { modEvent } from './modlog';
 import { helix, userId } from '../../twitch/helix';
 import { useSession } from '../../session';
 import { useChat } from './store';
@@ -44,9 +45,10 @@ async function command([cmd, arg, ...rest]: string[]) {
   if (demo) {
     // shortcut: demo applies moderation locally; real channels get it back from Twitch via IRC.
     if (cmd === 'delete') chat.markDeleted(arg);
-    else if (cmd === 'ban' || cmd === 'timeout') {
-      chat.deleteUser(arg);
-      chat.notice(`you ${cmd === 'ban' ? 'banned' : 'timed out'} ${arg} (demo)`, 'mod');
+    else if (['ban', 'timeout', 'unban', 'untimeout'].includes(cmd)) {
+      if (cmd === 'ban' || cmd === 'timeout') chat.deleteUser(arg);
+      const secs = Number(rest[0]) || 600;
+      chat.add(modEvent({ action: cmd, moderator_user_name: 'you', [cmd]: { user_name: arg, user_login: arg, expires_at: new Date(Date.now() + secs * 1000).toISOString() } }));
     } else if (cmd === 'clear') chat.deleteAll();
     else if (cmd === 'shoutout') chat.notice(`Shoutout sent to ${arg} (demo)`, 'mod');
     else chat.notice(`/${cmd} does nothing in demo mode.`);

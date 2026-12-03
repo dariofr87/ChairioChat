@@ -46,7 +46,7 @@ let last = 0;
 useChat.subscribe((s) => {
   for (const m of s.messages) {
     if (m.seq <= last) continue;
-    if (m.kind === 'alert') overlaySend('alerts', { text: m.text });
+    if (m.kind === 'alert') overlaySend('alerts', { text: [m.text, m.say].filter(Boolean).join(' · ') });
     else if (m.kind === 'msg') overlaySend('chat', chatLine(m));
   }
   last = s.messages.at(-1)?.seq ?? last;

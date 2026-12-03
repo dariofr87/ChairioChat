@@ -1,11 +1,12 @@
-// Joins a channel: IRC chat (or the demo feed), plus EventSub events when you moderate there.
+// Joins a channel: IRC chat (or the demo feed), plus EventSub events when you moderate there (mod log: modlog.ts).
 import { connectIrc, parseLine } from '../../twitch/irc';
-import { on, startEvents, stopEvents } from '../../twitch/events';
+import { startEvents, stopEvents } from '../../twitch/events';
 import { useSession } from '../../session';
 import { useChat } from './store';
 import { ingest } from './ingest';
 import { startDemo } from './demo';
 import { useStats } from '../stream/stats';
+import './modlog'; // registers the mod log EventSub handler
 
 let irc: ReturnType<typeof connectIrc> | null = null;
 let stopDemo: (() => void) | null = null;
@@ -43,16 +44,4 @@ export function startChannelEvents() {
     useSession.setState({ modLog: ok.includes('channel.moderate') });
     if (failed.length) useChat.getState().notice(`Some live events are off (${failed.join(', ')}). Log out and in again to grant access.`);
   });
-}
-
-on('channel.moderate', '2', 'mod', (ev) => useChat.getState().notice(modLine(ev), 'mod'));
-
-export function modLine(ev: any): string {
-  const a: string = ev.action;
-  const info = ev[a] ?? {};
-  const target = info.user_name ? ` ${info.user_name}` : '';
-  const extra =
-    a === 'timeout' ? ` until ${new Date(info.expires_at).toLocaleTimeString()}` : a === 'delete' ? `: “${info.message_body}”` : '';
-  const reason = info.reason ? ` (${info.reason})` : '';
-  return `${ev.moderator_user_name} ${a.replace(/_/g, ' ')}${target}${extra}${reason}`;
 }

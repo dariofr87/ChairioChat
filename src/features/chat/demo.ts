@@ -1,4 +1,5 @@
 // Demo mode (channel "demo"): fake IRC lines through the real parser, so the UI works without Twitch.
+import { emit } from '../../twitch/events';
 const USERS = [
   ['pixel_wren', '#FF7F50', 'subscriber/12'],
   ['ModMarta', '#1E90FF', 'moderator/1,subscriber/24'],
@@ -20,11 +21,26 @@ const LINES: [string, string][] = [
   ['💜 love this stream Kappa', '25:19-23'],
 ];
 
+// Fake EventSub events (follows, mod actions by ModMarta), sent through the real handlers.
+const at = (s: number) => new Date(Date.now() + s * 1000).toISOString();
+const modBy = { moderator_user_name: 'ModMarta', moderator_user_login: 'modmarta' };
+const EVENTS = (): [string, any][] => [
+  ['channel.follow', { user_name: 'quietkoala', user_login: 'quietkoala' }],
+  ['channel.moderate', { ...modBy, action: 'timeout', timeout: { user_name: 'spammy_sam', user_login: 'spammy_sam', expires_at: at(90), reason: 'caps' } }],
+  ['channel.moderate', { ...modBy, action: 'ban', ban: { user_name: 'bot_4512', user_login: 'bot_4512', reason: 'spam bot' } }],
+  ['channel.moderate', { ...modBy, action: 'timeout', timeout: { user_name: 'loudLarry', user_login: 'loudlarry', expires_at: at(45) } }],
+];
+
 export function startDemo(onLine: (line: string) => void) {
   let n = 0;
   const timer = setInterval(() => {
     n++;
     const [login, color, badges] = USERS[n % USERS.length];
+    if (n % 5 === 0 && n / 5 <= 4) return emit(...EVENTS()[n / 5 - 1]);
+    if (n % 23 === 0)
+      return onLine(`@badges=subscriber/1;color=#FF7F50;display-name=pixel_wren;login=pixel_wren;msg-id=sub;msg-param-sub-plan=Prime;system-msg=pixel_wren\\ssubscribed\\swith\\sPrime. :tmi.twitch.tv USERNOTICE #demo`);
+    if (n % 29 === 0)
+      return onLine(`@display-name=NeonBadger;login=neonbadger;msg-id=subgift;msg-param-recipient-display-name=lurkingotter;msg-param-recipient-user-name=lurkingotter;system-msg=NeonBadger\\sgifted\\sa\\sTier\\s1\\ssub\\sto\\slurkingotter! :tmi.twitch.tv USERNOTICE #demo`);
     if (n % 17 === 0) return onLine(`@ban-duration=600 :tmi.twitch.tv CLEARCHAT #demo :${login.toLowerCase()}`);
     if (n % 11 === 0)
       return onLine(`@display-name=pixel_wren;login=pixel_wren;msg-id=resub;system-msg=pixel_wren\\ssubscribed\\sat\\sTier\\s1.\\sThey've\\ssubscribed\\sfor\\s12\\smonths! :tmi.twitch.tv USERNOTICE #demo :still here!`);

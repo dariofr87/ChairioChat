@@ -1,5 +1,5 @@
 // App shell: top bar (channel, login, panels) + chat. Startup and per-channel loading live here.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSession } from './session';
 import { useSettings } from './settings';
 import { refreshToken, SCOPES } from './twitch/auth';
@@ -29,7 +29,7 @@ const isEvent = (m: ChatMsg) => m.kind === 'alert' || m.kind === 'mod';
 
 export function App() {
   const { channel, status, roomId, isMod, demo, auth, panel } = useSession();
-  const { theme, fontFamily, fontWeight, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
+  const { theme, eventsWidth, fontFamily, fontWeight, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
   const [input, setInput] = useState('');
   const broadcaster = !!auth && auth.userId === roomId;
 
@@ -80,6 +80,18 @@ export function App() {
   useConnection(seToken ? () => startStreamElements(seToken) : null, [seToken]);
   useConnection(slToken ? () => startStreamlabs(slToken) : null, [slToken]);
 
+  // Drag the bar between chat and events (or arrow keys on it) to resize; double-click resets.
+  const cols = useRef<HTMLDivElement>(null);
+  const setWidth = (w: number) => useSettings.setState({ eventsWidth: Math.round(Math.min(80, Math.max(15, w))) });
+  const drag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const box = cols.current!.getBoundingClientRect();
+    const move = (ev: PointerEvent) => setWidth(((box.right - ev.clientX) / box.width) * 100);
+    const up = () => (removeEventListener('pointermove', move), removeEventListener('pointerup', up));
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
+
   return (
     <div className="app">
       <header className="topbar">
@@ -94,8 +106,21 @@ export function App() {
         <div className="chat-col">
           <HypeBanner />
           <PinnedBar />
-          <div className="columns">
+          <div className="columns" ref={cols} style={{ '--events-w': `${eventsWidth}%` } as React.CSSProperties}>
             <ChatView show={splitEvents ? (m) => !isEvent(m) : undefined} />
+            {splitEvents && (
+              <div
+                className="splitter"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize chat and events columns"
+                aria-valuenow={eventsWidth}
+                tabIndex={0}
+                onPointerDown={drag}
+                onDoubleClick={() => setWidth(40)}
+                onKeyDown={(e) => (e.key === 'ArrowLeft' ? setWidth(eventsWidth + 2) : e.key === 'ArrowRight' ? setWidth(eventsWidth - 2) : null)}
+              />
+            )}
             {splitEvents && <ChatView show={isEvent} className="events" empty="Alerts, raids, subs and mod actions show here." />}
           </div>
         </div>

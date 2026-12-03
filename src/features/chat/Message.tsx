@@ -1,11 +1,13 @@
 // One chat line: mod buttons (always visible), badges, tags, name, emotes, highlight; reply/pin on hover.
-import { memo } from 'react';
+// Event lines (alerts, mod log): icon, bold names (in their color) and numbers, Unban button.
+import { memo, useState } from 'react';
 import { useSettings, type Settings } from '../../settings';
 import { useSession } from '../../session';
 import { tokenize, badgeMap, type Part } from './emotes';
 import { run } from './commands';
 import type { ChatMsg } from './store';
 import { pin } from '../overlays/bridge';
+import { EventIcon } from './EventIcon';
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -30,17 +32,38 @@ function Text({ text, emotes, parts }: { text: string; emotes?: string; parts?: 
   );
 }
 
+const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Event text with usernames (colored when known) and numbers in bold. */
+function EventText({ m, colors }: { m: ChatMsg; colors: boolean }) {
+  const names = (m.names ?? []).filter((n) => n.name).sort((a, b) => b.name.length - a.name.length);
+  const re = new RegExp(`(?<!\\w)(${[...names.map((n) => escRe(n.name)), '\\d+(?:[,.:]\\d+)*[smhdw]?'].join('|')})(?!\\w)`, 'gi');
+  return m.text.split(re).map((p, i) => {
+    if (i % 2 === 0) return p;
+    const n = names.find((x) => x.name.toLowerCase() === p.toLowerCase());
+    return <b key={i} className={n ? 'name' : undefined} style={n && colors && n.color ? { color: n.color } : undefined}>{p}</b>;
+  });
+}
+
 export const Message = memo(function Message({ m }: { m: ChatMsg }) {
   const s = useSettings();
   const me = useSession((x) => x.auth?.login);
   const isMod = useSession((x) => x.isMod);
+  const [unbanned, setUnbanned] = useState(false);
 
   if (m.kind !== 'msg')
     return (
-      <div className={`line ${m.kind}`}>
+      <div className={`line ${m.kind} ${m.icon ? `ev-${m.icon}` : ''}`}>
         {s.timestamps && <time>{time(m.ts)}</time>}
-        <Text text={m.text} />
+        <EventIcon m={m} />
+        {m.icon || m.names ? <EventText m={m} colors={s.nameColors} /> : <Text text={m.text} />}
+        {m.say && <span className="say"> · <Text text={m.say} /></span>}
         {m.raid && isMod && <button className="inline" onClick={() => run(`/shoutout ${m.raid}`)}>Shoutout {m.raid}</button>}
+        {m.unban && isMod && (
+          <button className="inline" disabled={unbanned} onClick={() => run(`/unban ${m.unban}`).then((ok) => ok && setUnbanned(true))}>
+            {unbanned ? 'Unbanned' : 'Unban'}
+          </button>
+        )}
       </div>
     );
 

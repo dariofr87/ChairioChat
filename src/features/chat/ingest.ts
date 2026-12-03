@@ -5,6 +5,8 @@ import { useChat } from './store';
 import { addUsernotice } from '../alerts/alerts';
 import { countChatter, credit } from '../stream/stats';
 import { isFirstToday } from './hello';
+import { rememberColor } from './colors';
+import { clearchatEvent } from './modlog';
 
 export function ingest(m: IrcMsg) {
   const chat = useChat.getState();
@@ -16,6 +18,7 @@ export function ingest(m: IrcMsg) {
       if (me) text = me[1];
       const login = m.prefix.split('!')[0];
       countChatter(login, t['display-name'] || login);
+      rememberColor(login, t.color);
       if (t.bits) credit('Cheers', t['display-name'] || login);
       chat.add({
         kind: 'msg',
@@ -47,8 +50,7 @@ export function ingest(m: IrcMsg) {
       if (user) chat.deleteUser(user);
       else chat.deleteAll();
       if (useSession.getState().modLog) break; // EventSub reports it with the mod's name
-      const secs = t['ban-duration'];
-      chat.notice(!user ? 'Chat was cleared.' : secs ? `${user} was timed out for ${secs}s.` : `${user} was banned.`, 'mod');
+      chat.add(clearchatEvent(user, t['ban-duration']));
       break;
     }
     case 'ROOMSTATE':

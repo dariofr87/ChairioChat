@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseLine } from './twitch/irc';
 import { tokenize, emoteMap } from './features/chat/emotes';
-import { modLine } from './features/chat/connection';
+import { modEvent, clearchatEvent } from './features/chat/modlog';
+import { duration } from './clock';
 import { highlight } from './features/chat/Message';
 import { FIELDS, type Settings } from './settings';
 
@@ -46,9 +47,18 @@ describe('highlight', () => {
   });
 });
 
-describe('modLine', () => {
-  it('names the mod, action and target', () => {
-    expect(modLine({ moderator_user_name: 'Marta', action: 'ban', ban: { user_name: 'spam_bot', reason: 'spam' } })).toBe('Marta ban spam_bot (spam)');
+describe('mod events', () => {
+  it('says who banned or timed out whom, with an Unban target', () => {
+    expect(modEvent({ moderator_user_name: 'Marta', action: 'ban', ban: { user_name: 'Spam_Bot', user_login: 'spam_bot', reason: 'spam' } }, '#f00'))
+      .toMatchObject({ icon: 'ban', text: 'Spam_Bot was banned by Marta', say: 'spam', unban: 'spam_bot', names: [{ name: 'Marta', color: '#f00' }, { name: 'Spam_Bot' }] });
+    const now = Date.parse('2026-01-01T00:00:00Z');
+    expect(modEvent({ moderator_user_name: 'Marta', action: 'timeout', timeout: { user_name: 'x', user_login: 'x', expires_at: '2026-01-01T00:01:30Z' } }, undefined, undefined, now).text)
+      .toBe('x was timed out for 01:30 by Marta');
+    expect(clearchatEvent('y', '45')).toMatchObject({ icon: 'timeout', text: 'y was timed out for 45s', unban: 'y' });
+  });
+  it('formats durations: s, mm:ss, hh:mm, days, weeks', () => {
+    expect([59, 60, 3599, 3600, 86399, 86400, 6 * 86400, 7 * 86400, 10 * 86400].map(duration))
+      .toEqual(['59s', '01:00', '59:59', '01:00', '23:59', '1d', '6d', '1w', '1w 3d']);
   });
 });
 
@@ -62,7 +72,9 @@ describe('alerts', () => {
     const raid = parseLine('@login=neon;display-name=Neon;msg-id=raid;system-msg=5\\sraiders\\sfrom\\sNeon\\shave\\sjoined! :tmi.twitch.tv USERNOTICE #c');
     expect(usernoticeToAlert(raid, s)).toMatchObject({ text: '5 raiders from Neon have joined!', raid: 'neon' });
     const resub = parseLine('@msg-id=resub;system-msg=a\\ssubscribed :tmi.twitch.tv USERNOTICE #c :hi');
-    expect(usernoticeToAlert(resub, s)?.text).toBe('a subscribed · hi');
+    expect(usernoticeToAlert(resub, s)).toMatchObject({ text: 'a subscribed', say: 'hi', icon: 'sub' });
+    const prime = parseLine('@msg-id=sub;msg-param-sub-plan=Prime;system-msg=a\\ssubscribed :tmi.twitch.tv USERNOTICE #c');
+    expect(usernoticeToAlert(prime, s)?.icon).toBe('prime');
   });
   it('skips gifts that belong to a mystery gift, and respects settings', () => {
     expect(usernoticeToAlert(parseLine('@msg-id=subgift;msg-param-community-gift-id=9;system-msg=x :t USERNOTICE #c'), s)).toBeNull();

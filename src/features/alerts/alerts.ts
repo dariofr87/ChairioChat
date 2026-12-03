@@ -4,8 +4,9 @@ import { on } from '../../twitch/events';
 import { useSettings, type Settings } from '../../settings';
 import { useChat, type ChatMsg } from '../chat/store';
 import { credit, useStats } from '../stream/stats';
+import { knownColor } from '../chat/colors';
 
-type Alert = Pick<ChatMsg, 'text' | 'login' | 'name' | 'raid'>;
+type Alert = Pick<ChatMsg, 'text' | 'login' | 'name' | 'raid' | 'icon' | 'names' | 'say' | 'badges'>;
 
 /** IRC USERNOTICE -> alert, or null when filtered out. Twitch's system-msg already reads well. */
 export function usernoticeToAlert(m: IrcMsg, s: Settings): Alert | null {
@@ -14,9 +15,15 @@ export function usernoticeToAlert(m: IrcMsg, s: Settings): Alert | null {
   if (id === 'subgift' && t['msg-param-community-gift-id']) return null; // one line per mystery gift, not per sub
   if (/sub|gift/.test(id) && !s.alertSubs) return null;
   if (id === 'raid' && !s.alertRaids) return null;
-  const text = [t['system-msg'], m.params[1]].filter(Boolean).join(' · ');
-  if (!text) return null;
-  return { text, login: t.login, name: t['display-name'], raid: id === 'raid' ? t.login : undefined };
+  const sys = t['system-msg'];
+  const say = m.params[1];
+  if (!sys && !say) return null;
+  const icon = id === 'raid' ? 'raid' : /gift/.test(id) ? 'gift' : /sub/.test(id) ? (t['msg-param-sub-plan'] === 'Prime' ? 'prime' : 'sub') : undefined;
+  const names = [
+    { name: t['display-name'], color: t.color },
+    { name: t['msg-param-recipient-display-name'], color: knownColor(t['msg-param-recipient-user-name']) },
+  ].filter((n) => n.name);
+  return { text: sys || say, say: sys ? say : undefined, icon, names, badges: t.badges, login: t.login, name: t['display-name'], raid: id === 'raid' ? t.login : undefined };
 }
 
 /** Watch streak ("viewermilestone"): a chat message with a streak chip, not an event. */
@@ -47,18 +54,19 @@ export function addUsernotice(m: IrcMsg) {
   credit(id === 'raid' ? 'Raiders' : /gift/.test(id) ? 'Gifted subs' : /sub/.test(id) ? 'Subscribers' : 'Thanks', a.name);
 }
 
-const alert = (text: string) => useChat.getState().add({ kind: 'alert', text });
+const alert = (text: string, icon: ChatMsg['icon'], name?: string, login?: string, say?: string) =>
+  useChat.getState().add({ kind: 'alert', text, icon, say, names: name ? [{ name, color: knownColor(login) }] : undefined });
 
 on('channel.follow', '2', 'mod', (ev) => {
   credit('Followers', ev.user_name);
-  if (useSettings.getState().alertFollows) alert(`${ev.user_name} followed`);
+  if (useSettings.getState().alertFollows) alert(`${ev.user_name} followed`, 'follow', ev.user_name, ev.user_login);
 });
 on('channel.channel_points_custom_reward_redemption.add', '1', 'broadcaster', (ev) =>
   useSettings.getState().alertRedeems &&
-  alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)${ev.user_input ? `: ${ev.user_input}` : ''}`),
+  alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)`, 'redeem', ev.user_name, ev.user_login, ev.user_input || undefined),
 );
 on('channel.ad_break.begin', '1', 'broadcaster', (ev) => {
   const start = Date.parse(ev.started_at) || Date.now();
   useStats.setState({ adRun: { start, end: start + ev.duration_seconds * 1000 } });
-  alert(`Ad break started: ${ev.duration_seconds}s${ev.is_automatic ? ' (automatic)' : ''}`);
+  alert(`Ad break started: ${ev.duration_seconds}s${ev.is_automatic ? ' (automatic)' : ''}`, 'ad');
 });

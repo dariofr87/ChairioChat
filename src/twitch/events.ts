@@ -11,6 +11,9 @@ export function on(type: string, version: string, role: Role, handler: (ev: any)
   subs.push({ type, version, role, handler });
 }
 
+/** Runs the handlers for an event. EventSub calls it; the demo calls it with fake events. */
+export const emit = (type: string, ev: any) => subs.filter((s) => s.type === type).forEach((s) => s.handler(ev));
+
 let conn: ReturnType<typeof connectEventSub> | null = null;
 
 export function startEvents(broadcasterId: string, userId: string, onReady: (ok: string[], failed: string[]) => void) {
@@ -35,7 +38,7 @@ export function startEvents(broadcasterId: string, userId: string, onReady: (ok:
       const ok = wanted.filter((_, i) => res[i].status === 'fulfilled').map((s) => s.type);
       onReady(ok, wanted.map((s) => s.type).filter((t) => !ok.includes(t)));
     },
-    (type, ev) => subs.filter((s) => s.type === type).forEach((s) => s.handler(ev)),
+    emit,
   );
 }
 

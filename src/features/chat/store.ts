@@ -1,6 +1,7 @@
 // Chat message list (capped). Messages are replaced, never mutated, so React re-renders them.
 import { create } from 'zustand';
 import type { Part } from './emotes';
+import type { IconName } from './EventIcon';
 
 export type ChatMsg = {
   seq: number; // increasing per message, used for pause-on-hover
@@ -24,6 +25,10 @@ export type ChatMsg = {
   raid?: string; // raider login, for the shoutout button
   platform?: 'kick' | 'youtube'; // unset = Twitch
   parts?: Part[]; // pre-split text (other platforms); Twitch messages are split at render
+  icon?: IconName; // event lines: icon, and ban/timeout coloring
+  names?: { name: string; color?: string }[]; // event lines: names to bold (and color) in text
+  say?: string; // event lines: the user's own message or a reason, shown after the text in normal weight
+  unban?: string; // ban/timeout lines: login for the Unban button
 };
 
 const MAX = 500;

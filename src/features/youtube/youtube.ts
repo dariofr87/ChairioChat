@@ -70,11 +70,11 @@ function add(item: any) {
   const chat = useChat.getState();
   if (s.type === 'superChatEvent') {
     credit('Super Chats', a.displayName);
-    return chat.add({ kind: 'alert', text: `${a.displayName} sent a Super Chat ${s.superChatDetails.amountDisplayString}${s.superChatDetails.userComment ? `: ${s.superChatDetails.userComment}` : ''}` });
+    return chat.add({ kind: 'alert', icon: 'donation', text: `${a.displayName} sent a Super Chat ${s.superChatDetails.amountDisplayString}`, say: s.superChatDetails.userComment || undefined, names: [{ name: a.displayName }] });
   }
   if (s.type === 'newSponsorEvent') {
     credit('Members', a.displayName);
-    return chat.add({ kind: 'alert', text: `${a.displayName} became a member` });
+    return chat.add({ kind: 'alert', icon: 'sub', text: `${a.displayName} became a member`, names: [{ name: a.displayName }] });
   }
   if (s.type !== 'textMessageEvent') return;
   chat.add({ kind: 'msg', platform: 'youtube', id: `yt-${item.id}`, text: s.displayMessage, parts: tokenize(s.displayMessage), login: a.channelId, name: a.displayName });

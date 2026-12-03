@@ -35,7 +35,7 @@ export function socketIo(url: string, onOpen: (emit: Emit) => void, onEvent: (na
 
 function donation(name: string, amount: string, message?: string) {
   credit('Donations', name);
-  if (useSettings.getState().alertDonations) useChat.getState().add({ kind: 'alert', text: `${name} donated ${amount}${message ? `: ${message}` : ''}` });
+  if (useSettings.getState().alertDonations) useChat.getState().add({ kind: 'alert', icon: 'donation', text: `${name} donated ${amount}`, say: message || undefined, names: [{ name }] });
 }
 
 export function startStreamElements(jwt: string) {
