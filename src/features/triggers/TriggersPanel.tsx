@@ -1,13 +1,53 @@
 // Triggers panel: "when X happens, do Y". Each trigger has an event, an optional filter, and a list of actions.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Panel, attempt } from '../../Panel';
-import { useObs } from '../obs/obs';
-import { useTriggers, newTrigger, newAction, newOption, runActions, EVENTS, FILTER, ACTIONS, VARS, type Trigger, type Action, type Option, type EventType } from './triggers';
+import { useObs, obsCall } from '../obs/obs';
+import { useTriggers, newTrigger, alertTrigger, queueRun, newAction, newOption, EVENTS, FILTER, ACTIONS, VARS, type Trigger, type Action, type Option, type EventType } from './triggers';
 import type { Level } from '../bot/bot';
 import { useOpen } from '../../useOpen';
 
 const LEVELS: [Level, string][] = [['everyone', 'Everyone'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods'], ['broadcaster', 'Only me']];
 const SAMPLE = { user: 'TestUser', amount: 100, message: 'this is a test', reward: 'Hydrate', tier: 'Tier 1' };
+
+/** Sources in a scene (empty = current scene), loaded from OBS while connected. */
+function useSceneSources(scene: string) {
+  const on = useObs((s) => s.status === 'on');
+  const current = useObs((s) => s.current);
+  const [items, setItems] = useState<{ name: string; kind: string }[]>([]);
+  useEffect(() => {
+    if (!on) return setItems([]);
+    obsCall('GetSceneItemList', { sceneName: scene || current })
+      .then((d) => setItems(d.sceneItems.map((i: any) => ({ name: i.sourceName, kind: i.inputKind ?? '' }))))
+      .catch(() => setItems([]));
+  }, [on, scene, current]);
+  return items;
+}
+
+function AlertEditor({ a, set }: { a: Extract<Action, { type: 'obsAlert' }>; set: (p: Partial<Action>) => void }) {
+  const items = useSceneSources(a.scene);
+  const texts = items.filter((i) => i.kind.startsWith('text_'));
+  // Sources picked earlier but not in OBS right now (OBS closed or renamed) still show, so nothing is lost silently.
+  const names = [...new Set([...items.map((i) => i.name), ...a.show])];
+  const toggle = (n: string, on: boolean) => set({ show: on ? [...a.show, n] : a.show.filter((x) => x !== n) });
+  return (
+    <>
+      <label>Scene <input list="obs-scenes" value={a.scene} placeholder="Current scene" onChange={(e) => set({ scene: e.target.value })} /></label>
+      <datalist id="obs-text-sources">{(texts.length ? texts : items).map((i) => <option key={i.name} value={i.name} />)}</datalist>
+      <label>Text source <input list="obs-text-sources" value={a.textSource} placeholder="e.g. text (empty = don't change text)" onChange={(e) => set({ textSource: e.target.value })} /></label>
+      <label>Text <textarea rows={2} value={a.text} placeholder="${user} subscribed!" onChange={(e) => set({ text: e.target.value })} /></label>
+      <fieldset className="source-checks">
+        <legend>Show, then hide</legend>
+        {!names.length && <small className="muted">Connect OBS (OBS panel) to pick sources.</small>}
+        {names.map((n) => (
+          <label key={n} className={`check ${items.length && !items.some((i) => i.name === n) ? 'error' : ''}`}>
+            <input type="checkbox" checked={a.show.includes(n)} onChange={(e) => toggle(n, e.target.checked)} /> {n}
+          </label>
+        ))}
+      </fieldset>
+      <label>Seconds visible <input type="number" min={0} step={0.5} value={a.secs} onChange={(e) => set({ secs: Number(e.target.value) })} /></label>
+    </>
+  );
+}
 
 function ActionEditor({ a, set, scenes }: { a: Action; set: (p: Partial<Action>) => void; scenes: string[] }) {
   const sceneInput = (v: string, onChange: (s: string) => void, placeholder: string) => (
@@ -39,6 +79,15 @@ function ActionEditor({ a, set, scenes }: { a: Action; set: (p: Partial<Action>)
       return <label>Text <textarea rows={2} value={a.text} placeholder="Thanks ${user}!" onChange={(e) => set({ text: e.target.value })} /></label>;
     case 'wait':
       return <label>Seconds <input type="number" min={0} step={0.5} value={a.secs} onChange={(e) => set({ secs: Number(e.target.value) })} /></label>;
+    case 'obsAlert':
+      return <AlertEditor a={a} set={set} />;
+    case 'text':
+      return (
+        <>
+          <label>Text source <input value={a.source} placeholder="Source name" onChange={(e) => set({ source: e.target.value })} /></label>
+          <label>Text <textarea rows={2} value={a.text} placeholder="${user}" onChange={(e) => set({ text: e.target.value })} /></label>
+        </>
+      );
     case 'random': {
       const total = a.options.reduce((s, o) => s + Math.max(0, o.weight), 0);
       const setO = (k: number, p: Partial<Option>) => set({ options: a.options.map((o, j) => (j === k ? { ...o, ...p } : o)) });
@@ -112,16 +161,24 @@ export function TriggersPanel() {
             {t.on === 'command' && <label>Who <select value={t.level} onChange={(e) => setT(i, { level: e.target.value as Level })}>{LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
             <label>Cooldown s <input type="number" min={0} value={t.cooldown} onChange={(e) => setT(i, { cooldown: Number(e.target.value) })} /></label>
           </div>
+          <label className="check" title="Queued triggers wait for each other, so two alerts never play on top of each other"><input type="checkbox" checked={!!t.queue} onChange={(e) => setT(i, { queue: e.target.checked })} /> Queue (wait for other queued alerts)</label>
           <ActionList actions={t.actions} set={(actions) => setT(i, { actions })} scenes={scenes} />
           <div className="bot-row">
             <label className="check"><input type="checkbox" checked={t.enabled} onChange={(e) => setT(i, { enabled: e.target.checked })} /> On</label>
-            <button title="Runs the actions for real (chat messages included) with a fake user called TestUser" onClick={() => attempt(() => runActions(t, SAMPLE)).then((e) => setMsg({ ...msg, [i]: e || 'Test ran.' }))}>Test</button>
+            <button title="Runs the actions for real (chat messages included) with a fake user called TestUser" onClick={() => attempt(() => queueRun(t, SAMPLE)).then((e) => setMsg({ ...msg, [i]: e || 'Test ran.' }))}>Test</button>
+            <button onClick={() => (openItem(`t${triggers.length}`), useTriggers.setState({ triggers: [...triggers, { ...structuredClone(t), name: `${t.name || EVENTS[t.on]} copy` }] }))}>Duplicate</button>
             <button onClick={() => useTriggers.setState({ triggers: triggers.filter((_, j) => j !== i) })}>Delete trigger</button>
           </div>
           {msg[i] && <small className={msg[i] === 'Test ran.' ? 'muted' : 'error'}>{msg[i]}</small>}
         </details>
       ))}
-      <button onClick={() => (openItem(`t${triggers.length}`), useTriggers.setState({ triggers: [...triggers, newTrigger()] }))}>+ Add trigger</button>
+      <div className="bot-row">
+        <button onClick={() => (openItem(`t${triggers.length}`), useTriggers.setState({ triggers: [...triggers, newTrigger()] }))}>+ Add trigger</button>
+        <select value="" aria-label="Add OBS alert" onChange={(e) => e.target.value && (openItem(`t${triggers.length}`), useTriggers.setState({ triggers: [...triggers, alertTrigger(e.target.value as EventType)] }))}>
+          <option value="">+ OBS alert for…</option>
+          {Object.entries(EVENTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </div>
     </Panel>
   );
 }

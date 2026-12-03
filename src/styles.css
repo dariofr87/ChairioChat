@@ -297,6 +297,9 @@ button.link:hover { text-decoration: underline; }
 .random-option { border: 1px dashed var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .random-option .chance { color: #f97316; min-width: 3ch; text-align: right; }
 .random-option .actions-list { padding-left: 1em; }
+.source-checks { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow-y: auto; }
+.source-checks legend { font-size: .8em; }
+.actions-list label.check { flex-direction: row; align-items: center; gap: 6px; }
 .actions-list .bot-row, .random-option .bot-row { flex-wrap: nowrap; }
 .random-option .bot-row input { flex: 1; min-width: 0; }
 .actions-list .bot-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
