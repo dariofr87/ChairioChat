@@ -13,7 +13,7 @@ export const FIELDS = [
   { key: 'greetPlace', label: 'Say hello box position', def: 'top', section: 'Look', options: ['top', 'bottom'] },
   { key: 'eventsWidth', label: 'Events column width (%)', def: 40, section: 'Look', hidden: true },
   { key: 'customFonts', label: 'Added fonts', def: '', section: 'Look', hidden: true },
-  { key: 'fontSize', label: 'Font size (px)', def: 14, section: 'Look' },
+  { key: 'fontSize', label: 'Font size (px), whole app', def: 14, section: 'Look' },
   { key: 'timestamps', label: 'Show timestamps', def: true, section: 'Look' },
   { key: 'showBadges', label: 'Show badges', def: true, section: 'Look' },
   { key: 'nameColors', label: 'Use chatters’ name colors', def: true, section: 'Look' },

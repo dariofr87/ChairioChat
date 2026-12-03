@@ -11,7 +11,6 @@ export function ChatView({ show, empty = 'Waiting for messages…', className = 
   const all = useChat((s) => s.messages);
   const messages = show ? all.filter(show) : all;
   const pauseOnHover = useSettings((s) => s.pauseOnHover);
-  const fontSize = useSettings((s) => s.fontSize);
   const [pausedAt, setPausedAt] = useState<number | null>(null); // last visible seq while paused
   const list = useRef<HTMLDivElement>(null);
 
@@ -28,7 +27,6 @@ export function ChatView({ show, empty = 'Waiting for messages…', className = 
       <div
         className="list"
         ref={list}
-        style={{ fontSize }}
         onMouseEnter={() => pauseOnHover && setPausedAt(messages.at(-1)?.seq ?? 0)}
         onMouseLeave={() => setPausedAt(null)}
       >

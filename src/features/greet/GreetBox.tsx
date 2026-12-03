@@ -10,7 +10,7 @@ const LIFE = 3 * 60_000;
 export function GreetBox() {
   const messages = useChat((s) => s.messages);
   const me = useSession((s) => s.auth?.login);
-  const { nameColors, fontSize, greetPlace } = useSettings();
+  const { nameColors, greetPlace } = useSettings();
   const [done, setDone] = useState<Set<string>>(new Set());
   const [now, setNow] = useState(Date.now());
 
@@ -26,7 +26,7 @@ export function GreetBox() {
   const dismiss = (ids: string[]) => setDone((d) => new Set([...d, ...ids]));
 
   return (
-    <section className={`greet ${greetPlace}`} aria-label="Say hello" style={{ fontSize }}>
+    <section className={`greet ${greetPlace}`} aria-label="Say hello">
       <header>
         <b>👋 Say hello</b>
         <span className="muted">{list.length}</span>

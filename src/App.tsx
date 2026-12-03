@@ -30,13 +30,18 @@ const isEvent = (m: ChatMsg) => m.kind === 'alert' || m.kind === 'mod';
 
 export function App() {
   const { channel, status, roomId, isMod, demo, auth, panel } = useSession();
-  const { theme, eventsWidth, fontFamily, fontWeight, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
+  const { theme, fontSize, eventsWidth, fontFamily, fontWeight, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
   const [input, setInput] = useState('');
   const broadcaster = !!auth && auth.userId === roomId;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  // Font size scales the whole app (styles.css sizes text in rem).
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${Math.min(32, Math.max(9, fontSize || 14))}px`;
+  }, [fontSize]);
 
   // Event colors from settings: evFollow -> --ev-follow (used in styles.css).
   useEffect(() => {
