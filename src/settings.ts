@@ -40,6 +40,7 @@ export const FIELDS = [
   { key: 'evBan', label: 'Bans', def: '#ef4444', section: 'Event colors', color: true },
   { key: 'evTimeout', label: 'Timeouts', def: '#ef4444', section: 'Event colors', color: true },
   { key: 'evUnban', label: 'Unbans', def: '#3fb950', section: 'Event colors', color: true },
+  { key: 'evGreet', label: 'Say hello box', def: '#3fb950', section: 'Event colors', color: true },
   { key: 'evOther', label: 'Ads and other mod actions', def: '#8b8fa3', section: 'Event colors', color: true },
   { key: 'overlayFontSize', label: 'Font size (px)', def: 22, section: 'Chat overlay (OBS)' },
   { key: 'overlayPadding', label: 'Vertical padding per message (px)', def: 6, section: 'Chat overlay (OBS)' },

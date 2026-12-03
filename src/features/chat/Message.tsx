@@ -23,7 +23,7 @@ export function highlight(m: ChatMsg, s: Settings, me?: string): string {
   return '';
 }
 
-function Text({ text, emotes, parts }: { text: string; emotes?: string; parts?: Part[] }) {
+export function Text({ text, emotes, parts }: { text: string; emotes?: string; parts?: Part[] }) {
   return (parts ?? tokenize(text, emotes)).map((p, i) =>
     p.t === 'emote' ? <img key={i} className="emote" src={p.url} alt={p.v} title={p.v} />
     : p.t === 'link' ? <a key={i} href={p.v} target="_blank" rel="noreferrer">{p.v}</a>

@@ -5,6 +5,7 @@ import { useSettings, type Settings } from '../../settings';
 import { useChat, type ChatMsg } from '../chat/store';
 import { credit, useStats } from '../stream/stats';
 import { colorOf, knownColor } from '../chat/colors';
+import { isFirstToday } from '../chat/hello';
 
 type Alert = Pick<ChatMsg, 'text' | 'login' | 'name' | 'raid' | 'icon' | 'names' | 'say' | 'badges'>;
 
@@ -46,7 +47,8 @@ export function watchStreak(m: IrcMsg): Omit<ChatMsg, 'seq'> | null {
 
 export function addUsernotice(m: IrcMsg) {
   const streak = watchStreak(m);
-  if (streak) return useChat.getState().add(streak);
+  // A watch streak counts as the user's first message today when it is (so it shows in the Say hello box).
+  if (streak) return useChat.getState().add({ ...streak, hello: isFirstToday(m.params[0], streak.login!) });
   const a = usernoticeToAlert(m, useSettings.getState());
   if (!a) return;
   useChat.getState().add({ kind: 'alert', ...a });

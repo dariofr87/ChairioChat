@@ -29,6 +29,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)
   - `donations/`: StreamElements + Streamlabs via a tiny socket.io v2 client (`socketIo`)
   - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; section "Event colors" keys `evX` drive CSS var `--ev-x`); `FontPicker.tsx` for chat font/weight/custom fonts
+  - `greet/GreetBox.tsx`: "Say hello" box on top of the events column (first message today/ever, 3 min, `hello`/`first` flags)
   - `auth/LoginButton.tsx`
 - `src/App.tsx`: top bar, startup, per-channel loading, panel switching
 - `src/Panel.tsx`: side panel frame + `attempt()` error helper

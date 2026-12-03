@@ -122,13 +122,14 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 12px; }
 /* Two columns: chat + events. Stacked when the window is narrow. */
 .columns { flex: 1; display: flex; min-height: 0; }
 .columns > .chat { flex: 1; }
-.columns > .events { flex: 0 0 var(--events-w, 40%); background: var(--bg); }
+.columns > .events-col { flex: 0 0 var(--events-w, 40%); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.events-col > .events { flex: 1; }
 .splitter { flex: 0 0 5px; cursor: col-resize; background: var(--line); touch-action: none; }
 .splitter:hover, .splitter:focus-visible { background: var(--accent); outline: none; }
 .events .line { margin: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 @media (max-width: 700px) {
   .columns { flex-direction: column; }
-  .columns > .events { flex: 0 0 35%; border-top: 1px solid var(--line); }
+  .columns > .events-col { flex: 0 0 35%; border-top: 1px solid var(--line); }
   .splitter { display: none; }
 }
 
@@ -189,3 +190,12 @@ button.link:hover { text-decoration: underline; }
 @keyframes evblink { 50% { background: color-mix(in srgb, var(--c) 42%, var(--panel)); box-shadow: 0 0 0 2px var(--c); } }
 .list .line.fresh { animation: evblink 1s ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) { .list .line.fresh { animation: none; } }
+
+/* Say hello box: first message today/ever of each chatter, 3 minutes */
+.greet { --c: var(--ev-greet, #3fb950); flex-shrink: 0; max-height: 45%; overflow-y: auto; padding: 6px 8px; background: color-mix(in srgb, var(--c) 22%, var(--panel)); border-bottom: 2px solid var(--c); font-family: var(--chat-font, inherit); }
+.greet header { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 4px; }
+.greet header button { margin-left: auto; padding: 0 8px; font-size: 12px; }
+.greet-row { padding: 4px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.greet-row + .greet-row { border-top: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+.greet-btns { float: right; display: flex; gap: 2px; margin-left: 6px; }
+.greet-btns button { padding: 0 6px; font-size: 12px; }

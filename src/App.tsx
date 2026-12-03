@@ -21,6 +21,7 @@ import { startYouTube } from './features/youtube/youtube';
 import { startStreamElements, startStreamlabs } from './features/donations/donations';
 import { useConnection } from './useConnection';
 import { StatusBar } from './features/stream/StatusBar';
+import { GreetBox } from './features/greet/GreetBox';
 import { refreshLive, refreshAds } from './features/stream/stats';
 import { fontStack, loadFont } from './fonts';
 import type { ChatMsg } from './features/chat/store';
@@ -114,6 +115,7 @@ export function App() {
         <div className="chat-col">
           <HypeBanner />
           <PinnedBar />
+          {!splitEvents && <GreetBox />}
           <div className="columns" ref={cols} style={{ '--events-w': `${eventsWidth}%` } as React.CSSProperties}>
             <ChatView show={splitEvents ? (m) => !isEvent(m) : undefined} />
             {splitEvents && (
@@ -129,7 +131,12 @@ export function App() {
                 onKeyDown={(e) => (e.key === 'ArrowLeft' ? setWidth(eventsWidth + 2) : e.key === 'ArrowRight' ? setWidth(eventsWidth - 2) : null)}
               />
             )}
-            {splitEvents && <ChatView show={isEvent} className="events" empty="Alerts, raids, subs and mod actions show here." />}
+            {splitEvents && (
+              <div className="events-col">
+                <GreetBox />
+                <ChatView show={isEvent} className="events" empty="Alerts, raids, subs and mod actions show here." />
+              </div>
+            )}
           </div>
         </div>
         {panel === 'settings' && <SettingsPanel />}

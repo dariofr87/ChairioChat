@@ -146,3 +146,17 @@ describe('watch streaks and ads', () => {
     expect(adTime('')).toBe(0);
   });
 });
+
+import { addUsernotice } from './features/alerts/alerts';
+import { useChat } from './features/chat/store';
+
+describe('say hello', () => {
+  it('a watch streak is the first message today only if the user had not chatted yet', () => {
+    const streak = (login: string) =>
+      parseLine(`@login=${login};display-name=${login};msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=3 :tmi.twitch.tv USERNOTICE #hellochan :hi`);
+    addUsernotice(streak('newbie'));
+    addUsernotice(streak('newbie'));
+    const got = useChat.getState().messages.filter((m) => m.login === 'newbie').map((m) => m.hello);
+    expect(got).toEqual([true, false]);
+  });
+});
