@@ -49,36 +49,51 @@ const clientId = () => useSettings.getState().clientId.trim();
 
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 
-export async function startLogin(): Promise<DeviceCode> {
+export async function startLogin(scopes = SCOPES): Promise<DeviceCode> {
   if (!clientId()) throw new Error('Add your Twitch Client ID in Settings first.');
-  const r = await post('device', { client_id: clientId(), scopes: SCOPES });
+  const r = await post('device', { client_id: clientId(), scopes });
   if (!r.ok) throw new Error(`Twitch refused the login request (${r.status}). Check the Client ID.`);
   return r.json();
 }
 
-/** Polls until the user approves on twitch.tv/activate. */
+/** Polls until the user approves on twitch.tv/activate, then logs you in. */
 export async function finishLogin(d: DeviceCode, cancelled: () => boolean) {
+  const t = await pollToken(d, cancelled);
+  useSession.setState({ auth: { ...t, ...(await whoIs(t.token)), scopes: SCOPES } });
+}
+
+/** Device Code polling: the tokens once the code is approved on twitch.tv/activate. */
+export async function pollToken(d: DeviceCode, cancelled: () => boolean, scopes = SCOPES) {
   const until = Date.now() + d.expires_in * 1000;
   while (Date.now() < until && !cancelled()) {
     await new Promise((res) => setTimeout(res, d.interval * 1000));
     const r = await post('token', {
       client_id: clientId(),
-      scopes: SCOPES,
+      scopes,
       device_code: d.device_code,
       grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
     });
     const j = await r.json();
-    if (r.ok) return save(j.access_token, j.refresh_token);
+    if (r.ok) return { token: j.access_token as string, refresh: j.refresh_token as string };
     if (j.message !== 'authorization_pending') throw new Error(`Login failed: ${j.message}`);
   }
   throw new Error('Login timed out. Try again.');
 }
 
-async function save(token: string, refresh: string) {
+/** Which account a token belongs to. */
+export async function whoIs(token: string) {
   const r = await fetch(`${ID}/validate`, { headers: { Authorization: `OAuth ${token}` } });
   if (!r.ok) throw new Error('Twitch rejected the new token.');
   const v = await r.json();
-  useSession.setState({ auth: { token, refresh, login: v.login, userId: v.user_id, scopes: SCOPES } });
+  return { login: v.login as string, userId: v.user_id as string };
+}
+
+/** New tokens from a refresh token, or null when it is no longer valid. Each refresh token works once. */
+export async function refreshWith(refresh: string) {
+  const r = await post('token', { client_id: clientId(), grant_type: 'refresh_token', refresh_token: refresh });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return { token: j.access_token as string, refresh: j.refresh_token as string };
 }
 
 /**
@@ -91,12 +106,7 @@ export const refreshToken = (): Promise<boolean> => (refreshing ??= doRefresh().
 async function doRefresh(): Promise<boolean> {
   const auth = useSession.getState().auth;
   if (!auth) return false;
-  const r = await post('token', { client_id: clientId(), grant_type: 'refresh_token', refresh_token: auth.refresh });
-  if (!r.ok) {
-    useSession.setState({ auth: null });
-    return false;
-  }
-  const j = await r.json();
-  useSession.setState({ auth: { ...auth, token: j.access_token, refresh: j.refresh_token } });
-  return true;
+  const t = await refreshWith(auth.refresh);
+  useSession.setState({ auth: t ? { ...auth, ...t } : null });
+  return !!t;
 }

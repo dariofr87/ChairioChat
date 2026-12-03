@@ -300,3 +300,31 @@ describe('review fixes', () => {
     expect(isEcho('me', '!hi')).toBe(false); // a second, real !hi is handled
   });
 });
+
+import { useBotAccount, sendAsBot } from './features/bot/account';
+import { ingest } from './features/chat/ingest';
+describe('bot account', () => {
+  it('sends as the bot account and refreshes its token once on 401', async () => {
+    useBotAccount.setState({ account: { token: 'old', refresh: 'r1', login: 'mybot', userId: '42' } });
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+      calls.push(`${url.includes('oauth2') ? 'refresh' : 'send'} ${init?.headers?.Authorization ?? ''}`);
+      if (url.includes('oauth2/token')) return new Response(JSON.stringify({ access_token: 'new', refresh_token: 'r2' }));
+      if (init.headers.Authorization === 'Bearer old') return new Response('{}', { status: 401 });
+      expect(JSON.parse(init.body)).toMatchObject({ broadcaster_id: '7', sender_id: '42', message: 'hi' });
+      return new Response(JSON.stringify({ data: [{ is_sent: true }] }));
+    }));
+    await sendAsBot('7', 'hi');
+    expect(calls).toEqual(['send Bearer old', 'refresh ', 'send Bearer new']);
+    expect(useBotAccount.getState().account?.refresh).toBe('r2');
+    vi.unstubAllGlobals();
+  });
+  it('never greets or answers the bot account itself', () => {
+    useBotAccount.setState({ account: { token: 't', refresh: 'r', login: 'mybot', userId: '42' } });
+    chatStore.getState().reset();
+    ingest(parseLine('@display-name=MyBot;first-msg=1;id=b1 :mybot!mybot@tmi.twitch.tv PRIVMSG #chan :hello everyone'));
+    const m = chatStore.getState().messages[0];
+    expect(m).toMatchObject({ login: 'mybot', first: false, hello: false });
+    useBotAccount.setState({ account: null });
+  });
+});

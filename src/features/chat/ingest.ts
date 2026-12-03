@@ -10,6 +10,7 @@ import { rememberColor } from './colors';
 import { clearchatEvent } from './modlog';
 import { applyRoom } from '../modes/modes';
 import { handle as botHandle, isEcho } from '../bot/bot';
+import { botLogin } from '../bot/account';
 import { fire } from '../triggers/triggers';
 
 export function ingest(m: IrcMsg) {
@@ -21,6 +22,7 @@ export function ingest(m: IrcMsg) {
       const me = text.match(/^\x01ACTION (.*)\x01$/);
       if (me) text = me[1];
       const login = m.prefix.split('!')[0];
+      const fromBot = login === botLogin(); // the bot account: never greeted, never answered
       const source = t['source-room-id'] && t['room-id'] && t['source-room-id'] !== t['room-id'] ? t['source-room-id'] : undefined; // shared chat
       countChatter(login, t['display-name'] || login);
       rememberColor(login, t.color);
@@ -42,14 +44,14 @@ export function ingest(m: IrcMsg) {
         subMonths: Number(/subscriber\/(\d+)/.exec(t['badge-info'] ?? '')?.[1]) || undefined,
         emotes: t.emotes,
         action: !!me,
-        first: !source && t['first-msg'] === '1',
+        first: !source && !fromBot && t['first-msg'] === '1',
         returning: t['returning-chatter'] === '1',
-        hello: !source && isFirstToday(m.params[0], login),
+        hello: !source && !fromBot && isFirstToday(m.params[0], login),
         source,
         bits: Number(t.bits) || undefined,
         reply: t['reply-parent-display-name'] ? { name: t['reply-parent-display-name'], text: t['reply-parent-msg-body'] } : undefined,
       });
-      if (!source && !isEcho(login, text)) {
+      if (!source && !fromBot && !isEcho(login, text)) {
         const name = t['display-name'] || login;
         botHandle({ id: t.id, login, name, text, badges: t.badges });
         if (t['first-msg'] === '1') fire('first', { user: name, message: text, badges: t.badges });

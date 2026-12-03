@@ -1,11 +1,58 @@
 // Bot panel: on/off, StreamElements import, custom !commands and timed messages (all saved on this computer).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Panel, attempt } from '../../Panel';
 import { useSettings } from '../../settings';
 import { useOpen } from '../../useOpen';
+import { useBotAccount, botLoginStart, botLoginFinish } from './account';
+import type { DeviceCode } from '../../twitch/auth';
 import { useBot, newCmd, newTimer, importStreamElements, unsupported, VARIABLES, type Cmd, type Timer, type Level } from './bot';
 
 const LEVELS: [Level, string][] = [['everyone', 'Everyone'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods'], ['broadcaster', 'Only me']];
+
+/** Who the bot speaks as: you, or a second account logged in here (code on twitch.tv/activate). */
+function BotAccount() {
+  const account = useBotAccount((s) => s.account);
+  const [code, setCode] = useState<DeviceCode | null>(null);
+  const [msg, setMsg] = useState('');
+  const cancelled = useRef(false);
+  const login = async () => {
+    setMsg('');
+    cancelled.current = false;
+    try {
+      const d = await botLoginStart();
+      setCode(d);
+      const name = await botLoginFinish(d, () => cancelled.current);
+      setMsg(`The bot now answers as ${name}. Make it a mod in your channel (type /mod ${name} on Twitch) so slow mode and links don't block it.`);
+    } catch (e) {
+      if (!cancelled.current) setMsg((e as Error).message);
+    }
+    setCode(null);
+  };
+  return (
+    <fieldset>
+      <legend>Answers as</legend>
+      {account ? (
+        <div className="bot-row">
+          <span>Bot account: <b>{account.login}</b></span>
+          <button onClick={() => (useBotAccount.setState({ account: null }), setMsg('The bot answers as you again.'))}>Use my account</button>
+        </div>
+      ) : code ? (
+        <>
+          <p>In a <b>private browser window</b> logged in as the bot account, open <a href={code.verification_uri} target="_blank" rel="noreferrer">{code.verification_uri}</a> and enter:</p>
+          <p className="code">{code.user_code}</p>
+          <button onClick={() => ((cancelled.current = true), setCode(null))}>Cancel</button>
+        </>
+      ) : (
+        <>
+          <span>Your account. Use a second account for the bot:</span>
+          <button onClick={login}>Log in bot account</button>
+        </>
+      )}
+      {msg && <small>{msg}</small>}
+      <small className="muted">Bot replies, timed messages and trigger chat messages use it. /commands in replies still run as you.</small>
+    </fieldset>
+  );
+}
 
 export function BotPanel() {
   const { enabled, onlyLive, commands, timers } = useBot();
@@ -23,12 +70,14 @@ export function BotPanel() {
   return (
     <Panel title="Bot">
       <fieldset>
-        <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => useBot.setState({ enabled: e.target.checked })} /> Bot on (answers in your own channel, as you)</label>
+        <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => useBot.setState({ enabled: e.target.checked })} /> Bot on (answers in your own channel only)</label>
         <label className="check"><input type="checkbox" checked={onlyLive} onChange={(e) => useBot.setState({ onlyLive: e.target.checked })} /> Timers only while live</label>
         <button onClick={doImport}>Import from StreamElements</button>
         {msg && <small>{msg}</small>}
         <small className="muted">Variables: {VARIABLES.join(' ')}</small>
       </fieldset>
+
+      <BotAccount />
 
       <fieldset>
         <legend>Commands ({commands.length})</legend>

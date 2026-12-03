@@ -8,6 +8,7 @@ import { useChat } from '../chat/store';
 import { useStats } from '../stream/stats';
 import { run } from '../chat/commands';
 import { duration } from '../../clock';
+import { useBotAccount, sendAsBot, botLogin } from './account';
 
 export type Level = 'everyone' | 'sub' | 'vip' | 'mod' | 'broadcaster';
 export type Cmd = { trigger: string; aliases: string[]; reply: string; level: Level; cooldown: number; userCooldown: number; enabled: boolean; warn?: string };
@@ -75,7 +76,7 @@ export function markSent(text: string) {
 export function isEcho(login: string, text: string) {
   const me = useSession.getState().auth?.login;
   const t = text.trim();
-  if (!me || login !== me || !sent.has(t)) return false;
+  if (!sent.has(t) || (login !== me && login !== botLogin())) return false;
   sent.delete(t);
   return true;
 }
@@ -84,8 +85,10 @@ export async function say(text: string, replyTo?: string) {
   const { auth, roomId, demo } = useSession.getState();
   if (!text.trim()) return;
   markSent(text.slice(0, 500));
-  if (text.startsWith('/')) return void run(text);
-  if (demo) return useChat.getState().add({ kind: 'msg', text, login: 'you', name: 'you' });
+  const bot = useBotAccount.getState().account;
+  if (text.startsWith('/')) return void run(text); // /commands always run as you (they need your permissions)
+  if (demo) return useChat.getState().add({ kind: 'msg', text, login: bot?.login ?? 'you', name: bot?.login ?? 'you' });
+  if (bot) return sendAsBot(roomId!, text.slice(0, 500), replyTo).catch((e) => useChat.getState().notice(`Bot could not send: ${e.message}`));
   await helix('/chat/messages', { method: 'POST', body: { broadcaster_id: roomId, sender_id: auth!.userId, message: text.slice(0, 500), reply_parent_message_id: replyTo } }).catch((e) =>
     useChat.getState().notice(`Bot could not send: ${e.message}`),
   );
