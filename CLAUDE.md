@@ -20,7 +20,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `events.ts`: `on(type, version, role, handler)` registers an EventSub event; `startEvents` subscribes per role
   - `auth.ts`: Device Code login, `SCOPES` (add scopes here; users must log in again)
 - `src/features/<name>/`: one folder per feature
-  - `chat/`: `connection.ts` (join channel, mod log), `ingest.ts` (IRC to store), `store.ts`, `emotes.ts` (BTTV/FFZ/7TV/badges + `tokenize`), `commands.ts` (/commands, sending), `demo.ts` (also fake EventSub via `emit`), `modlog.ts` (ban/timeout/unban lines), `colors.ts` (name colors by login), `EventIcon.tsx` (event line icons), `ChatView`/`Message`/`Composer`
+  - `chat/`: `connection.ts` (join channel, mod log), `ingest.ts` (IRC to store), `store.ts`, `emotes.ts` (BTTV/FFZ/7TV/badges + `tokenize`), `commands.ts` (/commands incl. /mod /unmod /vip /unvip via `ROLES`, sending), `demo.ts` (also fake EventSub via `emit`), `modlog.ts` (ban/timeout/unban lines), `colors.ts` (name colors by login), `EventIcon.tsx` (event line icons), `ChatView`/`Message`/`Composer`
   - `alerts/alerts.ts`: subs/gifts/raids from IRC USERNOTICE (events column); watch streaks become chat messages (`watchStreak`); follows/redeems/ads via `on()`
   - `hype/HypeBanner.tsx`, `polls/` (store + `PollsPanel`), `stream/` (`stats.ts`: viewers, credits, ad schedule + `runAd`; `StreamPanel`; `StatusBar`: footer with panel buttons, viewers, ad countdown)
   - `overlays/`: `bridge.ts` (app -> overlay server: `overlaySend(type, data, retain)`, `pin()`, forwards chat + alerts, ad timer state + `testAds`), `OverlaysPanel` (URLs, wheel, credits, `PinnedBar`)

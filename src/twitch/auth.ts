@@ -30,6 +30,8 @@ export const SCOPES = [
   'channel:manage:ads',
   'clips:edit',
   'channel:edit:commercial', // run ads from the footer
+  'channel:manage:moderators', // /mod /unmod
+  'channel:manage:vips', // /vip /unvip
   // chat modes, AutoMod queue
   'moderator:manage:chat_settings',
   'moderator:manage:shield_mode',

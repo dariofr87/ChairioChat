@@ -448,3 +448,28 @@ describe('SE quotes import, all pages', () => {
     expect((await allQuotes(get, '/bot/quotes/1')).length).toBe(7);
   });
 });
+
+import { run as runCmd } from './features/chat/commands';
+describe('/mod /unmod /vip /unvip', () => {
+  it('calls the right Helix endpoint, explains a missing scope', async () => {
+    sess.setState({ demo: false, roomId: '7', auth: { token: 't', refresh: 'r', login: 'me', userId: '7' } as any });
+    const calls: string[] = [];
+    let scopeOk = true;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+      if (url.includes('/users?login=')) return new Response(JSON.stringify({ data: [{ id: '99' }] }));
+      calls.push(`${init?.method} ${url.replace('https://api.twitch.tv/helix', '')}`);
+      if (!scopeOk) return new Response(JSON.stringify({ message: 'Missing scope: channel:manage:vips' }), { status: 401 });
+      return new Response(null, { status: 204 });
+    }));
+    for (const c of ['/mod @Wren', '/unmod wren', '/vip wren', '/unvip wren']) expect(await runCmd(c)).toBe(true);
+    expect(calls).toEqual([
+      'POST /moderation/moderators?broadcaster_id=7&user_id=99', 'DELETE /moderation/moderators?broadcaster_id=7&user_id=99',
+      'POST /channels/vips?broadcaster_id=7&user_id=99', 'DELETE /channels/vips?broadcaster_id=7&user_id=99',
+    ]);
+    scopeOk = false;
+    expect(await runCmd('/vip wren')).toBe(false);
+    expect(chatStore.getState().messages.at(-1)?.text).toMatch(/Missing scope.*log in again/);
+    vi.unstubAllGlobals();
+    sess.setState({ auth: null, roomId: '' } as any);
+  });
+});

@@ -6,7 +6,14 @@ import { useChat } from './store';
 import { ircSend } from './connection';
 import { startRaid, cancelRaid } from '../raid/raid';
 
-export const HELP = '/me text, /ban user [reason], /unban user, /timeout user [seconds] [reason], /untimeout user, /warn user reason, /delete messageId, /clear, /shoutout user, /clip, /raid user, /unraid';
+export const HELP = '/me text, /ban user [reason], /unban user, /timeout user [seconds] [reason], /untimeout user, /warn user reason, /delete messageId, /clear, /shoutout user, /clip, /raid user, /unraid, /mod user, /unmod user, /vip user, /unvip user';
+
+const ROLES: Record<string, { path: string; method: string; done: string }> = {
+  mod: { path: '/moderation/moderators', method: 'POST', done: 'is now a moderator' },
+  unmod: { path: '/moderation/moderators', method: 'DELETE', done: 'is no longer a moderator' },
+  vip: { path: '/channels/vips', method: 'POST', done: 'is now a VIP' },
+  unvip: { path: '/channels/vips', method: 'DELETE', done: 'is no longer a VIP' },
+};
 
 /** Returns true when the input was handled and the composer can be cleared. */
 export async function run(input: string): Promise<boolean> {
@@ -56,6 +63,7 @@ async function command([cmd, arg, ...rest]: string[]) {
     else if (cmd === 'raid') await startRaid({ login: arg, name: arg });
     else if (cmd === 'unraid') await cancelRaid();
     else if (cmd === 'shoutout') chat.notice(`Shoutout sent to ${arg} (demo)`, 'mod');
+    else if (ROLES[cmd]) (need(), chat.notice(`${arg} ${ROLES[cmd].done} (demo)`, 'mod'));
     else chat.notice(`/${cmd} does nothing in demo mode.`);
     return;
   }
@@ -102,6 +110,19 @@ async function command([cmd, arg, ...rest]: string[]) {
       await cancelRaid();
       chat.notice('Raid cancelled.', 'mod');
       return;
+    case 'mod':
+    case 'unmod':
+    case 'vip':
+    case 'unvip': {
+      // Broadcaster only (Twitch rule). Needs the newer scopes: an older login gets "Missing scope".
+      need();
+      const r = ROLES[cmd];
+      await helix(`${r.path}?broadcaster_id=${roomId}&user_id=${await userId(arg)}`, { method: r.method }).catch((e: Error) => {
+        throw new Error(/scope/i.test(e.message) ? `${e.message}. Log out and log in again so ChatDeck gets this permission.` : e.message);
+      });
+      chat.notice(`${arg} ${r.done}.`, 'mod');
+      return;
+    }
     case 'clip': {
       const d = await helix(`/clips?broadcaster_id=${roomId}`, { method: 'POST' });
       chat.notice(`Clip created: https://clips.twitch.tv/${d.data[0].id}`);
