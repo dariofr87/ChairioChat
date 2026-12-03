@@ -176,8 +176,7 @@ button.link:hover { text-decoration: underline; }
 .ev-raid, .ev-unban { --c: #3fb950; }
 .ev-bits, .ev-donation { --c: #f0883e; }
 .ev-redeem { --c: #58a6ff; }
-.ev-ban { --c: #e5534b; }
-.ev-timeout { --c: #d29922; }
+.ev-ban, .ev-timeout { --c: #e5534b; }
 .ev-ad, .ev-mod { --c: #8b8fa3; }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
