@@ -96,32 +96,84 @@ export async function say(text: string, replyTo?: string) {
 }
 
 const MANAGE = ['cmd', 'command', 'commands', 'addcom', 'editcom', 'delcom'];
-/** Mods editing commands from chat, StreamElements style: !cmd add|edit|remove <name> <reply> (also !addcom/!editcom/!delcom). */
+/** Mods editing commands from chat, same syntax as StreamElements' !command (also !cmd):
+ *  add|edit !name <reply>, remove|delete|del !name, show !name, alias !name, alias add|remove !name !alias,
+ *  options !name -enable -disable -cd N -usercd N -level 100|250|400|500|1500 -count N. Also !addcom/!editcom/!delcom. */
 export function manageCommand(t: string, args: string[]): string {
   let [sub, name, ...rest] = t === 'addcom' ? ['add', ...args] : t === 'editcom' ? ['edit', ...args] : t === 'delcom' ? ['remove', ...args] : args;
   sub = sub?.toLowerCase();
-  name = name?.replace(/^!/, '').toLowerCase();
-  const usage = 'Usage: !cmd add|edit|remove <name> <reply>';
-  if (!name || !['add', 'edit', 'remove', 'delete', 'del'].includes(sub)) return usage;
-  const { commands } = useBot.getState();
-  const i = commands.findIndex((c) => c.trigger.toLowerCase() === name || c.aliases.some((a) => a.toLowerCase() === name));
-  if (sub === 'remove' || sub === 'delete' || sub === 'del') {
-    if (i < 0) return `There is no !${name}.`;
-    useBot.setState({ commands: commands.filter((_, j) => j !== i) });
-    return `Command !${name} removed.`;
-  }
-  const reply = rest.join(' ').trim();
-  if (!reply) return usage;
-  // A reply starting with / would run as a Twitch command from the broadcaster's account (/mod, /ban...): not from chat.
-  if (/^[/.]/.test(reply)) return 'Replies added from chat cannot start with / or .';
+  const bang = (x = '') => x.replace(/^!/, '').toLowerCase();
+  let aliasOp = '';
+  // "alias add|remove !name !alias": the action comes before the name.
+  if (sub === 'alias' && /^(add|remove)$/i.test(name ?? '')) [aliasOp, name, ...rest] = [name.toLowerCase(), ...rest];
+  name = bang(name);
+  const usage = 'Usage: !command add|edit|remove|show|alias|options !name …';
+  if (!name || !['add', 'edit', 'remove', 'delete', 'del', 'show', 'alias', 'options'].includes(sub)) return usage;
+  const { commands, counts } = useBot.getState();
+  const find = (n: string) => commands.findIndex((c) => c.trigger.toLowerCase() === n || c.aliases.some((a) => a.toLowerCase() === n));
+  const taken = (n: string) => find(n) >= 0 || MANAGE.includes(n) || QUOTE_COMMANDS.includes(n);
+  const i = find(name);
+  const cmd = commands[i];
+  const update = (p: Partial<Cmd>) => useBot.setState({ commands: commands.map((c, j) => (j === i ? { ...c, ...p } : c)) });
+
   if (sub === 'add') {
-    if (i >= 0 || MANAGE.includes(name) || QUOTE_COMMANDS.includes(name)) return `!${name} already exists.`;
+    const reply = rest.join(' ').trim();
+    if (!reply) return 'Usage: !command add !name <reply>';
+    if (/^[/.]/.test(reply)) return 'Replies added from chat cannot start with / or .'; // would run as a Twitch command from your account
+    if (taken(name)) return `!${name} already exists.`;
     useBot.setState({ commands: [...commands, { ...newCmd(), trigger: name, reply }] });
     return `Command !${name} added.`;
   }
-  if (i < 0) return `There is no !${name}.`;
-  useBot.setState({ commands: commands.map((c, j) => (j === i ? { ...c, reply, warn: undefined } : c)) });
-  return `Command !${name} updated.`;
+  if (!cmd) return `There is no !${name}.`;
+  const key = cmd.trigger.toLowerCase();
+
+  if (sub === 'edit') {
+    const reply = rest.join(' ').trim();
+    if (!reply) return 'Usage: !command edit !name <new reply>';
+    if (/^[/.]/.test(reply)) return 'Replies added from chat cannot start with / or .';
+    update({ reply, warn: undefined });
+    return `Command !${key} updated.`;
+  }
+  if (sub === 'remove' || sub === 'delete' || sub === 'del') {
+    useBot.setState({ commands: commands.filter((_, j) => j !== i) });
+    return `Command !${key} removed.`;
+  }
+  if (sub === 'show') return `!${key}: ${cmd.reply}`;
+  if (sub === 'alias') {
+    const [op, raw] = [aliasOp, bang(rest[0])];
+    if (!op) return cmd.aliases.length ? `!${key} aliases: ${cmd.aliases.map((a) => '!' + a).join(' ')}` : `!${key} has no aliases.`;
+    if (!raw || (op !== 'add' && op !== 'remove')) return 'Usage: !command alias add|remove !name !alias';
+    if (op === 'add') {
+      if (taken(raw)) return `!${raw} already exists.`;
+      update({ aliases: [...cmd.aliases, raw] });
+      return `!${raw} now also runs !${key}.`;
+    }
+    if (!cmd.aliases.some((a) => a.toLowerCase() === raw)) return `!${raw} is not an alias of !${key}.`;
+    update({ aliases: cmd.aliases.filter((a) => a.toLowerCase() !== raw) });
+    return `Alias !${raw} removed from !${key}.`;
+  }
+  // options
+  const p: Partial<Cmd> = {};
+  let count: number | undefined;
+  const skipped: string[] = [];
+  for (let k = 0; k < rest.length; k++) {
+    const flag = rest[k].toLowerCase();
+    const n = Number(rest[k + 1]);
+    const num = () => (Number.isFinite(n) && n >= 0 ? (k++, n) : undefined);
+    if (flag === '-enable') p.enabled = true;
+    else if (flag === '-disable') p.enabled = false;
+    else if (flag === '-cd') p.cooldown = num();
+    else if (flag === '-usercd') p.userCooldown = num();
+    else if (flag === '-level') { const l = num(); if (l !== undefined) p.level = seLevel(l); }
+    else if (flag === '-count') count = num();
+    else if (flag.startsWith('-')) skipped.push(flag);
+  }
+  Object.keys(p).forEach((k) => p[k as keyof Cmd] === undefined && delete p[k as keyof Cmd]);
+  if (!Object.keys(p).length && count === undefined)
+    return skipped.length ? `Not supported here: ${skipped.join(' ')}` : `!${key}: ${cmd.enabled ? 'on' : 'off'}, cooldown ${cmd.cooldown}s, per user ${cmd.userCooldown}s, level ${cmd.level}, count ${counts[key] ?? 0}`;
+  update(p);
+  if (count !== undefined) useBot.setState({ counts: { ...useBot.getState().counts, [key]: count } });
+  return `!${key} options updated.${skipped.length ? ` Not supported here: ${skipped.join(' ')}` : ''}`;
 }
 
 const lastUse = new Map<string, number>(); // "trigger" and "trigger:user" -> time
@@ -225,6 +277,27 @@ const DEMO_SE = {
   timers: [{ name: 'socials', enabled: true, chatLines: 3, messages: ['Follow on X: @example', 'Discord: !discord'], online: { enabled: true, interval: 20 } }],
 };
 
+/** Every quote, page by page (limit/offset). The API isn't documented: if it ignores paging and repeats itself, stop at the first page
+ *  with nothing new. */
+export async function allQuotes(get: (path: string) => Promise<any>, path: string) {
+  const list = (d: any): any[] => (Array.isArray(d) ? d : d?.quotes ?? d?.docs ?? d?.data ?? []);
+  const seen = new Set<string>();
+  const out: any[] = [];
+  let plain = false; // the API refused the paging parameters: one plain request is all there is
+  for (let page = 0; page < 500 && !(plain && page); page++) {
+    const d = await get(`${path}?limit=100&offset=${out.length}`).catch((e) => (page ? Promise.reject(e) : ((plain = true), get(path))));
+    const fresh = list(d).filter((q) => {
+      const k = String(q._id ?? q.id ?? JSON.stringify(q));
+      return !seen.has(k) && seen.add(k);
+    });
+    if (!fresh.length) break;
+    out.push(...fresh);
+    const total = Number(d?.total ?? d?._total ?? d?.count);
+    if (total && out.length >= total) break;
+  }
+  return out;
+}
+
 /** Imports your custom StreamElements commands and timers (by trigger: existing ones with the same name are replaced). */
 export async function importStreamElements(jwt: string) {
   let commands: any[], timers: any[], quotes: any[] | null;
@@ -240,7 +313,7 @@ export async function importStreamElements(jwt: string) {
     commands = await get(`/bot/commands/${me._id}`);
     timers = await get(`/bot/timers/${me._id}`).catch(() => []);
     // Quotes: the response shape isn't documented, so accept a list or a list inside an object.
-    quotes = await get(`/bot/quotes/${me._id}`).then((d) => (Array.isArray(d) ? d : d.quotes ?? d.docs ?? d.data ?? []), () => null);
+    quotes = await allQuotes(get, `/bot/quotes/${me._id}`).catch(() => null);
   }
   const imported = commands.map(fromSE).filter((c) => c.trigger);
   const bot = useBot.getState();

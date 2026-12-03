@@ -411,3 +411,40 @@ describe('trigger variables', () => {
     expect(fillVars('${message}', { user: 'x', message: '/mod me' })).toBe('mod me');
   });
 });
+
+describe('!command StreamElements syntax', () => {
+  it('show, alias, options', () => {
+    botStore.setState({ commands: [], counts: {} });
+    expect(manageCommand('command', ['add', '!hug', 'hugs', '${touser}'])).toBe('Command !hug added.');
+    expect(manageCommand('command', ['show', '!hug'])).toBe('!hug: hugs ${touser}');
+    expect(manageCommand('command', ['alias', 'add', '!hug', '!cuddle'])).toBe('!cuddle now also runs !hug.');
+    expect(manageCommand('command', ['alias', '!hug'])).toBe('!hug aliases: !cuddle');
+    expect(manageCommand('command', ['edit', '!cuddle', 'big', 'hug'])).toBe('Command !hug updated.');
+    expect(manageCommand('command', ['options', '!hug', '-cd', '30', '-usercd', '5', '-level', '500', '-disable', '-count', '7', '-cost', '10'])).toBe('!hug options updated. Not supported here: -cost');
+    expect(botStore.getState().commands[0]).toMatchObject({ reply: 'big hug', cooldown: 30, userCooldown: 5, level: 'mod', enabled: false, aliases: ['cuddle'] });
+    expect(botStore.getState().counts.hug).toBe(7);
+    expect(manageCommand('command', ['options', '!hug'])).toBe('!hug: off, cooldown 30s, per user 5s, level mod, count 7');
+    expect(manageCommand('command', ['alias', 'remove', '!hug', '!cuddle'])).toBe('Alias !cuddle removed from !hug.');
+    expect(manageCommand('cmd', ['remove', '!hug'])).toBe('Command !hug removed.');
+    expect(manageCommand('cmd', ['show', '!hug'])).toBe('There is no !hug.');
+  });
+});
+
+import { allQuotes } from './features/bot/bot';
+describe('SE quotes import, all pages', () => {
+  const qs = Array.from({ length: 250 }, (_, i) => ({ _id: `q${i}`, id: i + 1, message: `quote ${i + 1}` }));
+  it('follows limit/offset to the end', async () => {
+    const get = async (p: string) => { const u = new URL('http://x' + p); const o = Number(u.searchParams.get('offset')), l = Number(u.searchParams.get('limit')); return { docs: qs.slice(o, o + l), total: 250 }; };
+    expect((await allQuotes(get, '/bot/quotes/1')).length).toBe(250);
+  });
+  it('API that ignores paging: one page, no duplicates', async () => {
+    let calls = 0;
+    const get = async () => (calls++, qs.slice(0, 40));
+    expect((await allQuotes(get, '/bot/quotes/1')).length).toBe(40);
+    expect(calls).toBe(2);
+  });
+  it('API that rejects paging params: plain request', async () => {
+    const get = async (p: string) => { if (p.includes('?')) throw new Error('400'); return qs.slice(0, 7); };
+    expect((await allQuotes(get, '/bot/quotes/1')).length).toBe(7);
+  });
+});
