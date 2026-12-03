@@ -148,7 +148,11 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 0.857rem; }
 .statusbar { align-items: center; flex-wrap: wrap; position: relative; }
 .panel-buttons { display: flex; gap: 2px; }
 .panel-buttons button { padding: 1px 7px; font-size: 1rem; border-color: transparent; background: transparent; }
-.panel-buttons button.on, .panel-buttons button:hover { border-color: var(--accent); }
+.line-icon { width: 1.3em; height: 1.3em; vertical-align: -.3em; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.panel-buttons button { padding: 3px 6px; line-height: 0; border-radius: 8px; }
+.panel-buttons button:hover { background: color-mix(in srgb, var(--c) 14%, transparent); border-color: transparent; }
+.panel-buttons button.on { background: color-mix(in srgb, var(--c) 22%, transparent); border-color: var(--c); }
+.ad-timer .line-icon { width: 1.15em; height: 1.15em; margin-right: 2px; }
 .ad-timer { position: relative; margin-left: auto; }
 button.link { border: 0; background: transparent; padding: 0 4px; color: var(--fg); font-size: 0.857rem; }
 button.link:hover { text-decoration: underline; }
