@@ -7,6 +7,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - `npm run dev:web`: browser only (use channel `demo`; Twitch login needs Electron because of CORS)
 - `npm test`: vitest (`src/chat.test.ts`)
 - `npm run typecheck`, `npm run dist` (installer in `release/`)
+- `start.bat` (Windows): git pull, rebuild if changed, launch. The user runs the app this way, so pushes to main reach them on next launch
 
 ## Map
 - `electron/main.cjs`: window, starts overlay server, CORS header fix for id.twitch.tv + kick.com/api, external links
