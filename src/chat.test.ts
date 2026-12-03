@@ -364,3 +364,18 @@ describe('mods manage commands', () => {
     expect(manageCommand('cmd', ['nope'])).toMatch(/^Usage/);
   });
 });
+
+import { pickWeighted } from './features/triggers/triggers';
+describe('random trigger action', () => {
+  it('picks by weight', () => {
+    const o = [{ weight: 75, n: 'a' }, { weight: 25, n: 'b' }];
+    expect(pickWeighted(o, 0)?.n).toBe('a');
+    expect(pickWeighted(o, 0.74)?.n).toBe('a');
+    expect(pickWeighted(o, 0.76)?.n).toBe('b');
+    expect(pickWeighted(o, 0.9999)?.n).toBe('b');
+    expect(pickWeighted([{ weight: 0 }])).toBeUndefined();
+    const hits = Array.from({ length: 4000 }, () => pickWeighted(o)!.n).filter((n) => n === 'a').length;
+    expect(hits / 4000).toBeGreaterThan(0.7);
+    expect(hits / 4000).toBeLessThan(0.8);
+  });
+});

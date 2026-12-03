@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Panel, attempt } from '../../Panel';
 import { useObs } from '../obs/obs';
-import { useTriggers, newTrigger, newAction, runActions, EVENTS, FILTER, ACTIONS, VARS, type Trigger, type Action, type EventType } from './triggers';
+import { useTriggers, newTrigger, newAction, newOption, runActions, EVENTS, FILTER, ACTIONS, VARS, type Trigger, type Action, type Option, type EventType } from './triggers';
 import type { Level } from '../bot/bot';
 import { useOpen } from '../../useOpen';
 
@@ -39,7 +39,54 @@ function ActionEditor({ a, set, scenes }: { a: Action; set: (p: Partial<Action>)
       return <label>Text <textarea rows={2} value={a.text} placeholder="Thanks ${user}!" onChange={(e) => set({ text: e.target.value })} /></label>;
     case 'wait':
       return <label>Seconds <input type="number" min={0} step={0.5} value={a.secs} onChange={(e) => set({ secs: Number(e.target.value) })} /></label>;
+    case 'random': {
+      const total = a.options.reduce((s, o) => s + Math.max(0, o.weight), 0);
+      const setO = (k: number, p: Partial<Option>) => set({ options: a.options.map((o, j) => (j === k ? { ...o, ...p } : o)) });
+      return (
+        <>
+          {a.options.map((o, k) => (
+            <div key={k} className="random-option">
+              <div className="bot-row">
+                <input value={o.name} placeholder={`Option ${k + 1}`} aria-label="Option name" onChange={(e) => setO(k, { name: e.target.value })} />
+                <b className="chance">{total ? Math.round((Math.max(0, o.weight) / total) * 100) : 0}%</b>
+                <button aria-label="Remove option" onClick={() => set({ options: a.options.filter((_, j) => j !== k) })}>×</button>
+              </div>
+              <label className="weight">Weight {o.weight}
+                <input type="range" min={1} max={100} value={o.weight} onChange={(e) => setO(k, { weight: Number(e.target.value) })} />
+              </label>
+              <ActionList actions={o.actions} set={(actions) => setO(k, { actions })} scenes={scenes} />
+            </div>
+          ))}
+          <button onClick={() => set({ options: [...a.options, newOption()] })}>+ Add option</button>
+        </>
+      );
+    }
   }
+}
+
+/** Ordered actions with move/remove/add. Used for a trigger and for each random option. */
+function ActionList({ actions, set, scenes }: { actions: Action[]; set: (a: Action[]) => void; scenes: string[] }) {
+  return (
+    <>
+      <ol className="actions-list">
+        {actions.map((a, k) => (
+          <li key={k}>
+            <div className="bot-row">
+              <b>{ACTIONS[a.type]}</b>
+              <span className="spacer" />
+              <button disabled={!k} title="Move up" aria-label="Move up" onClick={() => { const x = [...actions]; [x[k - 1], x[k]] = [x[k], x[k - 1]]; set(x); }}>↑</button>
+              <button title="Remove" aria-label="Remove action" onClick={() => set(actions.filter((_, j) => j !== k))}>×</button>
+            </div>
+            <ActionEditor a={a} set={(p) => set(actions.map((x, j) => (j === k ? ({ ...x, ...p } as Action) : x)))} scenes={scenes} />
+          </li>
+        ))}
+      </ol>
+      <select value="" aria-label="Add action" onChange={(e) => e.target.value && set([...actions, newAction(e.target.value as Action['type'])])}>
+        <option value="">+ Add action…</option>
+        {Object.entries(ACTIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
+    </>
+  );
 }
 
 export function TriggersPanel() {
@@ -48,7 +95,6 @@ export function TriggersPanel() {
   const [msg, setMsg] = useState<Record<number, string>>({});
   const { props: openProps, openItem } = useOpen();
   const setT = (i: number, p: Partial<Trigger>) => useTriggers.setState({ triggers: triggers.map((t, j) => (j === i ? { ...t, ...p } : t)) });
-  const setA = (i: number, k: number, p: Partial<Action>) => setT(i, { actions: triggers[i].actions.map((a, j) => (j === k ? ({ ...a, ...p } as Action) : a)) });
 
   return (
     <Panel title="Triggers">
@@ -66,23 +112,7 @@ export function TriggersPanel() {
             {t.on === 'command' && <label>Who <select value={t.level} onChange={(e) => setT(i, { level: e.target.value as Level })}>{LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
             <label>Cooldown s <input type="number" min={0} value={t.cooldown} onChange={(e) => setT(i, { cooldown: Number(e.target.value) })} /></label>
           </div>
-          <ol className="actions-list">
-            {t.actions.map((a, k) => (
-              <li key={k}>
-                <div className="bot-row">
-                  <b>{ACTIONS[a.type]}</b>
-                  <span className="spacer" />
-                  <button disabled={!k} title="Move up" aria-label="Move up" onClick={() => { const x = [...t.actions]; [x[k - 1], x[k]] = [x[k], x[k - 1]]; setT(i, { actions: x }); }}>↑</button>
-                  <button title="Remove" aria-label="Remove action" onClick={() => setT(i, { actions: t.actions.filter((_, j) => j !== k) })}>×</button>
-                </div>
-                <ActionEditor a={a} set={(p) => setA(i, k, p)} scenes={scenes} />
-              </li>
-            ))}
-          </ol>
-          <select value="" aria-label="Add action" onChange={(e) => e.target.value && setT(i, { actions: [...t.actions, newAction(e.target.value as Action['type'])] })}>
-            <option value="">+ Add action…</option>
-            {Object.entries(ACTIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
+          <ActionList actions={t.actions} set={(actions) => setT(i, { actions })} scenes={scenes} />
           <div className="bot-row">
             <label className="check"><input type="checkbox" checked={t.enabled} onChange={(e) => setT(i, { enabled: e.target.checked })} /> On</label>
             <button title="Runs the actions for real (chat messages included) with a fake user called TestUser" onClick={() => attempt(() => runActions(t, SAMPLE)).then((e) => setMsg({ ...msg, [i]: e || 'Test ran.' }))}>Test</button>

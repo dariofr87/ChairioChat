@@ -1,5 +1,5 @@
 // Triggers: when an event happens in your channel (follow, sub, raid, redeem, !command...), run actions in order:
-// OBS scene / source, sound, chat message, overlay alert, wait. Saved on this computer; your own channel only.
+// OBS scene / source, sound, chat message, overlay alert, wait, or pick one weighted random option. Saved on this computer; your own channel only.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useSession } from '../../session';
@@ -30,11 +30,15 @@ export type Action =
   | { type: 'sound'; file: string; volume: number }
   | { type: 'chat'; text: string }
   | { type: 'overlay'; text: string }
-  | { type: 'wait'; secs: number };
-export const ACTIONS: Record<Action['type'], string> = { scene: 'Switch OBS scene', source: 'Show / hide OBS source', sound: 'Play sound', chat: 'Send chat message', overlay: 'Show overlay alert', wait: 'Wait' };
+  | { type: 'wait'; secs: number }
+  | { type: 'random'; options: Option[] };
+/** One choice of a random action: weight 1-100 (chance = weight / sum of weights), runs its own actions. */
+export type Option = { name: string; weight: number; actions: Action[] };
+export const newOption = (): Option => ({ name: '', weight: 50, actions: [] });
+export const ACTIONS: Record<Action['type'], string> = { scene: 'Switch OBS scene', source: 'Show / hide OBS source', sound: 'Play sound', chat: 'Send chat message', overlay: 'Show overlay alert', wait: 'Wait', random: 'Random (pick one)' };
 export const newAction = (type: Action['type']): Action =>
   type === 'scene' ? { type, scene: '' } : type === 'source' ? { type, scene: '', source: '', show: true, revert: 0 } : type === 'sound' ? { type, file: '', volume: 80 }
-  : type === 'wait' ? { type, secs: 2 } : { type, text: '' };
+  : type === 'wait' ? { type, secs: 2 } : type === 'random' ? { type, options: [newOption(), newOption()] } : { type, text: '' };
 
 export type Trigger = { name: string; on: EventType; filter: string; level: Level; cooldown: number; enabled: boolean; actions: Action[] };
 export const newTrigger = (): Trigger => ({ name: '', on: 'follow', filter: '', level: 'everyone', cooldown: 0, enabled: true, actions: [] });
@@ -74,8 +78,23 @@ async function sourceToggle(a: Extract<Action, { type: 'source' }>) {
   if (a.revert > 0) setTimeout(() => obsCall('SetSceneItemEnabled', { sceneName, sceneItemId, sceneItemEnabled: !a.show }).catch(() => {}), a.revert * 1000);
 }
 
-export async function runActions(t: Trigger, v: Vars) {
-  for (const a of t.actions) {
+/** Weighted pick: an option with weight 60 is 3x as likely as one with 20. r is for tests. */
+export function pickWeighted<T extends { weight: number }>(options: T[], r = Math.random()): T | undefined {
+  const w = (o: T) => Math.max(0, Number(o.weight) || 0);
+  const total = options.reduce((s, o) => s + w(o), 0);
+  let x = r * total;
+  return total ? options.find((o) => (x -= w(o)) < 0) ?? options.at(-1) : undefined;
+}
+
+export const runActions = (t: Trigger, v: Vars) => runList(t.actions, v);
+
+async function runList(actions: Action[], v: Vars): Promise<void> {
+  for (const a of actions) {
+    if (a.type === 'random') {
+      const o = pickWeighted(a.options);
+      if (o) await runList(o.actions, v);
+      continue;
+    }
     if (a.type === 'scene') await obsCall('SetCurrentProgramScene', { sceneName: a.scene });
     else if (a.type === 'source') await sourceToggle(a);
     else if (a.type === 'sound') {
