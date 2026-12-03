@@ -1,5 +1,6 @@
 // Demo mode (channel "demo"): fake IRC lines through the real parser, so the UI works without Twitch.
 import { emit } from '../../twitch/events';
+import { donation } from '../donations/donations';
 const USERS = [
   ['pixel_wren', '#FF7F50', 'subscriber/12'],
   ['ModMarta', '#1E90FF', 'moderator/1,subscriber/24'],
@@ -37,6 +38,7 @@ export function startDemo(onLine: (line: string) => void) {
     n++;
     const [login, color, badges] = USERS[n % USERS.length];
     if (n % 5 === 0 && n / 5 <= 4) return emit(...EVENTS()[n / 5 - 1]);
+    if (n % 31 === 0) return donation('generous_gus', '10.00 EUR', 'keep it up!');
     if (n % 23 === 0)
       return onLine(`@badges=subscriber/1;color=#FF7F50;display-name=pixel_wren;login=pixel_wren;msg-id=sub;msg-param-sub-plan=Prime;system-msg=pixel_wren\\ssubscribed\\swith\\sPrime. :tmi.twitch.tv USERNOTICE #demo`);
     if (n % 29 === 0)

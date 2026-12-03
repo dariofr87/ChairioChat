@@ -1,6 +1,7 @@
 // Turns parsed IRC messages into chat store updates and session state.
 import type { IrcMsg } from '../../twitch/irc';
 import { useSession } from '../../session';
+import { useSettings } from '../../settings';
 import { useChat } from './store';
 import { addUsernotice } from '../alerts/alerts';
 import { countChatter, credit } from '../stream/stats';
@@ -19,7 +20,11 @@ export function ingest(m: IrcMsg) {
       const login = m.prefix.split('!')[0];
       countChatter(login, t['display-name'] || login);
       rememberColor(login, t.color);
-      if (t.bits) credit('Cheers', t['display-name'] || login);
+      if (t.bits) {
+        credit('Cheers', t['display-name'] || login);
+        const name = t['display-name'] || login;
+        if (useSettings.getState().alertBits) chat.add({ kind: 'alert', icon: 'bits', text: `${name} cheered ${t.bits} bits`, names: [{ name, color: t.color }] });
+      }
       chat.add({
         kind: 'msg',
         id: t.id,

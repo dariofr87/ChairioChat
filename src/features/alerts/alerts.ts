@@ -4,7 +4,7 @@ import { on } from '../../twitch/events';
 import { useSettings, type Settings } from '../../settings';
 import { useChat, type ChatMsg } from '../chat/store';
 import { credit, useStats } from '../stream/stats';
-import { knownColor } from '../chat/colors';
+import { colorOf, knownColor } from '../chat/colors';
 
 type Alert = Pick<ChatMsg, 'text' | 'login' | 'name' | 'raid' | 'icon' | 'names' | 'say' | 'badges'>;
 
@@ -54,16 +54,19 @@ export function addUsernotice(m: IrcMsg) {
   credit(id === 'raid' ? 'Raiders' : /gift/.test(id) ? 'Gifted subs' : /sub/.test(id) ? 'Subscribers' : 'Thanks', a.name);
 }
 
-const alert = (text: string, icon: ChatMsg['icon'], name?: string, login?: string, say?: string) =>
-  useChat.getState().add({ kind: 'alert', text, icon, say, names: name ? [{ name, color: knownColor(login) }] : undefined });
+/** Event line; the user's name is shown in their chat color (looked up once if they never chatted). */
+async function alert(text: string, icon: ChatMsg['icon'], name?: string, login?: string, id?: string, say?: string) {
+  const color = login ? await colorOf(login, id) : undefined;
+  useChat.getState().add({ kind: 'alert', text, icon, say, names: name ? [{ name, color }] : undefined });
+}
 
 on('channel.follow', '2', 'mod', (ev) => {
   credit('Followers', ev.user_name);
-  if (useSettings.getState().alertFollows) alert(`${ev.user_name} followed`, 'follow', ev.user_name, ev.user_login);
+  if (useSettings.getState().alertFollows) alert(`${ev.user_name} followed`, 'follow', ev.user_name, ev.user_login, ev.user_id);
 });
 on('channel.channel_points_custom_reward_redemption.add', '1', 'broadcaster', (ev) =>
   useSettings.getState().alertRedeems &&
-  alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)`, 'redeem', ev.user_name, ev.user_login, ev.user_input || undefined),
+  alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)`, 'redeem', ev.user_name, ev.user_login, ev.user_id, ev.user_input || undefined),
 );
 on('channel.ad_break.begin', '1', 'broadcaster', (ev) => {
   const start = Date.parse(ev.started_at) || Date.now();

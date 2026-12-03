@@ -1,13 +1,13 @@
 /* Theme tokens: dark is the default, light overrides. Features style with these vars only. */
 :root {
   --bg: #121318; --panel: #1b1d24; --line: #2a2d38; --fg: #e6e7ee; --muted: #8b8fa3; --name: #c9b8ff;
-  --accent: #8f6cff; --mention: #4a2340; --keyword: #3d3218; --first: #183a2b; --returning: #182c45; --mod: #b4b7c9; --alert: #2b2250; --bits: #3a2a12; --row-alt: #171920; --hello: #1d3324; --ban: #3b1a1d; --timeout: #352b10;
+  --accent: #8f6cff; --mention: #4a2340; --keyword: #3d3218; --first: #183a2b; --returning: #182c45; --mod: #b4b7c9; --alert: #2b2250; --bits: #3a2a12; --row-alt: #171920; --hello: #1d3324;
   --danger: #e5534b;
   color-scheme: dark;
 }
 :root[data-theme='light'] {
   --bg: #f6f6f9; --panel: #ffffff; --line: #dfe1e8; --fg: #1d1f27; --muted: #626679; --name: #5a3fd1;
-  --accent: #6b46f0; --mention: #fbe0ee; --keyword: #fbf0d2; --first: #dcf3e6; --returning: #dde9fb; --mod: #4f5366; --alert: #ece6ff; --bits: #fdecd2; --row-alt: #eef0f5; --hello: #e3f5e8; --ban: #fde3e1; --timeout: #fcf1cf;
+  --accent: #6b46f0; --mention: #fbe0ee; --keyword: #fbf0d2; --first: #dcf3e6; --returning: #dde9fb; --mod: #4f5366; --alert: #ece6ff; --bits: #fdecd2; --row-alt: #eef0f5; --hello: #e3f5e8;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -75,7 +75,6 @@ main { flex: 1; display: flex; min-height: 0; }
 .modal { position: fixed; inset: 0; background: rgb(0 0 0 / .6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; z-index: 10; color: #fff; text-align: center; padding: 16px; }
 .modal .code { font-size: 32px; font-weight: 700; letter-spacing: .15em; font-family: ui-monospace, monospace; }
 
-.line.alert { background: var(--alert); border-left: 3px solid var(--accent); font-weight: 500; }
 .hl-bits { background: var(--bits); }
 .bits { color: #e3a33b; }
 button.inline { margin-left: 8px; padding: 0 8px; font-size: 12px; }
@@ -125,7 +124,6 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 12px; }
 .splitter { flex: 0 0 5px; cursor: col-resize; background: var(--line); touch-action: none; }
 .splitter:hover, .splitter:focus-visible { background: var(--accent); outline: none; }
 .events .line { margin: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.events .line.alert { background: var(--alert); }
 @media (max-width: 700px) {
   .columns { flex-direction: column; }
   .columns > .events { flex: 0 0 35%; border-top: 1px solid var(--line); }
@@ -166,14 +164,20 @@ button.link:hover { text-decoration: underline; }
 .panel fieldset { min-width: 0; }
 .panel select, .panel input:not([type=checkbox]) { max-width: 100%; min-width: 0; }
 
-/* Event lines: minimal line icons, bold names/numbers, bans red, timeouts yellow */
-.evicon { width: 1.05em; height: 1.05em; vertical-align: -.18em; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
-.evicon.follow, .evicon.ban { color: #e5534b; }
-.evicon.timeout { color: #d29922; }
-.evicon.unban { color: #3fb950; }
+/* Event lines: one card style (bright border, toned-down background), colored per type via --c; icon takes the same color */
+.evicon { width: 1.05em; height: 1.05em; vertical-align: -.18em; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--c, var(--muted)); }
 .line.alert, .line.mod { font-weight: 400; }
 .line.alert b, .line.mod b { font-weight: 700; }
 .line.alert b.name, .line.mod b.name { color: var(--name); }
 .say { color: var(--muted); }
-.line.ev-ban { background: var(--ban); border-color: #e5534b; border-left-color: #e5534b; }
-.line.ev-timeout { background: var(--timeout); border-color: #d29922; border-left-color: #d29922; }
+.ev-follow { --c: #fa8072; }
+.ev-prime { --c: #22d3ee; }
+.ev-sub, .ev-gift { --c: #9146ff; }
+.ev-raid, .ev-unban { --c: #3fb950; }
+.ev-bits, .ev-donation { --c: #f0883e; }
+.ev-redeem { --c: #58a6ff; }
+.ev-ban { --c: #e5534b; }
+.ev-timeout { --c: #d29922; }
+.ev-ad, .ev-mod { --c: #8b8fa3; }
+.list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
+.events .list .line[class*='ev-'] { margin: 6px 8px; }

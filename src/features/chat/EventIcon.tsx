@@ -2,9 +2,10 @@
 import { badgeMap } from './emotes';
 import type { ChatMsg } from './store';
 
-export type IconName = 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod';
+export type IconName = 'bits' | 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod';
 
 const PATHS: Record<IconName, string> = {
+  bits: 'M6 3h12l4 6-10 12L2 9zM2 9h20M9.5 3 8 9l4 12 4-12-1.5-6',
   follow: 'M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z',
   raid: 'M3 11a9 7 0 0 1 18 0M3 11c1.5-1.3 3-1.3 4.5 0 1.5-1.3 3-1.3 4.5 0 1.5-1.3 3-1.3 4.5 0 1.5-1.3 3-1.3 4.5 0M3 11l7 7M21 11l-7 7M12 11v7M10 18h4v3h-4z',
   sub: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z',
