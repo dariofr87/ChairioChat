@@ -41,7 +41,7 @@ export function SettingsPanel() {
                 : 'secret' in f ? <SecretInput id={id} value={String(v)} onChange={(x) => set(f.key, x)} />
                 : <input id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} />;
               return (
-                <div key={f.key} className={`field ${typeof f.def === 'boolean' ? 'check' : ''}`}>
+                <div key={f.key} className={`field ${typeof f.def === 'boolean' ? 'check' : 'color' in f ? 'color' : ''}`}>
                   <label htmlFor={id}>{f.label}</label>
                   {input}
                   {'help' in f && <small>{f.help}</small>}
@@ -50,6 +50,9 @@ export function SettingsPanel() {
             })}
           </fieldset>
           {sec === 'Look' && <FontPicker />}
+          {sec === 'Event colors' && (
+            <button onClick={() => fields.forEach((f) => f.section === sec && set(f.key, f.def))}>Reset event colors</button>
+          )}
         </div>
       ))}
     </Panel>

@@ -28,7 +28,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `obs/`: obs-websocket v5 client (`obsCall`) + `ObsPanel` (scenes, sources)
   - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)
   - `donations/`: StreamElements + Streamlabs via a tiny socket.io v2 client (`socketIo`)
-  - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI); `FontPicker.tsx` for chat font/weight/custom fonts
+  - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; section "Event colors" keys `evX` drive CSS var `--ev-x`); `FontPicker.tsx` for chat font/weight/custom fonts
   - `auth/LoginButton.tsx`
 - `src/App.tsx`: top bar, startup, per-channel loading, panel switching
 - `src/Panel.tsx`: side panel frame + `attempt()` error helper

@@ -1,7 +1,7 @@
 // App shell: top bar (channel, login, panels) + chat. Startup and per-channel loading live here.
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from './session';
-import { useSettings } from './settings';
+import { FIELDS, useSettings } from './settings';
 import { refreshToken, SCOPES } from './twitch/auth';
 import { join, startChannelEvents } from './features/chat/connection';
 import { useChat } from './features/chat/store';
@@ -36,6 +36,14 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  // Event colors from settings: evFollow -> --ev-follow (used in styles.css).
+  useEffect(() => {
+    const apply = (s: Record<string, unknown>) =>
+      FIELDS.forEach((f) => 'color' in f && f.section === 'Event colors' && document.documentElement.style.setProperty(`--ev-${f.key.slice(2).toLowerCase()}`, String(s[f.key])));
+    apply(useSettings.getState());
+    return useSettings.subscribe(apply);
+  }, []);
 
   useEffect(() => {
     loadFont(fontFamily);

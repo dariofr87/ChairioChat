@@ -69,6 +69,8 @@ main { flex: 1; display: flex; min-height: 0; }
 .panel fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
 .panel legend { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 .field { display: flex; flex-direction: column; gap: 3px; }
+.field.color { flex-direction: row; justify-content: space-between; align-items: center; }
+.field.color input { width: 44px; height: 26px; padding: 2px; }
 .field.check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
 .field small { color: var(--muted); font-size: 11px; }
 
@@ -170,14 +172,18 @@ button.link:hover { text-decoration: underline; }
 .line.alert b, .line.mod b { font-weight: 700; }
 .line.alert b.name, .line.mod b.name { color: var(--name); }
 .say { color: var(--muted); }
-.ev-follow { --c: #fa8072; }
-.ev-prime { --c: #22d3ee; }
-.ev-sub, .ev-gift { --c: #9146ff; }
-.ev-raid, .ev-unban { --c: #3fb950; }
-.ev-bits, .ev-donation { --c: #f0883e; }
-.ev-redeem { --c: #58a6ff; }
-.ev-ban, .ev-timeout { --c: #e5534b; }
-.ev-ad, .ev-mod { --c: #8b8fa3; }
+.ev-follow { --c: var(--ev-follow); }
+.ev-sub { --c: var(--ev-sub); }
+.ev-gift { --c: var(--ev-gift); }
+.ev-prime { --c: var(--ev-prime); }
+.ev-raid { --c: var(--ev-raid); }
+.ev-bits { --c: var(--ev-bits); }
+.ev-donation { --c: var(--ev-donation); }
+.ev-redeem { --c: var(--ev-redeem); }
+.ev-ban { --c: var(--ev-ban); }
+.ev-timeout { --c: var(--ev-timeout); }
+.ev-unban { --c: var(--ev-unban); }
+.ev-ad, .ev-mod { --c: var(--ev-other); }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
 @keyframes evblink { 50% { background: color-mix(in srgb, var(--c) 42%, var(--panel)); box-shadow: 0 0 0 2px var(--c); } }
