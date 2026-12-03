@@ -5,7 +5,9 @@ const { startServer } = require('./server.cjs');
 
 const OVERLAY_PORT = 3737; // shortcut: fixed port, must match src/features/overlays/bridge.ts
 
-app.whenReady().then(() => {
+// One copy at a time: opening ChatDeck again focuses the open window.
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(() => {
   startServer(OVERLAY_PORT, path.join(__dirname, '../dist'));
 
   // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup).
@@ -28,6 +30,10 @@ app.whenReady().then(() => {
   });
   if (process.env.VITE_DEV_SERVER_URL) win.loadURL(process.env.VITE_DEV_SERVER_URL);
   else win.loadFile(path.join(__dirname, '../dist/index.html'));
+  app.on('second-instance', () => {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
 });
 
 app.on('window-all-closed', () => app.quit());
