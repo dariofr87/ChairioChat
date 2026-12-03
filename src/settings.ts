@@ -73,6 +73,7 @@ export const FIELDS = [
   { key: 'adRunThickness', label: 'Countdown bar thickness (px)', def: 12, section: 'Ad timer overlay (OBS)' },
   { key: 'adRunColor', label: 'Countdown color', def: '#e5534b', section: 'Ad timer overlay (OBS)', color: true },
   { key: 'adRunPlace', label: 'Countdown position', def: 'bottom', section: 'Ad timer overlay (OBS)', options: ['top-left', 'top', 'top-right', 'left', 'middle', 'right', 'bottom-left', 'bottom', 'bottom-right'] },
+  { key: 'obsAuto', label: 'Connect to OBS when ChatDeck starts (keeps retrying)', def: true, section: 'OBS' },
   { key: 'obsUrl', label: 'obs-websocket address', def: 'ws://127.0.0.1:4455', section: 'OBS' },
   { key: 'obsPassword', label: 'obs-websocket password', def: '', section: 'OBS', secret: true, help: 'OBS → Tools → WebSocket Server Settings → Show Connect Info.' },
   { key: 'seToken', label: 'StreamElements JWT token', def: '', section: 'Donations', secret: true, help: 'streamelements.com → your avatar → Account → Channels → Show secrets → JWT Token.' },

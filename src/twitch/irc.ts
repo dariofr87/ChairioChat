@@ -30,8 +30,8 @@ export function parseLine(line: string): IrcMsg {
 
 type Opts = {
   channel: string;
-  login?: string;
-  token?: string;
+  auth: () => { login: string; token: string } | null; // read on every (re)connect so a refreshed token is used
+  onAuthFail?: () => Promise<unknown>; // token rejected: refresh it before reconnecting
   onMsg: (m: IrcMsg) => void;
   onState: (s: 'connecting' | 'connected' | 'disconnected') => void;
 };
@@ -40,14 +40,16 @@ export function connectIrc(o: Opts) {
   let ws: WebSocket;
   let closed = false;
   let delay = 1000;
+  let fixing: Promise<unknown> | null = null;
   const open = () => {
+    const a = o.auth();
     o.onState('connecting');
     ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
     ws.onopen = () => {
       delay = 1000;
       ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
-      if (o.token && o.login) ws.send(`PASS oauth:${o.token}`);
-      ws.send(`NICK ${o.token && o.login ? o.login : 'justinfan' + ((Math.random() * 1e5) | 0)}`);
+      if (a) ws.send(`PASS oauth:${a.token}`);
+      ws.send(`NICK ${a ? a.login : 'justinfan' + ((Math.random() * 1e5) | 0)}`);
       ws.send(`JOIN #${o.channel.toLowerCase()}`);
       o.onState('connected');
     };
@@ -57,14 +59,16 @@ export function connectIrc(o: Opts) {
         const m = parseLine(l);
         if (m.command === 'PING') ws.send(`PONG :${m.params[0]}`);
         else if (m.command === 'RECONNECT') ws.close();
+        else if (m.command === 'NOTICE' && /authentication failed|improperly formatted auth/i.test(m.params[1] ?? '')) fixing = o.onAuthFail?.().catch(() => {}) ?? null;
         else o.onMsg(m);
       }
     };
     ws.onclose = () => {
       o.onState('disconnected');
       if (closed) return;
-      setTimeout(open, delay);
+      const wait = delay;
       delay = Math.min(delay * 2, 30000);
+      Promise.resolve(fixing).finally(() => ((fixing = null), closed || setTimeout(open, wait)));
     };
   };
   open();

@@ -249,3 +249,54 @@ describe('triggers', () => {
     expect(soundUrl('https://x.com/a.mp3')).toBe('https://x.com/a.mp3');
   });
 });
+
+import { vi } from 'vitest';
+import { refreshToken } from './twitch/auth';
+import { useChat as chatStore } from './features/chat/store';
+import { markSent, isEcho } from './features/bot/bot';
+import { useSession as sess } from './session';
+describe('review fixes', () => {
+  it('shares one token refresh between parallel callers (refresh tokens work once)', async () => {
+    sess.setState({ auth: { token: 'old', refresh: 'r1', login: 'me', userId: '1' } });
+    const fetchMock = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return new Response(JSON.stringify({ access_token: 'new', refresh_token: 'r2' }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const results = await Promise.all([refreshToken(), refreshToken(), refreshToken(), refreshToken()]);
+    expect(results).toEqual([true, true, true, true]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sess.getState().auth?.token).toBe('new');
+    vi.unstubAllGlobals();
+  });
+  it('keeps events when chat is busy (separate limits)', () => {
+    chatStore.getState().reset();
+    for (let i = 0; i < 10; i++) chatStore.getState().add({ kind: 'alert', text: `ev${i}` });
+    for (let i = 0; i < 700; i++) chatStore.getState().add({ kind: 'msg', text: `m${i}` });
+    const ms = chatStore.getState().messages;
+    expect(ms.filter((m) => m.kind === 'alert')).toHaveLength(10);
+    expect(ms.filter((m) => m.kind === 'msg')).toHaveLength(500);
+    expect(ms.at(-1)!.text).toBe('m699');
+  });
+  it('gives messages without an id their own id', () => {
+    chatStore.getState().reset();
+    chatStore.getState().add({ kind: 'msg', text: 'a', id: undefined });
+    chatStore.getState().add({ kind: 'msg', text: 'b', id: undefined });
+    const [a, b] = chatStore.getState().messages;
+    expect(a.id && b.id && a.id !== b.id).toBe(true);
+  });
+  it('a Twitch ban does not grey out a Kick user with the same name', () => {
+    chatStore.getState().reset();
+    chatStore.getState().add({ kind: 'msg', text: 'x', login: 'sam' });
+    chatStore.getState().add({ kind: 'msg', text: 'y', login: 'sam', platform: 'kick' });
+    chatStore.getState().deleteUser('@Sam');
+    expect(chatStore.getState().messages.map((m) => !!m.deleted)).toEqual([true, false]);
+  });
+  it('skips the IRC copy of your own command once', () => {
+    sess.setState({ auth: { token: 't', refresh: 'r', login: 'me', userId: '1' } });
+    markSent('!hi');
+    expect(isEcho('someone', '!hi')).toBe(false);
+    expect(isEcho('me', '!hi')).toBe(true);
+    expect(isEcho('me', '!hi')).toBe(false); // a second, real !hi is handled
+  });
+});

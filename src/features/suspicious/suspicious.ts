@@ -31,6 +31,6 @@ on('channel.suspicious_user.message', '1', 'mod', (ev) => {
   set(ev.user_login, s);
   // Monitored users' messages also arrive over IRC; restricted ones only reach mods through this event.
   if (s?.status === 'restricted')
-    useChat.getState().add({ kind: 'msg', id: ev.message?.message_id, text: ev.message?.text ?? '', login: ev.user_login, name: ev.user_name, color: knownColor(ev.user_login) });
+    useChat.getState().add({ kind: 'msg', modOnly: true, id: ev.message?.message_id, text: ev.message?.text ?? '', login: ev.user_login, name: ev.user_name, color: knownColor(ev.user_login) });
 });
 on('channel.suspicious_user.update', '1', 'mod', (ev) => set(ev.user_login, suspect(ev)));

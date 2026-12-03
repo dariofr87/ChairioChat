@@ -64,9 +64,26 @@ function active() {
   return !!channel && useBot.getState().enabled && (demo || (!!auth && auth.userId === roomId));
 }
 
+// Messages you or the bot sent, so their copy coming back over IRC isn't handled again (no double answers, no loops).
+const sent = new Map<string, number>();
+export function markSent(text: string) {
+  const now = Date.now();
+  for (const [t, at] of sent) if (now - at > 15_000) sent.delete(t);
+  sent.set(text.trim(), now);
+}
+/** True (once) for your own message coming back from Twitch after ChatDeck already handled it. */
+export function isEcho(login: string, text: string) {
+  const me = useSession.getState().auth?.login;
+  const t = text.trim();
+  if (!me || login !== me || !sent.has(t)) return false;
+  sent.delete(t);
+  return true;
+}
+
 export async function say(text: string, replyTo?: string) {
   const { auth, roomId, demo } = useSession.getState();
   if (!text.trim()) return;
+  markSent(text.slice(0, 500));
   if (text.startsWith('/')) return void run(text);
   if (demo) return useChat.getState().add({ kind: 'msg', text, login: 'you', name: 'you' });
   await helix('/chat/messages', { method: 'POST', body: { broadcaster_id: roomId, sender_id: auth!.userId, message: text.slice(0, 500), reply_parent_message_id: replyTo } }).catch((e) =>

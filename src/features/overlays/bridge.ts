@@ -34,20 +34,26 @@ export function overlaySend(type: string, data: unknown, retain = false) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(s);
 }
 
-const chatLine = (m: ChatMsg) => ({ name: m.name, color: m.color, parts: m.parts ?? tokenize(m.text, m.emotes), platform: m.platform, first: m.first, streak: m.streak });
+const chatLine = (m: ChatMsg) => ({ id: m.id, name: m.name, color: m.color, parts: m.parts ?? tokenize(m.text, m.emotes), platform: m.platform, first: m.first, streak: m.streak });
 
 export function pin(m: ChatMsg | null) {
   useBridge.setState({ pinned: m });
   overlaySend('pin', m && chatLine(m), true);
 }
 
-// Forward new chat lines and alerts.
+// Forward new chat lines and alerts; deleted messages (and banned users' lines) are taken off the chat overlay.
 let last = 0;
+const onOverlay = new Set<string>();
 useChat.subscribe((s) => {
   for (const m of s.messages) {
+    if (m.deleted && onOverlay.delete(m.id)) overlaySend('chat', { remove: m.id });
     if (m.seq <= last) continue;
     if (m.kind === 'alert') overlaySend('alerts', { text: [m.text, m.say].filter(Boolean).join(' · ') });
-    else if (m.kind === 'msg') overlaySend('chat', chatLine(m));
+    else if (m.kind === 'msg' && !m.modOnly && !m.deleted) {
+      overlaySend('chat', chatLine(m));
+      onOverlay.add(m.id);
+      if (onOverlay.size > 100) onOverlay.delete(onOverlay.values().next().value!); // the overlay keeps 15 lines
+    }
   }
   last = s.messages.at(-1)?.seq ?? last;
 });

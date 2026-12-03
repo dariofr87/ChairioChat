@@ -33,10 +33,15 @@ export type ChatMsg = {
   held?: { msgId: string; text: string; why?: string; status?: string }; // AutoMod: held message; status approved/denied/expired once decided
   source?: string; // shared chat: room id of the channel the message came from (unset = this channel)
   subMonths?: number; // from badge-info, for the user card
+  modOnly?: boolean; // only mods can see it on Twitch (restricted users): never sent to OBS overlays
 };
 
-const MAX = 500;
+const MAX = 500; // chat lines kept
+const MAX_EVENTS = 200; // events column lines kept, counted apart so busy chat doesn't push events out
 let seq = 0;
+
+/** Lines for the events column (AutoMod-held messages stay in chat). */
+export const isEvent = (m: Pick<ChatMsg, 'kind' | 'held'>) => (m.kind === 'alert' || m.kind === 'mod') && !m.held;
 
 type Chat = {
   messages: ChatMsg[];
@@ -55,13 +60,17 @@ const mark = (list: ChatMsg[], hit: (m: ChatMsg) => boolean) =>
 export const useChat = create<Chat>((set, get) => ({
   messages: [],
   add: (m) =>
-    set((s) => ({
-      messages: [...s.messages.slice(-(MAX - 1)), { id: crypto.randomUUID(), ts: Date.now(), ...m, seq: ++seq }],
-    })),
+    set((s) => {
+      const msg = { ...m, id: m.id || crypto.randomUUID(), ts: m.ts || Date.now(), seq: ++seq };
+      const list = [...s.messages, msg];
+      const ev = isEvent(msg);
+      if (list.filter((x) => isEvent(x) === ev).length > (ev ? MAX_EVENTS : MAX)) list.splice(list.findIndex((x) => isEvent(x) === ev), 1);
+      return { messages: list };
+    }),
   notice: (text, kind = 'notice') => get().add({ kind, text }),
   markDeleted: (id) => set((s) => ({ messages: mark(s.messages, (m) => m.id === id) })),
   patch: (id, p) => set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, ...p } : m)) })),
-  deleteUser: (login) => set((s) => ({ messages: mark(s.messages, (m) => m.login === login.toLowerCase()) })),
-  deleteAll: () => set((s) => ({ messages: mark(s.messages, () => true) })),
+  deleteUser: (login) => set((s) => ({ messages: mark(s.messages, (m) => !m.platform && m.login === login.replace(/^@/, '').toLowerCase()) })),
+  deleteAll: () => set((s) => ({ messages: mark(s.messages, (m) => !m.platform) })),
   reset: () => set({ messages: [] }),
 }));

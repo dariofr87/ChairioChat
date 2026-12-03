@@ -9,7 +9,7 @@ import { isFirstToday } from './hello';
 import { rememberColor } from './colors';
 import { clearchatEvent } from './modlog';
 import { applyRoom } from '../modes/modes';
-import { handle as botHandle } from '../bot/bot';
+import { handle as botHandle, isEcho } from '../bot/bot';
 import { fire } from '../triggers/triggers';
 
 export function ingest(m: IrcMsg) {
@@ -49,7 +49,7 @@ export function ingest(m: IrcMsg) {
         bits: Number(t.bits) || undefined,
         reply: t['reply-parent-display-name'] ? { name: t['reply-parent-display-name'], text: t['reply-parent-msg-body'] } : undefined,
       });
-      if (!source) {
+      if (!source && !isEcho(login, text)) {
         const name = t['display-name'] || login;
         botHandle({ id: t.id, login, name, text, badges: t.badges });
         if (t['first-msg'] === '1') fire('first', { user: name, message: text, badges: t.badges });

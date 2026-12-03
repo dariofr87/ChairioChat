@@ -25,7 +25,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `hype/HypeBanner.tsx`, `polls/` (store + `PollsPanel`), `stream/` (`stats.ts`: viewers, credits, ad schedule + `runAd`; `StreamPanel`; `StatusBar`: footer with panel buttons, viewers, ad countdown)
   - `overlays/`: `bridge.ts` (app -> overlay server: `overlaySend(type, data, retain)`, `pin()`, forwards chat + alerts, ad timer state + `testAds`), `OverlaysPanel` (URLs, wheel, credits, `PinnedBar`)
   - `timers/`: count-up timer + countdown, mirrored to the timer overlay
-  - `obs/`: obs-websocket v5 client (`obsCall`) + `ObsPanel` (scenes, sources)
+  - `obs/`: obs-websocket v5 client (`obsCall`, keeps reconnecting until `obsDisconnect`; auto-connect setting `obsAuto`) + `ObsPanel` (scenes, sources)
   - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)
   - `donations/`: StreamElements + Streamlabs via a tiny socket.io v2 client (`socketIo`)
   - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; keys `evX`/`hlX` drive CSS vars `--ev-x`/`--hl-x` via `App.tsx`); `FontPicker.tsx` for chat font/weight/custom fonts
@@ -57,9 +57,11 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - New panel: wrap in `<Panel>`, add its id to `Session.panel`, add it to `PANELS` in `StatusBar.tsx`, render it in `App.tsx`.
 - New overlay: add a handler in `src/overlay/overlay.ts`, its name to `OVERLAY_TYPES`, send with `overlaySend`.
 - New platform/service: `startX(settings) => stop` function + a `useConnection` line in `App.tsx`.
-- Chat column vs events column: `isEvent` in `App.tsx` (kind `alert`/`mod` go right; width = hidden setting `eventsWidth`, dragged via `.splitter`).
+- Chat column vs events column: `isEvent` in `store.ts` (separate caps: 500 chat, 200 events) (kind `alert`/`mod` go right; width = hidden setting `eventsWidth`, dragged via `.splitter`).
 - Event lines: add with `icon`, `names` (bolded/colored in text), `say` (user message/reason), `unban` (login for the button).
 - Each file starts with a one-line comment saying what it does.
+- Messages you or the bot send: `markSent` before sending so `isEcho` skips Twitch's IRC copy (no double bot/trigger runs).
+- `modOnly` messages (restricted users) never go to OBS overlays; deleted messages are removed from the chat overlay.
 - Channel `demo` feeds fake IRC lines through the real parser: use it to test UI.
 
 ## Roadmap

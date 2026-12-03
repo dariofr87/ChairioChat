@@ -2,6 +2,7 @@
 import { useChat } from '../chat/store';
 import { tokenize } from '../chat/emotes';
 import { credit } from '../stream/stats';
+import { fire } from '../triggers/triggers';
 
 const yt = async (path: string, key: string) => {
   const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(key)}`);
@@ -70,6 +71,7 @@ function add(item: any) {
   const chat = useChat.getState();
   if (s.type === 'superChatEvent') {
     credit('Super Chats', a.displayName);
+    fire('donation', { user: a.displayName, amount: s.superChatDetails.amountDisplayString, message: s.superChatDetails.userComment });
     return chat.add({ kind: 'alert', icon: 'donation', text: `${a.displayName} sent a Super Chat ${s.superChatDetails.amountDisplayString}`, say: s.superChatDetails.userComment || undefined, names: [{ name: a.displayName }] });
   }
   if (s.type === 'newSponsorEvent') {

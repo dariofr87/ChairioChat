@@ -81,8 +81,14 @@ async function save(token: string, refresh: string) {
   useSession.setState({ auth: { token, refresh, login: v.login, userId: v.user_id, scopes: SCOPES } });
 }
 
-/** Returns false (and logs out) when the refresh token is no longer valid. */
-export async function refreshToken(): Promise<boolean> {
+/**
+ * Returns false (and logs out) when the refresh token is no longer valid. Refresh tokens work once, so parallel
+ * callers (e.g. many requests hitting 401 together) share one refresh instead of racing and logging you out.
+ */
+let refreshing: Promise<boolean> | null = null;
+export const refreshToken = (): Promise<boolean> => (refreshing ??= doRefresh().finally(() => (refreshing = null)));
+
+async function doRefresh(): Promise<boolean> {
   const auth = useSession.getState().auth;
   if (!auth) return false;
   const r = await post('token', { client_id: clientId(), grant_type: 'refresh_token', refresh_token: auth.refresh });

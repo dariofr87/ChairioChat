@@ -25,6 +25,7 @@ export function startKick(slug: string) {
     const r = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slug.trim().toLowerCase())}`);
     if (!r.ok) throw new Error(`channel "${slug}" not found (${r.status})`);
     const room = (await r.json()).chatroom.id;
+    if (closed) return;
     const open = () => {
       ws = new WebSocket(PUSHER);
       ws.onopen = () => ws!.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: `chatrooms.${room}.v2` } }));
@@ -45,7 +46,7 @@ export function startKick(slug: string) {
           });
         } else if (m.event === 'App\\Events\\MessageDeletedEvent') chat.markDeleted(`kick-${JSON.parse(m.data).message.id}`);
       };
-      ws.onclose = () => !closed && setTimeout(open, 3000);
+      ws.onclose = () => void (!closed && setTimeout(() => !closed && open(), 3000));
     };
     open();
     chat.notice(`Kick chat connected: ${slug}`);

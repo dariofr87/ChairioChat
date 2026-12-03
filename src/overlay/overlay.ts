@@ -4,7 +4,7 @@ import { clock } from '../clock';
 import { fontStack, loadFont } from '../fonts';
 
 type Part = { t: string; v: string; url?: string };
-type ChatLine = { name: string; color?: string; parts: Part[]; platform?: string; first?: boolean; streak?: number };
+type ChatLine = { id?: string; name: string; color?: string; parts: Part[]; platform?: string; first?: boolean; streak?: number };
 
 const q = new URLSearchParams(location.search);
 const type = q.get('type') ?? 'alerts';
@@ -120,8 +120,9 @@ function credits(sections: { title: string; names: string[] }[]) {
 
 const handlers: Record<string, (d: any) => void> = {
   alerts: (d) => (alertQueue.push(d.text), alertBusy || nextAlert()),
-  chat: (d: ChatLine) => {
-    root.insertAdjacentHTML('beforeend', `<div class="line">${line(d)}</div>`);
+  chat: (d: ChatLine & { remove?: string }) => {
+    if (d.remove) return root.querySelectorAll<HTMLElement>('.line').forEach((el) => el.dataset.id === d.remove && el.remove());
+    root.insertAdjacentHTML('beforeend', `<div class="line" data-id="${esc(d.id ?? '')}">${line(d)}</div>`);
     while (root.children.length > 15) root.firstElementChild!.remove();
   },
   pin: (d: ChatLine | null) => (root.innerHTML = d ? `<div class="pin">${line(d)}</div>` : ''),

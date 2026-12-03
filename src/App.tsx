@@ -4,7 +4,6 @@ import { useSession } from './session';
 import { FIELDS, useSettings } from './settings';
 import { refreshToken, SCOPES } from './twitch/auth';
 import { join, startChannelEvents } from './features/chat/connection';
-import { useChat } from './features/chat/store';
 import { loadBadges, loadEmotes } from './features/chat/emotes';
 import { ChatView } from './features/chat/ChatView';
 import { Composer } from './features/chat/Composer';
@@ -23,18 +22,17 @@ import { startKick } from './features/kick/kick';
 import { startYouTube } from './features/youtube/youtube';
 import { startStreamElements, startStreamlabs } from './features/donations/donations';
 import { useConnection } from './useConnection';
+import { obsConnect, obsDisconnect } from './features/obs/obs';
 import { StatusBar } from './features/stream/StatusBar';
 import { GreetBox } from './features/greet/GreetBox';
 import { UserCard } from './features/usercard/UserCard';
 import { refreshLive, refreshAds } from './features/stream/stats';
 import { fontStack, loadFont } from './fonts';
-import type { ChatMsg } from './features/chat/store';
-
-const isEvent = (m: ChatMsg) => (m.kind === 'alert' || m.kind === 'mod') && !m.held; // AutoMod-held messages stay in chat
+import { isEvent, useChat } from './features/chat/store';
 
 export function App() {
   const { channel, status, roomId, isMod, demo, auth, panel } = useSession();
-  const { theme, fontSize, eventsWidth, fontFamily, fontWeight, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken } = useSettings();
+  const { theme, fontSize, eventsWidth, fontFamily, fontWeight, splitEvents, kickChannel, youtubeKey, youtubeSource, seToken, slToken, obsAuto, obsUrl, obsPassword } = useSettings();
   const [input, setInput] = useState('');
   const broadcaster = !!auth && auth.userId === roomId;
 
@@ -97,6 +95,7 @@ export function App() {
   useConnection(youtubeKey && youtubeSource ? () => startYouTube(youtubeKey, youtubeSource) : null, [youtubeKey, youtubeSource]);
   useConnection(seToken ? () => startStreamElements(seToken) : null, [seToken]);
   useConnection(slToken ? () => startStreamlabs(slToken) : null, [slToken]);
+  useConnection(obsAuto ? () => (obsConnect(obsUrl, obsPassword), obsDisconnect) : null, [obsAuto, obsUrl, obsPassword]);
 
   // Drag the bar between chat and events (or arrow keys on it) to resize; double-click resets.
   const cols = useRef<HTMLDivElement>(null);

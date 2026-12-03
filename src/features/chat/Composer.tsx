@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useSession } from '../../session';
 import { run, HELP } from './commands';
-import { handle as botHandle } from '../bot/bot';
+import { handle as botHandle, markSent } from '../bot/bot';
 import { fire } from '../triggers/triggers';
 
 export function Composer() {
@@ -11,17 +11,16 @@ export function Composer() {
   const canSend = useSession((s) => !!s.auth || s.demo);
 
   const send = async () => {
-    const sent = text;
-    if (await run(sent)) {
-      setText('');
-      const me = useSession.getState().auth?.login ?? 'you';
-      const s = sent.trim();
-      if (s.startsWith('!')) {
-        // Twitch doesn't echo your own messages, so bot and triggers hear them here.
-        botHandle({ login: me, name: me, text: s, self: true });
-        fire('command', { user: me, command: s.slice(1).split(/\s+/)[0], message: s.split(/\s+/).slice(1).join(' '), badges: 'broadcaster/1' });
-      }
-    }
+    const s = text.trim();
+    const cmd = s.startsWith('!');
+    if (cmd) markSent(s); // before sending: Twitch's copy over IRC can arrive before the send call returns (isEcho skips it)
+    if (!(await run(text))) return;
+    setText('');
+    if (!cmd) return;
+    // Your own !commands are handled here, once.
+    const me = useSession.getState().auth?.login ?? 'you';
+    botHandle({ login: me, name: me, text: s, self: true });
+    fire('command', { user: me, command: s.slice(1).split(/\s+/)[0], message: s.split(/\s+/).slice(1).join(' '), badges: 'broadcaster/1' });
   };
 
   return (

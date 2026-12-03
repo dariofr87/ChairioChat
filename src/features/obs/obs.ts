@@ -15,8 +15,23 @@ const sha256b64 = async (s: string) =>
 /** obs-websocket auth: base64(sha256(base64(sha256(password + salt)) + challenge)) */
 export const obsAuth = async (password: string, salt: string, challenge: string) => sha256b64((await sha256b64(password + salt)) + challenge);
 
+/** Requests waiting on a socket that's going away would never answer (a trigger would hang): fail them. */
+function failPending() {
+  pending.forEach((p) => p.fail(new Error('OBS disconnected.')));
+  pending.clear();
+}
+
+let keep: { url: string; password: string } | null = null; // set while ChatDeck should stay connected
+let retry: ReturnType<typeof setTimeout>;
+
+/** Connects and keeps reconnecting every 10s (OBS started later, restarted...) until obsDisconnect(). */
 export function obsConnect(url: string, password: string) {
-  ws?.close();
+  keep = { url, password };
+  clearTimeout(retry);
+  const old = ws;
+  ws = null;
+  old?.close();
+  failPending();
   useObs.setState({ status: 'connecting', error: '' });
   const s = new WebSocket(url);
   ws = s;
@@ -41,14 +56,19 @@ export function obsConnect(url: string, password: string) {
   };
   s.onclose = (e) => {
     if (ws !== s) return;
-    useObs.setState({ status: 'off', error: e.code === 4009 ? 'Wrong OBS password.' : e.code === 1006 ? 'OBS not reachable. Is obs-websocket on?' : '' });
+    failPending();
+    useObs.setState({ status: 'off', error: e.code === 4009 ? 'Wrong OBS password.' : e.code === 1006 ? 'OBS not reachable. Is obs-websocket on? Retrying…' : '' });
+    if (keep && e.code !== 4009) retry = setTimeout(() => keep && obsConnect(keep.url, keep.password), 10_000);
   };
 }
 
 export const obsDisconnect = () => {
+  keep = null;
+  clearTimeout(retry);
   const s = ws;
   ws = null;
   s?.close();
+  failPending();
   useObs.setState({ status: 'off' });
 };
 
@@ -56,7 +76,8 @@ export function obsCall(requestType: string, requestData?: object): Promise<any>
   return new Promise((ok, fail) => {
     if (ws?.readyState !== WebSocket.OPEN) return fail(new Error('OBS is not connected.'));
     const requestId = String(++nextId);
-    pending.set(requestId, { ok, fail });
+    const t = setTimeout(() => pending.delete(requestId) && fail(new Error('OBS did not answer.')), 10_000);
+    pending.set(requestId, { ok: (d) => (clearTimeout(t), ok(d)), fail: (e) => (clearTimeout(t), fail(e)) });
     ws.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
   });
 }
