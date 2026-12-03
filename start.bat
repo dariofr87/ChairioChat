@@ -13,7 +13,9 @@ for %%u in ("%LOCALAPPDATA%\Programs\ChatDeck\Uninstall ChatDeck.exe" "%ProgramF
 )
 
 for /f %%i in ('git rev-parse HEAD') do set OLD=%%i
-git pull --ff-only
+rem npm install sometimes rewrites package-lock.json; that would block every later pull, so drop local edits to it.
+git checkout -- package-lock.json >nul 2>&1
+git pull --ff-only || echo Could not update. Starting the version you have.
 for /f %%i in ('git rev-parse HEAD') do set NEW=%%i
 if not exist node_modules set OLD=none
 if not exist dist\index.html set OLD=none

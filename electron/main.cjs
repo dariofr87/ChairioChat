@@ -68,6 +68,11 @@ function start() { app.whenReady().then(() => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url === win.webContents.getURL()) return; // reloads are fine
+    e.preventDefault();
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+  });
   if (process.env.VITE_DEV_SERVER_URL) win.loadURL(process.env.VITE_DEV_SERVER_URL);
   else win.loadFile(path.join(__dirname, '../dist/index.html'));
   let asking = false;

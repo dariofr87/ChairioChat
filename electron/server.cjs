@@ -18,7 +18,10 @@ function startServer(port, root) {
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(data);
     });
   });
-  const wss = new WebSocketServer({ server });
+  // Only ChatDeck (file:// page or dev server) and overlay pages served here may connect. Browsers send an Origin,
+  // so a random website can't push text onto your stream; tools without one (OBS docks, scripts) still can.
+  const allowed = new Set([undefined, 'null', 'file://', `http://127.0.0.1:${port}`, `http://localhost:${port}`, 'http://localhost:5173', 'http://127.0.0.1:5173']);
+  const wss = new WebSocketServer({ server, verifyClient: ({ origin }) => allowed.has(origin) });
   wss.on('connection', (ws) => {
     for (const m of retained.values()) ws.send(m);
     ws.on('message', (raw) => {

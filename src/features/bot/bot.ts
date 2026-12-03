@@ -94,6 +94,7 @@ export async function say(text: string, replyTo?: string) {
 const lastUse = new Map<string, number>(); // "trigger" and "trigger:user" -> time
 let linesSince: number[] = []; // per timer: chat lines since it last posted
 let lastPost: number[] = [];
+let turn: number[] = []; // per timer: which of its messages is next
 
 /** Called for every chat message (and your own sent from ChatDeck). */
 export function handle(m: { login: string; name: string; text: string; badges?: string; id?: string; self?: boolean }) {
@@ -133,7 +134,8 @@ setInterval(() => {
     if (!t.enabled || !msgs.length || now - lastPost[i] < t.every * 60_000 || linesSince[i] < t.lines) return;
     lastPost[i] = now;
     linesSince[i] = 0;
-    say(fill(msgs[Math.floor(now / 1000) % msgs.length], { user: useSession.getState().channel, args: [], count: 0, channel: useSession.getState().channel }));
+    turn[i] = (turn[i] ?? -1) + 1;
+    say(fill(msgs[turn[i] % msgs.length], { user: useSession.getState().channel, args: [], count: 0, channel: useSession.getState().channel }));
   });
 }, 15_000);
 
