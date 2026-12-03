@@ -26,4 +26,17 @@ small { opacity: .7; font-size: .6em; }
 .roll h2 { margin: 40px 0 8px; font-size: 32px; color: #c9b8ff; }
 .roll p { margin: 4px 0; }
 
+.chip { display: inline-block; font-size: .7em; font-weight: 700; line-height: 1.4; padding: 0 .35em; border-radius: .25em; margin-right: .3em; vertical-align: .1em; text-shadow: none; }
+.chip.first { background: #2f9e52; }
+.chip.streak { background: #c2410c; }
+
+.ads #root { position: fixed; inset: 0; display: grid; padding: 24px; }
+.adtext { padding: .25em .7em; border-radius: .4em; font-variant-numeric: tabular-nums; }
+.adbar { position: fixed; background: rgb(0 0 0 / .35); }
+.adbar i { display: block; background: var(--c); width: 100%; height: 100%; }
+.adbar.top, .adbar.bottom, .adbar.middle { left: 0; right: 0; height: var(--t); }
+.adbar.top { top: 0; } .adbar.bottom { bottom: 0; } .adbar.middle { top: calc(50% - var(--t) / 2); }
+.adbar.vertical { top: 0; bottom: 0; width: var(--t); display: flex; align-items: flex-end; }
+.adbar.left { left: 0; } .adbar.right { right: 0; }
+
 @media (prefers-reduced-motion: reduce) { .alert, .line { animation: none; } }

@@ -37,6 +37,7 @@ export function SettingsPanel() {
                   </select>
                 )
                 : typeof f.def === 'number' ? <input id={id} type="number" value={Number(v)} onChange={(e) => set(f.key, Number(e.target.value))} />
+                : 'color' in f ? <input id={id} type="color" value={String(v)} onChange={(e) => set(f.key, e.target.value)} />
                 : 'secret' in f ? <SecretInput id={id} value={String(v)} onChange={(x) => set(f.key, x)} />
                 : <input id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)} />;
               return (

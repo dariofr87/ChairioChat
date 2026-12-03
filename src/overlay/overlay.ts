@@ -1,10 +1,10 @@
-// OBS browser-source overlays: one page, ?type=alerts|chat|pin|timer|wheel|credits. Data comes from the app via the local relay.
+// OBS browser-source overlays: one page, ?type=alerts|chat|pin|timer|wheel|credits|ads. Data comes from the app via the local relay.
 import './overlay.css';
 import { clock } from '../clock';
 import { fontStack, loadFont } from '../fonts';
 
 type Part = { t: string; v: string; url?: string };
-type ChatLine = { name: string; color?: string; parts: Part[]; platform?: string };
+type ChatLine = { name: string; color?: string; parts: Part[]; platform?: string; first?: boolean; streak?: number };
 
 const q = new URLSearchParams(location.search);
 const type = q.get('type') ?? 'alerts';
@@ -13,8 +13,10 @@ document.body.className = type;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const html = (ps: Part[]) => ps.map((p) => (p.t === 'emote' ? `<img class="emote" src="${esc(p.url!)}" alt="">` : esc(p.v))).join('');
+const chips = (m: ChatLine) =>
+  (m.streak ? `<span class="chip streak">🔥 ${m.streak}</span>` : '') + (m.first ? '<span class="chip first">1st</span>' : '');
 const line = (m: ChatLine) =>
-  `<b style="color:${esc(m.color || '#c9b8ff')}">${esc(m.name)}</b>${m.platform ? ` <small>${esc(m.platform)}</small>` : ''} ${html(m.parts)}`;
+  `${chips(m)}<b style="color:${esc(m.color || '#c9b8ff')}">${esc(m.name)}</b>${m.platform ? ` <small>${esc(m.platform)}</small>` : ''} ${html(m.parts)}`;
 
 // ---- alerts: queued, 6s each
 const alertQueue: string[] = [];
@@ -36,6 +38,32 @@ setInterval(() => {
   root.innerHTML =
     (countdown.end ? `<div class="clock"><small>${esc(countdown.label)}</small>${clock(countdown.end - Date.now())}</div>` : '') +
     (timer.start || timer.acc ? `<div class="clock">${clock(elapsed)}</div>` : '');
+}, 250);
+
+// ---- ad timer: warning before the ad, countdown during it. Text or a shrinking bar, 9 positions.
+type AdLook = { style: string; label: string; size: number; thickness: number; color: string; place: string };
+let ads: { next: number; run: { start: number; end: number } | null; approach: (AdLook & { within: number }) | null; running: AdLook | null } | null = null;
+setInterval(() => {
+  if (type !== 'ads' || !ads) return;
+  const now = Date.now();
+  const { next, run, approach, running } = ads;
+  let look: AdLook | null = null;
+  let left = 0;
+  let total = 1;
+  if (running && run && now >= run.start && now < run.end) (look = running), (left = run.end - now), (total = run.end - run.start);
+  else if (approach && next > now && next - now <= approach.within) (look = approach), (left = next - now), (total = approach.within);
+  if (!look) return void (root.innerHTML = '');
+  const [v, h] = look.place === 'middle' ? ['center', 'center'] : look.place.split('-').length === 2 ? look.place.split('-')
+    : ['top', 'bottom'].includes(look.place) ? [look.place, 'center'] : ['center', look.place];
+  const pct = Math.max(0, Math.min(100, (left / total) * 100));
+  if (look.style === 'bar') {
+    const vertical = look.place === 'left' || look.place === 'right';
+    const edge = vertical ? look.place : v === 'center' ? 'middle' : v;
+    root.innerHTML = `<div class="adbar ${vertical ? 'vertical' : ''} ${edge}" style="--t:${look.thickness}px;--c:${esc(look.color)}"><i style="${vertical ? 'height' : 'width'}:${pct}%"></i></div>`;
+  } else {
+    const align = (x: string) => (x === 'center' ? 'center' : x === 'top' || x === 'left' ? 'start' : 'end');
+    root.innerHTML = `<div class="adtext" style="align-self:${align(v)};justify-self:${align(h)};font-size:${look.size}px;background:${esc(look.color)}">${esc(look.label).replace('{TIMER}', clock(left))}</div>`;
+  }
 }, 250);
 
 // ---- wheel: the app picks the winner, the overlay animates to it
@@ -100,6 +128,7 @@ const handlers: Record<string, (d: any) => void> = {
   timer: (d) => (timers = d),
   wheel: (d) => spin(d.entries, d.winner),
   credits: (d) => credits(d.sections),
+  ads: (d) => (ads = d),
 };
 
 function applyStyle(d: { size: number; padding: number; bg: number; font: string; weight: string }) {

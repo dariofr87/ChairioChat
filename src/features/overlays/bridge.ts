@@ -3,9 +3,10 @@ import { create } from 'zustand';
 import { useChat, type ChatMsg } from '../chat/store';
 import { tokenize } from '../chat/emotes';
 import { useSettings, type Settings } from '../../settings';
+import { useStats } from '../stream/stats';
 
 export const OVERLAY_PORT = 3737; // shortcut: fixed port, must match electron/main.cjs
-export const OVERLAY_TYPES = ['alerts', 'chat', 'pin', 'timer', 'wheel', 'credits'] as const;
+export const OVERLAY_TYPES = ['alerts', 'chat', 'pin', 'timer', 'wheel', 'credits', 'ads'] as const;
 
 const inElectron = navigator.userAgent.includes('Electron');
 export const useBridge = create<{ connected: boolean; pinned: ChatMsg | null }>(() => ({ connected: false, pinned: null }));
@@ -33,7 +34,7 @@ export function overlaySend(type: string, data: unknown, retain = false) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(s);
 }
 
-const chatLine = (m: ChatMsg) => ({ name: m.name, color: m.color, parts: m.parts ?? tokenize(m.text, m.emotes), platform: m.platform });
+const chatLine = (m: ChatMsg) => ({ name: m.name, color: m.color, parts: m.parts ?? tokenize(m.text, m.emotes), platform: m.platform, first: m.first, streak: m.streak });
 
 export function pin(m: ChatMsg | null) {
   useBridge.setState({ pinned: m });
@@ -56,3 +57,33 @@ const sendStyle = (s: Settings) =>
   overlaySend('style', { size: s.overlayFontSize, padding: s.overlayPadding, bg: s.overlayBgOpacity, font: s.fontFamily, weight: s.fontWeight }, true);
 sendStyle(useSettings.getState());
 useSettings.subscribe(sendStyle);
+
+// Ad timer overlay: next ad + running ad + its look, retained. Sent only when something it uses changes.
+const adLook = (s: Settings, w: 'Approach' | 'Run') => ({
+  style: s[`ad${w}Style`], label: s[`ad${w}Label`], size: s[`ad${w}Size`], thickness: s[`ad${w}Thickness`], color: s[`ad${w}Color`], place: s[`ad${w}Place`],
+});
+let preview = 0; // start time of a test run (testAds), 0 = real data
+let lastAds = '';
+function sendAds() {
+  const s = useSettings.getState();
+  const { ads, adRun } = useStats.getState();
+  const p = preview && Date.now() < preview + 40_000 ? preview : 0;
+  const data = {
+    next: p ? p + 10_000 : ads?.next ?? 0,
+    run: p ? { start: p + 10_000, end: p + 40_000 } : adRun,
+    approach: s.adShowApproach ? { ...adLook(s, 'Approach'), within: p ? 10_000 : s.adApproachDelay * 1000 } : null,
+    running: s.adShowRun ? adLook(s, 'Run') : null,
+  };
+  const key = JSON.stringify(data);
+  if (key !== lastAds) (lastAds = key), overlaySend('ads', data, true);
+}
+sendAds();
+useSettings.subscribe(sendAds);
+useStats.subscribe(sendAds);
+
+/** Preview in OBS: a 10s warning, then a 30s ad. Settings changes show live meanwhile. */
+export function testAds() {
+  preview = Date.now();
+  sendAds();
+  setTimeout(sendAds, 40_500);
+}

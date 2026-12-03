@@ -64,7 +64,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
           return img && <img key={b} className="badge" src={img.url} alt={img.title} title={img.title} />;
         })}
       {m.platform && <span className={`platform ${m.platform}`}>{m.platform === 'kick' ? 'K' : 'YT'}</span>}
-      {m.streak && <span className="chip streak" title="Watch streak">🔥 {m.streak}-stream streak</span>}
+      {m.streak && <span className="chip streak" title={`Watch streak: ${m.streak} streams in a row`}>🔥 {m.streak}</span>}
       {m.first && <span className="chip first">1st</span>}
       {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
       {m.returning && <span className="chip returning">returning</span>}

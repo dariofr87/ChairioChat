@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Panel } from '../../Panel';
 import { useChat } from '../chat/store';
 import { useStats, topChatters } from '../stream/stats';
-import { useBridge, overlaySend, pin, OVERLAY_PORT, OVERLAY_TYPES } from './bridge';
+import { useBridge, overlaySend, pin, testAds, OVERLAY_PORT, OVERLAY_TYPES } from './bridge';
 
 const base = import.meta.env.DEV ? 'http://localhost:5173' : `http://127.0.0.1:${OVERLAY_PORT}`;
-const SIZES: Record<string, string> = { alerts: '1920×1080', chat: '500×800', pin: '800×200', timer: '400×250', wheel: '600×640', credits: '1920×1080' };
+const SIZES: Record<string, string> = { alerts: '1920×1080', chat: '500×800', pin: '800×200', timer: '400×250', wheel: '600×640', credits: '1920×1080', ads: '1920×1080' };
 
 function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
@@ -84,9 +84,11 @@ export function OverlaysPanel() {
       </fieldset>
       <fieldset>
         <legend>Credits and tests</legend>
+        <p className="muted">Ad timer look: Settings → Ad timer overlay.</p>
         <div className="row-buttons">
           <button onClick={rollCredits}>Roll credits</button>
           <button onClick={() => overlaySend('alerts', { text: 'Test alert: pixel_wren subscribed!' })}>Test alert</button>
+          <button onClick={testAds}>Test ad timer</button>
         </div>
       </fieldset>
     </Panel>

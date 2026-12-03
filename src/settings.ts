@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-type Field = { key: string; label: string; def: string | number | boolean; section: string; options?: string[]; help?: string; secret?: boolean; hidden?: boolean };
+type Field = { key: string; label: string; def: string | number | boolean; section: string; options?: string[]; help?: string; secret?: boolean; hidden?: boolean; color?: boolean };
 
 export const FIELDS = [
   { key: 'clientId', label: 'Twitch Client ID', def: '', section: 'Account', secret: true, help: 'From dev.twitch.tv/console. App type: Public. See README.' },
@@ -30,6 +30,22 @@ export const FIELDS = [
   { key: 'overlayFontSize', label: 'Font size (px)', def: 22, section: 'Chat overlay (OBS)' },
   { key: 'overlayPadding', label: 'Vertical padding per message (px)', def: 6, section: 'Chat overlay (OBS)' },
   { key: 'overlayBgOpacity', label: 'Message background opacity (0 = transparent, 100 = solid)', def: 45, section: 'Chat overlay (OBS)' },
+  // Ad timer overlay, modeled on Twitchat's ad break overlay: a warning before the ad, a countdown while it runs.
+  { key: 'adShowApproach', label: 'Show warning before an ad', def: true, section: 'Ad timer overlay (OBS)' },
+  { key: 'adApproachDelay', label: 'Warning starts this many seconds before', def: 60, section: 'Ad timer overlay (OBS)' },
+  { key: 'adApproachStyle', label: 'Warning style', def: 'text', section: 'Ad timer overlay (OBS)', options: ['text', 'bar'] },
+  { key: 'adApproachLabel', label: 'Warning text ({TIMER} = countdown)', def: 'Ad break in {TIMER}', section: 'Ad timer overlay (OBS)' },
+  { key: 'adApproachSize', label: 'Warning text size (px)', def: 40, section: 'Ad timer overlay (OBS)' },
+  { key: 'adApproachThickness', label: 'Warning bar thickness (px)', def: 12, section: 'Ad timer overlay (OBS)' },
+  { key: 'adApproachColor', label: 'Warning color', def: '#8f6cff', section: 'Ad timer overlay (OBS)', color: true },
+  { key: 'adApproachPlace', label: 'Warning position', def: 'top', section: 'Ad timer overlay (OBS)', options: ['top-left', 'top', 'top-right', 'left', 'middle', 'right', 'bottom-left', 'bottom', 'bottom-right'] },
+  { key: 'adShowRun', label: 'Show countdown during the ad', def: true, section: 'Ad timer overlay (OBS)' },
+  { key: 'adRunStyle', label: 'Countdown style', def: 'bar', section: 'Ad timer overlay (OBS)', options: ['text', 'bar'] },
+  { key: 'adRunLabel', label: 'Countdown text ({TIMER} = time left)', def: 'Back in {TIMER}', section: 'Ad timer overlay (OBS)' },
+  { key: 'adRunSize', label: 'Countdown text size (px)', def: 40, section: 'Ad timer overlay (OBS)' },
+  { key: 'adRunThickness', label: 'Countdown bar thickness (px)', def: 12, section: 'Ad timer overlay (OBS)' },
+  { key: 'adRunColor', label: 'Countdown color', def: '#e5534b', section: 'Ad timer overlay (OBS)', color: true },
+  { key: 'adRunPlace', label: 'Countdown position', def: 'bottom', section: 'Ad timer overlay (OBS)', options: ['top-left', 'top', 'top-right', 'left', 'middle', 'right', 'bottom-left', 'bottom', 'bottom-right'] },
   { key: 'obsUrl', label: 'obs-websocket address', def: 'ws://127.0.0.1:4455', section: 'OBS' },
   { key: 'obsPassword', label: 'obs-websocket password', def: '', section: 'OBS', secret: true, help: 'OBS → Tools → WebSocket Server Settings → Show Connect Info.' },
   { key: 'seToken', label: 'StreamElements JWT token', def: '', section: 'Donations', secret: true, help: 'streamelements.com → your avatar → Account → Channels → Show secrets → JWT Token.' },

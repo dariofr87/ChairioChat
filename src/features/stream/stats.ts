@@ -7,9 +7,10 @@ type Stats = {
   live: { viewers: number; startedAt: number; game: string } | null;
   credits: Record<string, string[]>; // section -> names, for the credits overlay
   ads: { next: number; snoozes: number } | null; // broadcaster only
+  adRun: { start: number; end: number } | null; // ad break in progress (EventSub), for the ad timer overlay
 };
 
-export const useStats = create<Stats>(() => ({ counts: {}, live: null, credits: {}, ads: null }));
+export const useStats = create<Stats>(() => ({ counts: {}, live: null, credits: {}, ads: null, adRun: null }));
 
 export function credit(section: string, name?: string) {
   if (!name) return;

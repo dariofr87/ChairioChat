@@ -12,7 +12,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 ## Map
 - `electron/main.cjs`: window, starts overlay server, CORS header fix for id.twitch.tv + kick.com/api, external links
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
-- `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits`
+- `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
 - `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo)
 - `src/settings.ts`: every setting. Add one line to `FIELDS` and the panel shows it
 - `src/twitch/`: shared Twitch layer, no UI
@@ -23,7 +23,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `chat/`: `connection.ts` (join channel, mod log), `ingest.ts` (IRC to store), `store.ts`, `emotes.ts` (BTTV/FFZ/7TV/badges + `tokenize`), `commands.ts` (/commands, sending), `demo.ts`, `ChatView`/`Message`/`Composer`
   - `alerts/alerts.ts`: subs/gifts/raids from IRC USERNOTICE (events column); watch streaks become chat messages (`watchStreak`); follows/redeems/ads via `on()`
   - `hype/HypeBanner.tsx`, `polls/` (store + `PollsPanel`), `stream/` (`stats.ts`: viewers, credits, ad schedule + `runAd`; `StreamPanel`; `StatusBar`: footer with panel buttons, viewers, ad countdown)
-  - `overlays/`: `bridge.ts` (app -> overlay server: `overlaySend(type, data, retain)`, `pin()`, forwards chat + alerts), `OverlaysPanel` (URLs, wheel, credits, `PinnedBar`)
+  - `overlays/`: `bridge.ts` (app -> overlay server: `overlaySend(type, data, retain)`, `pin()`, forwards chat + alerts, ad timer state + `testAds`), `OverlaysPanel` (URLs, wheel, credits, `PinnedBar`)
   - `timers/`: count-up timer + countdown, mirrored to the timer overlay
   - `obs/`: obs-websocket v5 client (`obsCall`) + `ObsPanel` (scenes, sources)
   - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)

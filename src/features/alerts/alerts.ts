@@ -3,7 +3,7 @@ import type { IrcMsg } from '../../twitch/irc';
 import { on } from '../../twitch/events';
 import { useSettings, type Settings } from '../../settings';
 import { useChat, type ChatMsg } from '../chat/store';
-import { credit } from '../stream/stats';
+import { credit, useStats } from '../stream/stats';
 
 type Alert = Pick<ChatMsg, 'text' | 'login' | 'name' | 'raid'>;
 
@@ -57,6 +57,8 @@ on('channel.channel_points_custom_reward_redemption.add', '1', 'broadcaster', (e
   useSettings.getState().alertRedeems &&
   alert(`${ev.user_name} redeemed ${ev.reward.title} (${ev.reward.cost} points)${ev.user_input ? `: ${ev.user_input}` : ''}`),
 );
-on('channel.ad_break.begin', '1', 'broadcaster', (ev) =>
-  alert(`Ad break started: ${ev.duration_seconds}s${ev.is_automatic ? ' (automatic)' : ''}`),
-);
+on('channel.ad_break.begin', '1', 'broadcaster', (ev) => {
+  const start = Date.parse(ev.started_at) || Date.now();
+  useStats.setState({ adRun: { start, end: start + ev.duration_seconds * 1000 } });
+  alert(`Ad break started: ${ev.duration_seconds}s${ev.is_automatic ? ' (automatic)' : ''}`);
+});

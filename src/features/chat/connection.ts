@@ -15,7 +15,7 @@ export function join(channel: string) {
   channel = channel.trim().replace(/^#/, '').toLowerCase();
   const demo = channel === 'demo';
   useChat.getState().reset();
-  useStats.setState({ counts: {}, live: null, credits: {}, ads: null });
+  useStats.setState({ counts: {}, live: null, credits: {}, ads: null, adRun: null });
   useSession.setState({ channel, demo, isMod: demo, roomId: null, modLog: false, replyTo: null });
   if (demo) {
     useSession.setState({ status: 'demo' });
