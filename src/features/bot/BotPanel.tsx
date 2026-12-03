@@ -86,8 +86,9 @@ export function BotPanel() {
         {commands.length > 6 && <input value={filter} placeholder="Find a command" aria-label="Find a command" onChange={(e) => setFilter(e.target.value)} />}
         {commands.map((c, i) => !`${c.trigger} ${c.reply}`.toLowerCase().includes(filter.toLowerCase()) ? null : (
           <details key={i} className={`bot-item ${c.enabled ? '' : 'off'}`} {...openProps(`c${i}`)}>
-            <summary>{c.warn || unsupported(c.reply).length ? '⚠ ' : ''}<b>!{c.trigger || '…'}</b> <span className="muted">{c.reply}</span></summary>
-            {c.warn && <small className="error">{c.warn}</small>}
+            <summary>{c.warn?.replace(/unsupported: [^;]*;?\s*/, '') || unsupported(c.reply).length ? '⚠ ' : ''}<b>!{c.trigger || '…'}</b> <span className="muted">{c.reply}</span></summary>
+            {[c.warn?.replace(/unsupported: [^;]*;?\s*/, ''), unsupported(c.reply).length ? `Not supported yet, sent as typed: ${unsupported(c.reply).join(' ')}` : '']
+              .filter(Boolean).map((w) => <small key={w} className="error">{w}</small>)}
             <label>Command <input value={c.trigger} placeholder="discord" onChange={(e) => setCmd(i, { trigger: e.target.value.replace(/^!/, '').trim() })} /></label>
             <label>Also answers to <input value={c.aliases.join(' ')} placeholder="dc disc" onChange={(e) => setCmd(i, { aliases: e.target.value.split(/[\s,]+/).map((a) => a.replace(/^!/, '')).filter(Boolean) })} /></label>
             <label>Reply <textarea rows={2} value={c.reply} placeholder="Join the Discord: …" onChange={(e) => setCmd(i, { reply: e.target.value })} /></label>

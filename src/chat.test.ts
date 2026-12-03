@@ -205,7 +205,7 @@ describe('bot, suspicious users, search', () => {
   it('imports SE commands and flags unknown variables', () => {
     const c = fromSE({ command: '!so', aliases: ['!shout'], reply: 'go ${touser} ${user.time_following}', accessLevel: 500, cooldown: { global: 3, user: 9 } });
     expect(c).toMatchObject({ trigger: 'so', aliases: ['shout'], level: 'mod', cooldown: 3, userCooldown: 9, enabled: true });
-    expect(c.warn).toContain('${user.time_following}');
+    expect(unsupported(c.reply)).toEqual(['${user.time_following}']);
     expect(unsupported('${user} ${count}')).toEqual([]);
   });
   it('ranks badges', () => {
@@ -471,5 +471,34 @@ describe('/mod /unmod /vip /unvip', () => {
     expect(chatStore.getState().messages.at(-1)?.text).toMatch(/Missing scope.*log in again/);
     vi.unstubAllGlobals();
     sess.setState({ auth: null, roomId: '' } as any);
+  });
+});
+
+import { resolveServices } from './features/bot/services';
+describe('ranges and $(weather)', () => {
+  const ctx = { user: 'Ann', args: ['New', 'York', 'City'], count: 0, channel: 'me' };
+  it('${1:} and ${2:3}', () => {
+    expect(fill('in ${1:}!', ctx)).toBe('in New York City!');
+    expect(fill('${2:3}', ctx)).toBe('York City');
+    expect(fill('${1:}', { ...ctx, args: ['$(weather', 'x)'] })).toBe('$ (weather x)');
+    expect(unsupported('${sender}, weather in: $(weather ${1:})')).toEqual([]);
+    expect(unsupported('$(customapi https://x) ${1:2}')).toEqual(['$(customapi)']);
+  });
+  it('weather via Open-Meteo, cached; failures and unknown places answer politely', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url.split('?')[0]);
+      if (url.includes('geocoding')) return new Response(JSON.stringify(url.includes('Nowhere') ? {} : { results: [{ name: 'London', country: 'United Kingdom', latitude: 51.5, longitude: -0.12 }] }));
+      return new Response(JSON.stringify({ current: { temperature_2m: 12.4, weather_code: 61, wind_speed_10m: 14.2, relative_humidity_2m: 80 } }));
+    }));
+    expect(await resolveServices('Ann, weather in: $(weather London)')).toBe('Ann, weather in: London, United Kingdom: 🌧️ light rain, 12°C (54°F), wind 14 km/h, humidity 80%');
+    await resolveServices('$(weather london)');
+    expect(urls.length).toBe(2); // second one from the cache
+    expect(await resolveServices('$(weather Nowhere)')).toBe("I can't find a place called Nowhere.");
+    expect(await resolveServices('$(weather )')).toBe('Tell me a place, e.g. !weather London');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+    expect(await resolveServices('$(weather Paris)')).toBe('weather is unavailable right now');
+    expect(await resolveServices('$(customapi x)')).toBe('$(customapi x)');
+    vi.unstubAllGlobals();
   });
 });

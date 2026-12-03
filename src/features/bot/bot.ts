@@ -10,6 +10,7 @@ import { run } from '../chat/commands';
 import { duration } from '../../clock';
 import { useBotAccount, sendAsBot, botLogin } from './account';
 import { useQuotes, quoteCommand, importQuotes, QUOTE_COMMANDS } from './quotes';
+import { resolveServices, SERVICE_NAMES } from './services';
 
 export type Level = 'everyone' | 'sub' | 'vip' | 'mod' | 'broadcaster';
 export type Cmd = { trigger: string; aliases: string[]; reply: string; level: Level; cooldown: number; userCooldown: number; enabled: boolean; warn?: string };
@@ -21,10 +22,13 @@ export const useBot = create<Bot>()(persist((): Bot => ({ enabled: true, onlyLiv
 export const newCmd = (): Cmd => ({ trigger: '', aliases: [], reply: '', level: 'everyone', cooldown: 10, userCooldown: 0, enabled: true });
 export const newTimer = (): Timer => ({ messages: [''], every: 20, lines: 5, enabled: true });
 
-export const VARIABLES = ['${user}', '${touser}', '${1}', '${count}', '${uptime}', '${game}', '${channel}', '${random.1-100}', "${random.pick 'a' 'b'}"];
-const SUPPORTED = /^(user|sender|user\.name|touser|[1-9]|count|uptime|game|channel|random\.\d+-\d+|random\.pick .+)$/;
-/** Variables in a reply the bot can't fill (left as typed). */
-export const unsupported = (reply: string) => [...reply.matchAll(/\$\{([^}]+)\}/g)].map((m) => m[1]).filter((v) => !SUPPORTED.test(v));
+export const VARIABLES = ['${user}', '${touser}', '${1}', '${1:}', '${2:4}', '${count}', '${uptime}', '${game}', '${channel}', '${random.1-100}', "${random.pick 'a' 'b'}"];
+const SUPPORTED = /^(user|sender|user\.name|touser|[1-9]|[1-9]:[1-9]?|count|uptime|game|channel|random\.\d+-\d+|random\.pick .+)$/;
+/** Variables and $(services) in a reply the bot can't fill (left as typed). */
+export const unsupported = (reply: string) => [
+  ...[...reply.matchAll(/\$\{([^}]+)\}/g)].map((m) => m[1]).filter((v) => !SUPPORTED.test(v)).map((v) => `\${${v}}`),
+  ...[...reply.matchAll(/\$\((\w+)/g)].map((m) => m[1]).filter((s) => !SERVICE_NAMES.includes(s.toLowerCase())).map((s) => `$(${s})`),
+];
 
 const word = (s = '') => s.replace(/^@/, '').replace(/[^\w]/g, ''); // viewer input can only become a plain word
 
@@ -34,6 +38,9 @@ export function fill(reply: string, ctx: { user: string; args: string[]; count: 
     if (v === 'user' || v === 'sender' || v === 'user.name') return ctx.user;
     if (v === 'touser') return word(ctx.args[0]) || ctx.user;
     if (/^[1-9]$/.test(v)) return word(ctx.args[Number(v) - 1]);
+    // ${1:} = words 1 to the end, ${2:4} = words 2 to 4. Viewer text, so it can't open a $(service).
+    const range = v.match(/^([1-9]):([1-9])?$/);
+    if (range) return ctx.args.slice(Number(range[1]) - 1, range[2] ? Number(range[2]) : undefined).join(' ').replace(/\$\(/g, '$ (');
     if (v === 'count') return String(ctx.count);
     if (v === 'uptime') return ctx.uptime ?? 'offline';
     if (v === 'game') return ctx.game ?? '';
@@ -214,7 +221,8 @@ export function handle(m: { login: string; name: string; text: string; badges?: 
   let count = bot.counts[key] ?? 0;
   if (cmd.reply.includes('${count}')) useBot.setState({ counts: { ...bot.counts, [key]: ++count } });
   const live = useStats.getState().live;
-  say(fill(cmd.reply, { user: m.name, args, count, channel: useSession.getState().channel, uptime: live ? duration((now - live.startedAt) / 1000) : undefined, game: live?.game }), m.id);
+  const text = fill(cmd.reply, { user: m.name, args, count, channel: useSession.getState().channel, uptime: live ? duration((now - live.startedAt) / 1000) : undefined, game: live?.game });
+  resolveServices(text).then((t) => say(t, m.id));
 }
 
 /** Timed messages: each posts when its minutes have passed AND enough chat lines happened since its last post. */
@@ -243,8 +251,7 @@ const seLevel = (n = 100): Level => (n >= 1500 ? 'broadcaster' : n >= 500 ? 'mod
 
 export function fromSE(c: any): Cmd {
   const reply = String(c.reply ?? '');
-  const bad = unsupported(reply);
-  const warns = [bad.length ? `unsupported: ${bad.map((b) => `\${${b}}`).join(' ')}` : '', c.type === 'whisper' ? 'was a whisper, now posts in chat' : ''].filter(Boolean);
+  const warns = [c.type === 'whisper' ? 'was a whisper, now posts in chat' : ''].filter(Boolean); // unsupported variables are checked live in the panel
   return {
     trigger: String(c.command ?? '').replace(/^!/, ''),
     aliases: (c.aliases ?? []).map((a: string) => String(a).replace(/^!/, '')),
@@ -322,5 +329,5 @@ export async function importStreamElements(jwt: string) {
     commands: [...bot.commands.filter((c) => !names.has(c.trigger.toLowerCase())), ...imported],
     timers: [...bot.timers, ...timers.map(timerFromSE).filter((t) => t.messages.some((m) => m.trim()))],
   });
-  return { commands: imported.length, timers: timers.length, flagged: imported.filter((c) => c.warn).length, quotes: quotes ? importQuotes(quotes) : null };
+  return { commands: imported.length, timers: timers.length, flagged: imported.filter((c) => c.warn || unsupported(c.reply).length).length, quotes: quotes ? importQuotes(quotes) : null };
 }
