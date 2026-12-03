@@ -22,6 +22,7 @@ const LINES: [string, string][] = [
   ['is the giveaway still on?', ''],
   ['catJAM catJAM', ''],
   ['💜 love this stream Kappa', '25:19-23'],
+  ['did you see this?? https://clips.twitch.tv/InsaneClutchDemo-AbC123xyz', ''],
 ];
 
 // Fake EventSub events (follows, mod actions by ModMarta), sent through the real handlers.

@@ -38,6 +38,7 @@ export const FIELDS = [
   { key: 'hlReturning', label: 'Returning chatters', def: '#4c8dff', section: 'Highlight colors', color: true },
   { key: 'hlBits', label: 'Bits messages', def: '#d29922', section: 'Highlight colors', color: true },
   { key: 'hlStreak', label: 'Watch streaks', def: '#f97316', section: 'Highlight colors', color: true },
+  { key: 'hlAutomod', label: 'AutoMod held messages', def: '#ef4444', section: 'Highlight colors', color: true },
   // Event card colors: key evX styles class .ev-x through the CSS var --ev-x (applied in App.tsx).
   { key: 'evFollow', label: 'Follows', def: '#f472b6', section: 'Event colors', color: true },
   { key: 'evSub', label: 'Subs', def: '#9146ff', section: 'Event colors', color: true },
@@ -50,7 +51,6 @@ export const FIELDS = [
   { key: 'evBan', label: 'Bans', def: '#ef4444', section: 'Event colors', color: true },
   { key: 'evTimeout', label: 'Timeouts', def: '#ef4444', section: 'Event colors', color: true },
   { key: 'evUnban', label: 'Unbans', def: '#3fb950', section: 'Event colors', color: true },
-  { key: 'evAutomod', label: 'AutoMod held messages', def: '#fb923c', section: 'Event colors', color: true },
   { key: 'evGreet', label: 'Say hello box', def: '#3fb950', section: 'Event colors', color: true },
   { key: 'evOther', label: 'Ads and other mod actions', def: '#8b8fa3', section: 'Event colors', color: true },
   { key: 'overlayFontSize', label: 'Font size (px)', def: 22, section: 'Chat overlay (OBS)' },

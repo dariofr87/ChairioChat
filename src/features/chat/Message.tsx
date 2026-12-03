@@ -12,6 +12,7 @@ import { LineIcon, ICONS } from '../../LineIcon';
 import { decide } from '../automod/automod';
 import { openCard } from '../usercard/UserCard';
 import { attempt } from '../../Panel';
+import { ClipPreview } from '../clips/ClipPreview';
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -56,6 +57,26 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
   const isMod = useSession((x) => x.isMod);
   const [unbanned, setUnbanned] = useState(false);
 
+  if (m.held) {
+    const who = m.names?.[0];
+    const h = m.held;
+    return (
+      <div className={`line msg held hl-automod ${Date.now() - m.ts < 3000 ? 'fresh' : ''}`}>
+        {s.timestamps && <time>{time(m.ts)}</time>}
+        <EventIcon m={m} />
+        <b className="name" style={{ color: s.nameColors && who?.color ? who.color : undefined }}>{who?.name}</b>: <Text text={h.text} />
+        <span className="chip automod" title="Held by AutoMod">AutoMod{h.why ? `: ${h.why}` : ''}</span>
+        {h.status ? <span className={`held-status ${h.status}`}>{h.status}</span>
+          : isMod && (
+            <span className="held-btns">
+              <button className="allow" onClick={() => attempt(() => decide(h.msgId, true)).then((e) => e && useChat.getState().notice(e))}>Allow</button>
+              <button className="deny" onClick={() => attempt(() => decide(h.msgId, false)).then((e) => e && useChat.getState().notice(e))}>Deny</button>
+            </span>
+          )}
+      </div>
+    );
+  }
+
   if (m.kind !== 'msg')
     return (
       // fresh: blinks for 3s when it arrives (not when an old line re-mounts)
@@ -64,20 +85,13 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
         <EventIcon m={m} />
         {m.icon || m.names ? <EventText m={m} colors={s.nameColors} /> : <Text text={m.text} />}
         {m.say && <span className="say"> · <Text text={m.say} /></span>}
-        {m.held && <span className="held-text"><Text text={m.held.text} /></span>}
-        {m.held && (m.held.status ? <span className={`held-status ${m.held.status}`}>{m.held.status}</span>
-          : isMod && (
-            <span className="held-btns">
-              <button className="allow" onClick={() => attempt(() => decide(m.held!.msgId, true)).then((e) => e && useChat.getState().notice(e))}>Allow</button>
-              <button className="deny" onClick={() => attempt(() => decide(m.held!.msgId, false)).then((e) => e && useChat.getState().notice(e))}>Deny</button>
-            </span>
-          ))}
         {m.raid && isMod && <button className="inline" onClick={() => run(`/shoutout ${m.raid}`)}>Shoutout {m.raid}</button>}
         {m.unban && isMod && (
           <button className="inline" disabled={unbanned} onClick={() => run(`/unban ${m.unban}`).then((ok) => ok && setUnbanned(true))}>
             {unbanned ? 'Unbanned' : 'Unban'}
           </button>
         )}
+        {m.kind === 'notice' && <ClipPreview text={m.text} />}
       </div>
     );
 
@@ -116,6 +130,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
         <Text text={m.text} emotes={m.emotes} parts={m.parts} bits={m.bits} />
       </span>
       {m.deleted && <em className="tag"> (deleted)</em>}
+      {!m.deleted && <ClipPreview text={m.text} />}
       {!m.deleted && m.login !== 'you' && (
         <span className="actions">
           {twitch && <button title="Reply" aria-label="Reply" onClick={() => useSession.setState({ replyTo: { id: m.id, name: m.name! } })}><LineIcon d={ICONS.reply} color="#60a5fa" /></button>}

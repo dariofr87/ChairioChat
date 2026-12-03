@@ -1,4 +1,4 @@
-// AutoMod queue: held messages show in the events column with Allow / Deny until a mod decides or Twitch expires them.
+// AutoMod queue: held messages show in the chat column, highlighted red, with Allow / Deny until a mod decides or Twitch expires them.
 import { on } from '../../twitch/events';
 import { helix } from '../../twitch/helix';
 import { useSession } from '../../session';
@@ -17,7 +17,7 @@ export function heldEvent(ev: any) {
     text: `AutoMod held a message from ${ev.user_name} (${why})`,
     names: [{ name: ev.user_name, color: knownColor(ev.user_login) }],
     target: ev.user_login,
-    held: { msgId: ev.message_id, text: ev.message?.text ?? '' },
+    held: { msgId: ev.message_id, text: ev.message?.text ?? '', why },
   };
 }
 

@@ -57,6 +57,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .hl-hello { --c: var(--hl-hello); }
 .hl-bits { --c: var(--hl-bits); }
 .hl-streak { --c: var(--hl-streak); }
+.hl-automod { --c: var(--hl-automod); }
 .deleted > span, .deleted .emote { opacity: .45; text-decoration: line-through; }
 .tag { color: var(--muted); font-size: .85em; }
 .actions { position: absolute; right: 6px; top: 1px; display: none; gap: 2px; }
@@ -187,7 +188,6 @@ button.link:hover { text-decoration: underline; }
 .ev-ban { --c: var(--ev-ban); }
 .ev-timeout { --c: var(--ev-timeout); }
 .ev-unban { --c: var(--ev-unban); }
-.ev-automod { --c: var(--ev-automod); }
 .ev-ad, .ev-mod { --c: var(--ev-other); }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
@@ -223,9 +223,11 @@ button.link:hover { text-decoration: underline; }
 .mode.on { background: color-mix(in srgb, #f59e0b 22%, var(--panel)); border-color: #f59e0b; }
 .mode.shield.on { background: color-mix(in srgb, #ef4444 22%, var(--panel)); border-color: #ef4444; }
 
-/* AutoMod held message */
-.held-text { display: block; margin: 4px 0 2px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
-.held-btns { display: inline-flex; gap: 6px; }
+/* AutoMod held message (chat column, red highlight) */
+.line.held { color: var(--fg); font-size: 1em; }
+.line.held .line-icon, .line.held svg { margin-right: 4px; }
+.chip.automod { background: color-mix(in srgb, var(--hl-automod) 75%, #000); margin: 0 6px; }
+.held-btns { display: inline-flex; gap: 6px; vertical-align: middle; }
 .held-btns .allow { border-color: #3fb950; } .held-btns .deny { border-color: #ef4444; }
 .held-status { font-size: .85em; font-weight: 600; text-transform: capitalize; }
 .held-status.approved { color: #3fb950; } .held-status.denied { color: #ef4444; } .held-status.expired { color: var(--muted); }
@@ -250,3 +252,11 @@ button.link:hover { text-decoration: underline; }
 .ucard-msgs p { margin: 0; overflow-wrap: anywhere; } .ucard-msgs time { color: var(--muted); font-size: .85em; }
 .ucard-mod { display: flex; flex-direction: column; gap: 4px; }
 .ucard-mod .line { margin: 0; }
+/* Clip preview under a chat line with a clip link */
+.clip-card { display: flex; gap: 10px; align-items: center; max-width: 26rem; margin: 6px 0 2px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--fg) 5%, var(--panel)); color: var(--fg); text-decoration: none; }
+.clip-card:hover { border-color: var(--accent); }
+.clip-card img, .clip-thumb { width: 7.5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; flex: none; }
+.clip-thumb { display: grid; place-items: center; background: linear-gradient(135deg, #9146ff, #1f1f23); color: #fff; font-size: 1.4rem; }
+.clip-card > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.clip-card b { overflow-wrap: anywhere; }
+.clip-card small { color: var(--muted); }

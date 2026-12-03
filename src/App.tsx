@@ -27,7 +27,7 @@ import { refreshLive, refreshAds } from './features/stream/stats';
 import { fontStack, loadFont } from './fonts';
 import type { ChatMsg } from './features/chat/store';
 
-const isEvent = (m: ChatMsg) => m.kind === 'alert' || m.kind === 'mod';
+const isEvent = (m: ChatMsg) => (m.kind === 'alert' || m.kind === 'mod') && !m.held; // AutoMod-held messages stay in chat
 
 export function App() {
   const { channel, status, roomId, isMod, demo, auth, panel } = useSession();

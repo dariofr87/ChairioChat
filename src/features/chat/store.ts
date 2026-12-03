@@ -30,7 +30,7 @@ export type ChatMsg = {
   say?: string; // event lines: the user's own message or a reason, shown after the text in normal weight
   unban?: string; // ban/timeout lines: login for the Unban button
   target?: string; // mod/AutoMod lines: login of the user it was about, for the user card
-  held?: { msgId: string; text: string; status?: string }; // AutoMod: held message; status approved/denied/expired once decided
+  held?: { msgId: string; text: string; why?: string; status?: string }; // AutoMod: held message; status approved/denied/expired once decided
   subMonths?: number; // from badge-info, for the user card
 };
 
