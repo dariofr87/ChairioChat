@@ -50,7 +50,7 @@ export function predictionOf(badges = '', info = '') {
   if (!b) return;
   const title = /(?:^|,)predictions\/([^,]+)/.exec(info)?.[1]?.replace(/⸝/g, ',')
     || usePolls.getState().prediction?.outcomes[Number(b[2]) - 1]?.title || 'Predicted';
-  return { title, color: b[1] };
+  return { title, color: b[1], n: Number(b[2]) };
 }
 
 export function showPoll(p: Poll) {

@@ -13,7 +13,7 @@ export type ChatMsg = {
   name?: string;
   color?: string;
   userId?: string; // Twitch user id (7TV paints)
-  predicted?: { title: string; color: string }; // channel points prediction this chatter is in (badge)
+  predicted?: { title: string; color: string; n: number }; // channel points prediction this chatter is in (badge); n = outcome number
   badges?: string; // raw IRC tag, e.g. "moderator/1,subscriber/12"
   emotes?: string; // raw IRC tag, e.g. "25:0-4"
   action?: boolean;

@@ -558,9 +558,9 @@ describe('poll/prediction cards and announcements', () => {
 
 describe('prediction badges + 7TV paints', () => {
   it('reads the outcome from badge-info, else the live prediction', () => {
-    expect(predictionOf('subscriber/3,predictions/pink-2', 'subscriber/5,predictions/No⸝ never')).toEqual({ title: 'No, never', color: 'pink' });
+    expect(predictionOf('subscriber/3,predictions/pink-2', 'subscriber/5,predictions/No⸝ never')).toEqual({ title: 'No, never', color: 'pink', n: 2 });
     usePollsP.setState({ prediction: { id: 'p', title: 't', status: 'ACTIVE', outcomes: [{ id: 'a', title: 'Yes', users: 0, points: 0 }] } as any });
-    expect(predictionOf('predictions/blue-1', '')).toEqual({ title: 'Yes', color: 'blue' });
+    expect(predictionOf('predictions/blue-1', '')).toEqual({ title: 'Yes', color: 'blue', n: 1 });
     expect(predictionOf('subscriber/3', '')).toBeUndefined();
   });
   it('turns a 7TV paint into CSS and applies it to wearers', () => {

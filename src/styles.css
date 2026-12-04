@@ -122,7 +122,8 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 0.857rem; }
 .chip.first { background: color-mix(in srgb, var(--hl-first) 75%, #000); }
 .chip.hello { background: color-mix(in srgb, var(--hl-hello) 70%, #000); }
 .chip.returning { background: color-mix(in srgb, var(--hl-returning) 80%, #000); }
-.chip.pred { background: #3a6fd8; } .chip.pred.pink { background: #c2187a; } .chip.pred.gray { background: #6b7280; }
+.chip.pred { background: #387aff; } .chip.pred.pink { background: #f5009b; } .chip.pred.gray { background: #6b7280; } /* Twitch's prediction colors */
+.chip.pred.bauble { min-width: 1.5em; padding: 0; border-radius: 50%; text-align: center; }
 
 /* Two columns: chat + events. Stacked when the window is narrow. */
 .columns { flex: 1; display: flex; min-height: 0; }

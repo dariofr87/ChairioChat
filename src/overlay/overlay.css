@@ -59,7 +59,8 @@ small { opacity: .7; font-size: .6em; }
 .ov .shared-src { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; border-radius: 50%; margin-right: 4px; vertical-align: -.2em; object-fit: cover; background: #9146ff; font-size: .7em; }
 .ov a { color: inherit; text-decoration: underline; pointer-events: none; }
 .chip.hello { background: #0f766e; } .chip.returning { background: #2563eb; }
-.chip.pred { background: #3a6fd8; } .chip.pred.pink { background: #c2187a; } .chip.pred.gray { background: #6b7280; }
+.chip.pred { background: #387aff; } .chip.pred.pink { background: #f5009b; } .chip.pred.gray { background: #6b7280; }
+.chip.pred.bauble { min-width: 1.4em; padding: 0; border-radius: 50%; text-align: center; }
 .chip[class*='hl-'] { background: var(--c); }
 .ov .name { color: #c9b8ff; }
 .ov [style*='background-clip'] { text-shadow: none; } /* 7TV paints: a text shadow would cover the gradient */

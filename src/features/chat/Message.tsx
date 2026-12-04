@@ -12,6 +12,7 @@ import { EventIcon } from './EventIcon';
 import { LineIcon, ICONS } from '../../LineIcon';
 import { decide } from '../automod/automod';
 import { VoteCard } from '../polls/VoteCard';
+import { usePolls } from '../polls/polls';
 import { openCard } from '../usercard/UserCard';
 import { attempt } from '../../Panel';
 import { ClipPreview } from '../clips/ClipPreview';
@@ -73,6 +74,13 @@ export const Message = memo(function Message({ m, overlay }: { m: ChatMsg; overl
   const note = useNotes((x) => (m.login ? x.notes[m.login] : undefined));
   const sus = useSuspects((x) => (m.login && m.kind === 'msg' && !m.platform ? x[m.login] : undefined));
   const nameStyle = useNameStyle(m.userId, m.color);
+  // Prediction chip shows the outcome text, or just its number when any outcome of that prediction is over 10 characters.
+  const predNumber = usePolls((x) => {
+    const t = m.predicted?.title;
+    if (!t) return false;
+    const outs = x.prediction?.outcomes.map((o) => o.title) ?? [];
+    return (outs.includes(t) ? outs : [t]).some((o) => o.length > 10);
+  });
   const badge7 = useBadges7((x) => (m.userId && s.paints ? x[m.userId] : undefined));
 
   if (m.vote) return <VoteCard m={m} />;
@@ -139,7 +147,9 @@ export const Message = memo(function Message({ m, overlay }: { m: ChatMsg; overl
       {m.source && <SharedSource id={m.source} />}
       {sus && !overlay && <span className={`chip sus ${sus.status}`} title={`Suspicious user: ${sus.why}`}>{sus.status}</span>}
       {m.streak && <span className="chip streak" title={`Watch streak: ${m.streak} streams in a row`}>🔥 {m.streak}</span>}
-      {m.predicted && <span className={`chip pred ${m.predicted.color}`} title={`Predicted: ${m.predicted.title}`}>🔮 {m.predicted.title}</span>}
+      {m.predicted && (predNumber
+        ? <span className={`chip pred bauble ${m.predicted.color}`} title={`Predicted: ${m.predicted.title}`}>{m.predicted.n}</span>
+        : <span className={`chip pred ${m.predicted.color}`} title={`Predicted: ${m.predicted.title}`}>🔮 {m.predicted.title}</span>)}
       {m.first && <span className="chip first">1st</span>}
       {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
       {m.returning && <span className="chip returning">returning</span>}
