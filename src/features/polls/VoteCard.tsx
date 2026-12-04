@@ -1,5 +1,5 @@
 // Live poll/prediction card in the events column: bars update as votes come in; End / Lock / pick winner / Cancel buttons.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { attempt } from '../../Panel';
 import { useSession } from '../../session';
 import { EventIcon } from '../chat/EventIcon';
@@ -8,11 +8,23 @@ import { usePolls, endPoll, updatePrediction, type Poll, type Prediction } from 
 
 type Row = { id: string; label: string; value: number; note?: string };
 
-export function Bars({ title, status, rows, winner }: { title: string; status: string; rows: Row[]; winner?: string }) {
+/** "Locks in 1:23" under a prediction title while betting is open. */
+function Countdown({ at }: { at: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.ceil((at - now) / 1000));
+  return <div className={`countdown ${s <= 10 ? 'soon' : ''}`}>{s ? `Locks in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Locking…'}</div>;
+}
+
+export function Bars({ title, status, rows, winner, locksAt }: { title: string; status: string; rows: Row[]; winner?: string; locksAt?: number }) {
   const total = rows.reduce((a, r) => a + r.value, 0) || 1;
   return (
     <div className="bars">
       <div><b>{title}</b> <small className="muted">{status.toLowerCase()}</small></div>
+      {status === 'ACTIVE' && locksAt && <Countdown at={locksAt} />}
       {rows.map((r) => (
         <div key={r.id} className={`row ${r.id === winner ? 'win' : ''}`}>
           <div className="bar"><i style={{ width: `${(r.value / total) * 100}%` }} /></div>
@@ -38,7 +50,7 @@ export function VoteCard({ m }: { m: ChatMsg }) {
       <div className="vote-body">
         {poll && <Bars title={`📊 ${poll.title}`} status={poll.status} rows={poll.choices.map((c) => ({ id: c.id, label: c.title, value: c.votes }))} />}
         {pred && (
-          <Bars title={`🔮 ${pred.title}`} status={pred.status} winner={pred.winner}
+          <Bars title={`🔮 ${pred.title}`} status={pred.status} winner={pred.winner} locksAt={pred.locksAt}
             rows={pred.outcomes.map((o) => ({ id: o.id, label: o.title, value: o.points, note: ` pts · ${o.users} users` }))} />
         )}
         {canAct && (

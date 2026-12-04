@@ -53,6 +53,7 @@ export function PollsPanel() {
             title={prediction.title}
             status={prediction.status}
             winner={prediction.winner}
+            locksAt={prediction.locksAt}
             rows={prediction.outcomes.map((o) => ({ id: o.id, label: o.title, value: o.points, note: ` pts · ${o.users} users` }))}
           />
         )}

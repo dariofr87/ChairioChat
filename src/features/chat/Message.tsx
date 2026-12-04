@@ -17,7 +17,7 @@ import { ClipPreview } from '../clips/ClipPreview';
 import { useNotes } from '../usercard/notes';
 import { useSuspects } from '../suspicious/suspicious';
 import { SharedSource } from '../shared/SharedSource';
-import { useNameStyle } from './seventv';
+import { useNameStyle, useBadges7 } from './seventv';
 import { knownColor, idOf } from './colors';
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -72,6 +72,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
   const note = useNotes((x) => (m.login ? x.notes[m.login] : undefined));
   const sus = useSuspects((x) => (m.login && m.kind === 'msg' && !m.platform ? x[m.login] : undefined));
   const nameStyle = useNameStyle(m.userId, m.color);
+  const badge7 = useBadges7((x) => (m.userId && s.paints ? x[m.userId] : undefined));
 
   if (m.vote) return <VoteCard m={m} />;
   if (m.held) {
@@ -132,6 +133,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
           const img = badgeMap.get(b);
           return img && <img key={b} className="badge" src={img.url} alt={img.title} title={img.title} />;
         })}
+      {s.showBadges && badge7 && <img className="badge" src={badge7.url} alt={badge7.title} title={badge7.title} />}
       {m.platform && <span className={`platform ${m.platform}`}>{m.platform === 'kick' ? 'K' : 'YT'}</span>}
       {m.source && <SharedSource id={m.source} />}
       {sus && <span className={`chip sus ${sus.status}`} title={`Suspicious user: ${sus.why}`}>{sus.status}</span>}

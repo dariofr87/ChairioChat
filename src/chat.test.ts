@@ -6,7 +6,7 @@ import { modEvent, clearchatEvent } from './features/chat/modlog';
 import { duration } from './clock';
 import { highlight } from './features/chat/Message';
 import { FIELDS, type Settings } from './settings';
-import { paintStyle, onDispatch, usePaints } from './features/chat/seventv';
+import { paintStyle, onDispatch, usePaints, useBadges7, badgeOf } from './features/chat/seventv';
 import { predictionOf, usePolls as usePollsP } from './features/polls/polls';
 
 describe('parseLine', () => {
@@ -578,5 +578,22 @@ describe('prediction badges + 7TV paints', () => {
     expect(usePaints.getState()['42']).toEqual({ color: 'rgba(255,0,0,1)' });
     onDispatch({ type: 'entitlement.delete', body: { object: { kind: 'PAINT', ref_id: 'p1', user: { connections: [{ platform: 'TWITCH', id: '42' }] } } } });
     expect(usePaints.getState()['42']).toBeUndefined();
+  });
+});
+
+describe('7TV badges + prediction lock time', () => {
+  it('shows 7TV badges from the 7TV CDN only', () => {
+    const host = { url: '//cdn.7tv.app/badge/b1', files: [{ name: '1x.webp' }, { name: '2x.webp' }] };
+    expect(badgeOf({ tooltip: '7TV Subscriber', host })).toEqual({ url: 'https://cdn.7tv.app/badge/b1/2x.webp', title: '7TV Subscriber' });
+    expect(badgeOf({ host: { url: '//evil.example/b', files: [{ name: '1x.webp' }] } })).toBeNull();
+    onDispatch({ type: 'cosmetic.create', body: { object: { kind: 'BADGE', id: 'b1', data: { tooltip: 'Sub', host } } } });
+    onDispatch({ type: 'entitlement.create', body: { object: { kind: 'BADGE', ref_id: 'b1', user: { connections: [{ platform: 'TWITCH', id: '77' }] } } } });
+    expect(useBadges7.getState()['77']?.title).toBe('Sub');
+    expect(usePaints.getState()['77']).toBeUndefined();
+  });
+  it('knows when a prediction locks', () => {
+    const base = { id: 'x', title: 't', outcomes: [] };
+    expect(toPrediction({ ...base, locks_at: '2026-01-01T00:01:00Z' }).locksAt).toBe(Date.parse('2026-01-01T00:01:00Z'));
+    expect(toPrediction({ ...base, created_at: '2026-01-01T00:00:00Z', prediction_window: 90 }).locksAt).toBe(Date.parse('2026-01-01T00:01:30Z'));
   });
 });

@@ -1,11 +1,23 @@
-// 7TV name paints (custom name colors/gradients): live from 7TV's EventAPI for this channel, keyed by Twitch user id.
+// 7TV name paints (custom name colors/gradients) and badges: live from 7TV's EventAPI for this channel, keyed by Twitch user id.
 import { create } from 'zustand';
 import type { CSSProperties } from 'react';
 import { useSettings } from '../../settings';
 
 export const usePaints = create<Record<string, CSSProperties>>(() => ({}));
+export type Badge7 = { url: string; title: string };
+export const useBadges7 = create<Record<string, Badge7>>(() => ({}));
 const defs = new Map<string, CSSProperties | null>(); // paint id -> style
 const wear = new Map<string, string>(); // twitch user id -> paint id
+const badgeDefs = new Map<string, Badge7 | null>(); // badge id -> image
+const badgeWear = new Map<string, string>(); // twitch user id -> badge id
+
+/** 7TV badge data -> image URL (7TV CDN only) + tooltip. */
+export function badgeOf(d: any): Badge7 | null {
+  const files = d.host?.files ?? [];
+  const f = files.find((x: any) => x.name === '2x.webp') ?? files[files.length - 1];
+  const url = f && `https:${String(d.host.url).replace(/^https?:/, '')}/${f.name}`;
+  return url && /^https:\/\/cdn\.7tv\.app\//.test(url) ? { url, title: d.tooltip || d.name || '7TV' } : null;
+}
 
 const rgba = (c: number) => {
   const v = c >>> 0;
@@ -33,6 +45,14 @@ export function paintStyle(d: any): CSSProperties | null {
   return st;
 }
 
+function applyBadge(uid: string) {
+  const b = badgeDefs.get(badgeWear.get(uid) ?? '');
+  useBadges7.setState((p) => {
+    const { [uid]: _, ...rest } = p;
+    return b ? { ...rest, [uid]: b } : rest;
+  }, true);
+}
+
 function apply(uid: string) {
   const st = defs.get(wear.get(uid) ?? '');
   usePaints.setState((p) => {
@@ -44,18 +64,20 @@ function apply(uid: string) {
 /** One EventAPI dispatch (op 0 `d`). */
 export function onDispatch(d: any) {
   const o = d?.body?.object;
-  if (!o || o.kind !== 'PAINT') return;
+  if (!o || (o.kind !== 'PAINT' && o.kind !== 'BADGE')) return;
+  const paint = o.kind === 'PAINT';
+  const [ds, worn, set] = paint ? [defs, wear, apply] : [badgeDefs, badgeWear, applyBadge];
   if (d.type === 'cosmetic.create') {
-    defs.set(o.id, paintStyle(o.data ?? {}));
-    for (const [uid, pid] of wear) if (pid === o.id) apply(uid);
+    (ds as Map<string, unknown>).set(o.id, paint ? paintStyle(o.data ?? {}) : badgeOf(o.data ?? {}));
+    for (const [uid, id] of worn) if (id === o.id) set(uid);
     return;
   }
   const ids = (o.user?.connections ?? []).filter((c: any) => c.platform === 'TWITCH').map((c: any) => String(c.id));
   for (const uid of ids) {
-    if (d.type === 'entitlement.create') wear.set(uid, o.ref_id);
-    else if (d.type === 'entitlement.delete' && wear.get(uid) === o.ref_id) wear.delete(uid);
+    if (d.type === 'entitlement.create') worn.set(uid, o.ref_id);
+    else if (d.type === 'entitlement.delete' && worn.get(uid) === o.ref_id) worn.delete(uid);
     else continue;
-    apply(uid);
+    set(uid);
   }
 }
 

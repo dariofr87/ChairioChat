@@ -6,6 +6,7 @@ import { helix } from '../../twitch/helix';
 import { useSession } from '../../session';
 import { useChat } from '../chat/store';
 import { say, useBot } from '../bot/bot';
+import { useSettings } from '../../settings';
 
 export type Poll = { id: string; title: string; status: string; choices: { id: string; title: string; votes: number }[] };
 export type Prediction = {
@@ -13,6 +14,7 @@ export type Prediction = {
   title: string;
   status: string;
   winner?: string;
+  locksAt?: number; // ms timestamp when betting closes (countdown)
   outcomes: { id: string; title: string; users: number; points: number }[];
 };
 
@@ -53,9 +55,30 @@ export function showPoll(p: Poll) {
   }
 }
 
+/** Short two-note chime (no sound file needed). */
+function chime() {
+  try {
+    const ac = new AudioContext();
+    [880, 1320].forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.15;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      o.connect(g).connect(ac.destination);
+      o.start(t); o.stop(t + 0.6);
+    });
+    setTimeout(() => ac.close(), 1200);
+  } catch { /* no audio */ }
+}
+
 export function showPrediction(p: Prediction) {
-  usePolls.setState((s) => ({ prediction: p, byId: { ...s.byId, [p.id]: p } }));
+  usePolls.setState((s) => {
+    const q = { ...p, locksAt: p.locksAt ?? (s.byId[p.id] as Prediction | undefined)?.locksAt }; // lock events don't repeat the time
+    return { prediction: q, byId: { ...s.byId, [p.id]: q } };
+  });
   if (p.status === 'ACTIVE' && once(`${p.id}:begin`)) {
+    if (useSettings.getState().predictionChime) chime();
     useChat.getState().add({ kind: 'alert', icon: 'prediction', text: `Prediction: ${p.title}`, vote: { type: 'prediction', id: p.id } });
     announce(`🔮 Prediction: ${p.title} → ${p.outcomes.map((o) => o.title).join(' / ')}. Place your channel points!`);
   }
@@ -80,6 +103,7 @@ export const toPrediction = (p: any, status = 'ACTIVE'): Prediction => ({
   title: p.title,
   status: (p.status ?? status).toUpperCase(),
   winner: p.winning_outcome_id ?? undefined,
+  locksAt: p.locks_at ? Date.parse(p.locks_at) : p.created_at && p.prediction_window ? Date.parse(p.created_at) + p.prediction_window * 1000 : undefined,
   outcomes: p.outcomes.map((o: any) => ({ id: o.id, title: o.title, users: o.users ?? 0, points: o.channel_points ?? 0 })),
 });
 
@@ -109,6 +133,7 @@ function demoVotes(id: string) {
     const cur = usePolls.getState().byId[id];
     if (!cur || cur.status !== 'ACTIVE') return clearInterval(t);
     const r = () => Math.floor(Math.random() * 4);
+    if ('outcomes' in cur && cur.locksAt && Date.now() >= cur.locksAt) return showPrediction({ ...cur, status: 'LOCKED' }); // Twitch locks it when time runs out
     if ('choices' in cur) showPoll({ ...cur, choices: cur.choices.map((c) => ({ ...c, votes: c.votes + r() })) });
     else showPrediction({ ...cur, outcomes: cur.outcomes.map((o) => { const n = r(); return { ...o, users: o.users + n, points: o.points + n * 250 }; }) });
   }, 2000);
@@ -134,7 +159,7 @@ export async function endPoll(id: string) {
 export async function createPrediction(title: string, outcomes: string[], window: number) {
   if (demo()) {
     const id = fakeId();
-    showPrediction({ id, title, status: 'ACTIVE', outcomes: outcomes.map((t, i) => ({ id: String(i), title: t, users: 0, points: 0 })) });
+    showPrediction({ id, title, status: 'ACTIVE', locksAt: Date.now() + window * 1000, outcomes: outcomes.map((t, i) => ({ id: String(i), title: t, users: 0, points: 0 })) });
     return demoVotes(id);
   }
   const d = await helix('/predictions', {

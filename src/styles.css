@@ -316,3 +316,5 @@ button.link:hover { text-decoration: underline; }
 .line.vote { display: flex; gap: 8px; align-items: flex-start; }
 .vote-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .vote-body .row-buttons { flex-wrap: wrap; }
+.bars .countdown { font-size: 0.857rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.bars .countdown.soon { color: #ef4444; }
