@@ -4,6 +4,7 @@ import { Panel, attempt } from '../../Panel';
 import { useSession } from '../../session';
 import { helix } from '../../twitch/helix';
 import { run } from '../chat/commands';
+import { useChat } from '../chat/store';
 import { useStats, refreshLive, topChatters, runAd, snoozeAd } from './stats';
 
 const duration = (ms: number) => `${Math.floor(ms / 3.6e6)}h ${Math.floor(ms / 6e4) % 60}m`;
@@ -74,7 +75,10 @@ function ChannelInfo({ id }: { id: string }) {
     const gameId = cat === current.name ? current.id : options.find((o) => o.name.toLowerCase() === cat.toLowerCase())?.id;
     if (cat && !gameId) return setMsg('Pick a category from the list.');
     const err = await attempt(() => helix(`/channels?broadcaster_id=${id}`, { method: 'PATCH', body: { title, ...(gameId ? { game_id: gameId } : {}) } }));
-    if (!err) setCurrent({ id: gameId ?? '', name: cat });
+    if (!err) {
+      setCurrent({ id: gameId ?? '', name: cat });
+      useChat.getState().notice(`Title updated: ${title}${cat ? ` (${cat})` : ''}`); // only you see this line
+    }
     setMsg(err || 'Saved.');
   };
 
