@@ -3,12 +3,13 @@ import { connectEventSub } from './eventsub';
 import { helix } from './helix';
 
 type Role = 'mod' | 'broadcaster';
-type Sub = { type: string; version: string; role: Role; handler: (ev: any) => void };
+type Cond = (broadcasterId: string, userId: string) => Record<string, string>;
+type Sub = { type: string; version: string; role: Role; handler: (ev: any) => void; cond?: Cond };
 const subs: Sub[] = [];
 
 /** role 'mod': mods and the broadcaster (condition has moderator_user_id). 'broadcaster': your own channel only. */
-export function on(type: string, version: string, role: Role, handler: (ev: any) => void) {
-  subs.push({ type, version, role, handler });
+export function on(type: string, version: string, role: Role, handler: (ev: any) => void, cond?: Cond) {
+  subs.push({ type, version, role, handler, cond });
 }
 
 /** Runs the handlers for an event. EventSub calls it; the demo calls it with fake events. */
@@ -29,7 +30,7 @@ export function startEvents(broadcasterId: string, userId: string, onReady: (ok:
             body: {
               type: s.type,
               version: s.version,
-              condition: s.role === 'mod' ? { broadcaster_user_id: broadcasterId, moderator_user_id: userId } : { broadcaster_user_id: broadcasterId },
+              condition: s.cond ? s.cond(broadcasterId, userId) : s.role === 'mod' ? { broadcaster_user_id: broadcasterId, moderator_user_id: userId } : { broadcaster_user_id: broadcasterId },
               transport: { method: 'websocket', session_id: sessionId },
             },
           }),

@@ -7,6 +7,7 @@ import { useBotAccount, botLoginStart, botLoginFinish } from './account';
 import type { DeviceCode } from '../../twitch/auth';
 import { useQuotes, formatQuote } from './quotes';
 import { useCounters } from './counters';
+import { VOTE_TEXTS, VOTE_VARS } from '../polls/polls';
 import { useBot, newCmd, newTimer, importStreamElements, unsupported, VARIABLES, type Cmd, type Timer, type Level } from './bot';
 
 const LEVELS: [Level, string][] = [['everyone', 'Everyone'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods'], ['broadcaster', 'Only me']];
@@ -57,7 +58,7 @@ function BotAccount() {
 }
 
 export function BotPanel() {
-  const { enabled, onlyLive, modsEdit, announceVotes, commands, timers } = useBot();
+  const { enabled, onlyLive, modsEdit, announceVotes, voteTexts, commands, timers } = useBot();
   const seToken = useSettings((s) => s.seToken);
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState('');
@@ -75,6 +76,21 @@ export function BotPanel() {
         <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => useBot.setState({ enabled: e.target.checked })} /> Bot on (answers in your own channel only)</label>
         <label className="check"><input type="checkbox" checked={onlyLive} onChange={(e) => useBot.setState({ onlyLive: e.target.checked })} /> Timers only while live</label>
         <label className="check"><input type="checkbox" checked={announceVotes !== false} onChange={(e) => useBot.setState({ announceVotes: e.target.checked })} /> Announce polls and predictions in chat (start, lock, result)</label>
+        {announceVotes !== false && (
+          <details className="vote-texts">
+            <summary>Edit poll and prediction messages</summary>
+            <small className="muted">Variables: {VOTE_VARS}. Empty = don't post that one.</small>
+            {Object.entries(VOTE_TEXTS).map(([k, d]) => (
+              <label key={k}>
+                {d.label}
+                <span className="row-buttons">
+                  <input value={voteTexts?.[k] ?? d.text} onChange={(e) => useBot.setState({ voteTexts: { ...voteTexts, [k]: e.target.value } })} />
+                  {voteTexts?.[k] !== undefined && <button title="Back to the default text" onClick={() => { const { [k]: _, ...rest } = voteTexts; useBot.setState({ voteTexts: rest }); }}>Reset</button>}
+                </span>
+              </label>
+            ))}
+          </details>
+        )}
         <label className="check"><input type="checkbox" checked={modsEdit} onChange={(e) => useBot.setState({ modsEdit: e.target.checked })} /> Mods can manage commands from chat (StreamElements syntax: !command add|edit|remove|show|alias|options !name …)</label>
         <button onClick={doImport}>Import from StreamElements</button>
         {msg && <small>{msg}</small>}

@@ -1,7 +1,7 @@
 // Raid panel: live channels you follow with one-click raid, and the running raid with Cancel.
 import { useEffect, useState } from 'react';
 import { Panel, attempt } from '../../Panel';
-import { liveFollowed, startRaid, cancelRaid, useRaid, type LiveChannel } from './raid';
+import { liveFollowed, startRaid, cancelRaid, raidNow, useRaid, type LiveChannel } from './raid';
 
 const RAID_SECS = 90; // Twitch's raid countdown
 
@@ -26,8 +26,12 @@ export function RaidPanel() {
       {raiding && (
         <fieldset className="raiding">
           <legend>Raiding</legend>
-          <p><b>{raiding.name}</b> {left ? `· goes in about ${left}s (or press Raid Now on Twitch)` : '· should be on its way'}</p>
-          <button onClick={() => attempt(cancelRaid).then(setErr)}>Cancel raid</button>
+          <p><b>{raiding.name}</b> {left ? `· goes in about ${left}s` : '· should be on its way'}</p>
+          <div className="row-buttons">
+            <button className="primary raid-now" title="Opens your Twitch chat, where Twitch shows its Raid Now button" onClick={() => attempt(raidNow).then(setErr)}>RAID NOW</button>
+            <button onClick={() => attempt(cancelRaid).then(setErr)}>Cancel raid</button>
+          </div>
+          <small className="muted">The raided channel opens in your browser once the raid goes out.</small>
         </fieldset>
       )}
       <div className="row-buttons">

@@ -22,6 +22,21 @@ function setAutostart(on) {
 }
 ipcMain.handle('autostart', (_e, on) => setAutostart(on));
 
+// Raid Now: Twitch's API can't skip the raid countdown, so open your Twitch popout chat (its raid banner has Raid Now).
+// Own persistent session: you log in to twitch.tv here once.
+let raidWin = null;
+ipcMain.handle('raidWindow', (_e, channel) => {
+  if (!/^\w+$/.test(String(channel))) return;
+  const url = `https://www.twitch.tv/popout/${channel}/chat?popout=`;
+  if (raidWin && !raidWin.isDestroyed()) return void (raidWin.loadURL(url).catch(() => {}), raidWin.focus());
+  raidWin = new BrowserWindow({ width: 420, height: 700, title: 'Twitch chat: Raid Now', autoHideMenuBar: true, webPreferences: { partition: 'persist:twitch' } });
+  const ua = raidWin.webContents.getUserAgent().replace(/ (chatdeck|Electron)\/\S+/gi, ''); // Twitch treats Electron as an unsupported browser
+  raidWin.webContents.setUserAgent(ua);
+  raidWin.webContents.setWindowOpenHandler(({ url: u }) => (/^https:\/\/(www\.|id\.|passport\.)?twitch\.tv\//.test(u) ? { action: 'allow' } : (/^https?:\/\//.test(u) && shell.openExternal(u), { action: 'deny' })));
+  raidWin.loadURL(url).catch(() => {}); // offline: the window shows Chromium's error page
+});
+ipcMain.handle('raidWindowClose', () => raidWin && !raidWin.isDestroyed() && raidWin.close());
+
 function rememberBounds(win) {
   let t;
   const save = () => {

@@ -23,9 +23,23 @@ export const usePolls = create<Polls>(() => ({ poll: null, prediction: null, byI
 
 const said = new Set<string>(); // "id:phase" already shown/announced (Twitch can repeat events; ChatDeck's own create also comes back as an event)
 const once = (key: string) => !said.has(key) && !!said.add(key);
-const announce = (text: string) => {
-  const { enabled, announceVotes } = useBot.getState();
-  if (enabled && announceVotes) say(text);
+/** Bot announcements: editable in the Bot panel (`voteTexts` overrides; empty = don't post that one). */
+export const VOTE_TEXTS: Record<string, { label: string; text: string }> = {
+  pollStart: { label: 'Poll started', text: '📊 Poll: {title} → {options}. Vote now!' },
+  pollWin: { label: 'Poll result', text: '📊 Poll ended: {title} → {winner} wins with {votes} votes ({percent})' },
+  pollTie: { label: 'Poll tie', text: '📊 Poll ended: {title} → tie between {winner} ({votes} votes each)' },
+  pollNone: { label: 'Poll, nobody voted', text: '📊 Poll ended: {title}. Nobody voted.' },
+  predStart: { label: 'Prediction started', text: '🔮 Prediction: {title} → {options}. Place your channel points!' },
+  predLock: { label: 'Prediction locked', text: '🔮 Predictions are locked: {title}' },
+  predWin: { label: 'Prediction result', text: '🔮 {title} → "{winner}" won! {people} {points} points.' },
+  predEnd: { label: 'Prediction ended, no winner', text: '🔮 Prediction ended: {title}' },
+  predCancel: { label: 'Prediction canceled', text: '🔮 Prediction canceled: {title}. Everyone got their points back.' },
+};
+export const VOTE_VARS = '{title} {options} {winner} {votes} {percent} {users} {people} {points}';
+const announce = (key: string, v: Record<string, string | number>) => {
+  const { enabled, announceVotes, voteTexts } = useBot.getState();
+  const t = voteTexts?.[key] ?? VOTE_TEXTS[key].text;
+  if (enabled && announceVotes && t.trim()) say(t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)));
 };
 const pct = (n: number, total: number) => `${total ? Math.round((n / total) * 100) : 0}%`;
 
@@ -43,15 +57,14 @@ export function showPoll(p: Poll) {
   usePolls.setState((s) => ({ poll: p, byId: { ...s.byId, [p.id]: p } }));
   if (p.status === 'ACTIVE' && once(`${p.id}:begin`)) {
     useChat.getState().add({ kind: 'alert', icon: 'poll', text: `Poll: ${p.title}`, vote: { type: 'poll', id: p.id } });
-    announce(`📊 Poll: ${p.title} → ${p.choices.map((c) => c.title).join(' / ')}. Vote now!`);
+    announce('pollStart', { title: p.title, options: p.choices.map((c) => c.title).join(' / ') });
   }
   if ((p.status === 'COMPLETED' || p.status === 'TERMINATED') && once(`${p.id}:end`)) {
     const total = p.choices.reduce((a, c) => a + c.votes, 0);
     const top = Math.max(...p.choices.map((c) => c.votes));
     const winners = p.choices.filter((c) => c.votes === top);
-    announce(!total ? `📊 Poll ended: ${p.title}. Nobody voted.`
-      : winners.length > 1 ? `📊 Poll ended: ${p.title} → tie between ${winners.map((w) => w.title).join(' and ')} (${top} votes each)`
-      : `📊 Poll ended: ${p.title} → ${winners[0].title} wins with ${top} votes (${pct(top, total)})`);
+    const v = { title: p.title, winner: winners.map((w) => w.title).join(' and '), votes: top, percent: pct(top, total) };
+    announce(!total ? 'pollNone' : winners.length > 1 ? 'pollTie' : 'pollWin', v);
   }
 }
 
@@ -80,15 +93,15 @@ export function showPrediction(p: Prediction) {
   if (p.status === 'ACTIVE' && once(`${p.id}:begin`)) {
     if (useSettings.getState().predictionChime) chime();
     useChat.getState().add({ kind: 'alert', icon: 'prediction', text: `Prediction: ${p.title}`, vote: { type: 'prediction', id: p.id } });
-    announce(`🔮 Prediction: ${p.title} → ${p.outcomes.map((o) => o.title).join(' / ')}. Place your channel points!`);
+    announce('predStart', { title: p.title, options: p.outcomes.map((o) => o.title).join(' / ') });
   }
-  if (p.status === 'LOCKED' && once(`${p.id}:lock`)) announce(`🔮 Predictions are locked: ${p.title}`);
+  if (p.status === 'LOCKED' && once(`${p.id}:lock`)) announce('predLock', { title: p.title });
   if (p.status === 'RESOLVED' && once(`${p.id}:end`)) {
     const w = p.outcomes.find((o) => o.id === p.winner);
     const pot = p.outcomes.reduce((a, o) => a + o.points, 0);
-    announce(w ? `🔮 ${p.title} → "${w.title}" won! ${w.users} ${w.users === 1 ? 'person splits' : 'people split'} ${pot.toLocaleString()} points.` : `🔮 Prediction ended: ${p.title}`);
+    announce(w ? 'predWin' : 'predEnd', { title: p.title, winner: w?.title ?? '', users: w?.users ?? 0, people: `${w?.users ?? 0} ${w?.users === 1 ? 'person splits' : 'people split'}`, points: pot.toLocaleString() });
   }
-  if (p.status === 'CANCELED' && once(`${p.id}:end`)) announce(`🔮 Prediction canceled: ${p.title}. Everyone got their points back.`);
+  if (p.status === 'CANCELED' && once(`${p.id}:end`)) announce('predCancel', { title: p.title });
 }
 
 // EventSub begin/progress events have no status field; Helix and end events do.
