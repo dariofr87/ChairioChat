@@ -105,8 +105,8 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
         {m.say && <span className="say"> · <Text text={m.say} /></span>}
         {m.raid && isMod && <button className="inline" onClick={() => run(`/shoutout ${m.raid}`)}>Shoutout {m.raid}</button>}
         {m.unban && isMod && (
-          <button className="inline" disabled={unbanned} onClick={() => run(`/unban ${m.unban}`).then((ok) => ok && setUnbanned(true))}>
-            {unbanned ? 'Unbanned' : 'Unban'}
+          <button className="inline" disabled={unbanned} onClick={() => run(`/${m.icon === 'timeout' ? 'untimeout' : 'unban'} ${m.unban}`).then((ok) => ok && setUnbanned(true))}>
+            {m.icon === 'timeout' ? (unbanned ? 'Timeout removed' : 'Remove timeout') : unbanned ? 'Unbanned' : 'Unban'}
           </button>
         )}
         {m.kind === 'notice' && <ClipPreview text={m.text} />}

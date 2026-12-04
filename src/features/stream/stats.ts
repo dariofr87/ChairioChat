@@ -35,7 +35,15 @@ export async function refreshLive(roomId: string) {
 
 // Twitch documents next_ad_at loosely: accept unix seconds or an ISO date.
 export const adTime = (v: unknown) => (!v ? 0 : /^\d+$/.test(String(v)) ? Number(v) * 1000 : Date.parse(String(v)));
-const readAds = (d: any) => useStats.setState({ ads: { next: adTime(d.data[0].next_ad_at), snoozes: d.data[0].snooze_count } });
+const readAds = (d: any) => {
+  const a = d.data[0];
+  const last = adTime(a.last_ad_at);
+  const end = last + (Number(a.duration) || 0) * 1000;
+  useStats.setState((s) => ({
+    ads: { next: adTime(a.next_ad_at), snoozes: a.snooze_count },
+    adRun: !s.adRun && last && end > Date.now() ? { start: last, end } : s.adRun, // ad already running (e.g. app opened mid-break)
+  }));
+};
 
 export const refreshAds = async (roomId: string) => readAds(await helix(`/channels/ads?broadcaster_id=${roomId}`));
 export const snoozeAd = async (roomId: string) => {

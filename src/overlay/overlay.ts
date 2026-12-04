@@ -4,7 +4,7 @@ import { clock } from '../clock';
 import { fontStack, loadFont } from '../fonts';
 
 type Part = { t: string; v: string; url?: string };
-type ChatLine = { id?: string; name: string; color?: string; parts: Part[]; platform?: string; first?: boolean; streak?: number };
+type ChatLine = { id?: string; name: string; color?: string; parts: Part[]; platform?: string; first?: boolean; streak?: number; badge7?: { url: string; title: string } };
 
 const q = new URLSearchParams(location.search);
 const type = q.get('type') ?? 'alerts';
@@ -16,7 +16,7 @@ const html = (ps: Part[]) => ps.map((p) => (p.t === 'emote' ? `<img class="emote
 const chips = (m: ChatLine) =>
   (m.streak ? `<span class="chip streak">🔥 ${m.streak}</span>` : '') + (m.first ? '<span class="chip first">1st</span>' : '');
 const line = (m: ChatLine) =>
-  `${chips(m)}<b style="color:${esc(m.color || '#c9b8ff')}">${esc(m.name)}</b>${m.platform ? ` <small>${esc(m.platform)}</small>` : ''} ${html(m.parts)}`;
+  `${chips(m)}${m.badge7 && /^https:\/\/cdn\.7tv\.app\//.test(m.badge7.url) ? `<img class="badge" src="${esc(m.badge7.url)}" alt="${esc(m.badge7.title)}">` : ''}<b style="color:${esc(m.color || '#c9b8ff')}">${esc(m.name)}</b>${m.platform ? ` <small>${esc(m.platform)}</small>` : ''} ${html(m.parts)}`;
 
 // ---- alerts: queued, 6s each
 const alertQueue: string[] = [];

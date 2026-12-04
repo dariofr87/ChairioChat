@@ -82,7 +82,7 @@ async function command([cmd, arg, ...rest]: string[]) {
     case 'untimeout':
       need();
       await helix(`/moderation/bans?${q}&user_id=${await userId(arg)}`, { method: 'DELETE' });
-      chat.notice(`${arg} can chat again.`, 'mod');
+      if (!useSession.getState().modLog) chat.add(modEvent({ action: cmd, moderator_user_name: auth.login, [cmd]: { user_name: arg, user_login: arg.toLowerCase() } })); // EventSub reports it otherwise
       return;
     case 'warn':
       need();

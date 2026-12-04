@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { useChat, type ChatMsg } from '../chat/store';
 import { tokenize } from '../chat/emotes';
+import { useBadges7 } from '../chat/seventv';
 import { useSettings, type Settings } from '../../settings';
 import { useStats } from '../stream/stats';
 
@@ -34,7 +35,8 @@ export function overlaySend(type: string, data: unknown, retain = false) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(s);
 }
 
-const chatLine = (m: ChatMsg) => ({ id: m.id, name: m.name, color: m.color, parts: m.parts ?? tokenize(m.text, m.emotes), platform: m.platform, first: m.first, streak: m.streak });
+const badge7 = (m: ChatMsg) => (m.userId && useSettings.getState().paints ? useBadges7.getState()[m.userId] : undefined);
+const chatLine = (m: ChatMsg) => ({ id: m.id, name: m.name, color: m.color, parts: m.parts ?? tokenize(m.text, m.emotes), platform: m.platform, first: m.first, streak: m.streak, badge7: badge7(m) });
 
 export function pin(m: ChatMsg | null) {
   useBridge.setState({ pinned: m });

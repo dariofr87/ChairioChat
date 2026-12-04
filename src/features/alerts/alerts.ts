@@ -7,6 +7,8 @@ import { credit, useStats } from '../stream/stats';
 import { colorOf, knownColor } from '../chat/colors';
 import { isFirstToday } from '../chat/hello';
 import { fire } from '../triggers/triggers';
+import { helix } from '../../twitch/helix';
+import { useSession } from '../../session';
 
 type Alert = Pick<ChatMsg, 'text' | 'login' | 'name' | 'raid' | 'icon' | 'names' | 'say' | 'badges'>;
 
@@ -83,9 +85,19 @@ export function addUsernotice(m: IrcMsg) {
   if (streak) return useChat.getState().add({ ...streak, hello: isFirstToday(m.params[0], streak.login!) });
   const a = usernoticeToAlert(m, useSettings.getState());
   if (!a) return;
-  useChat.getState().add({ kind: 'alert', ...a });
+  const lineId = crypto.randomUUID();
+  useChat.getState().add({ kind: 'alert', id: lineId, ...a });
   const id = m.tags['msg-id'];
+  if (id === 'raid') raidInfo(lineId, m.tags['user-id']);
   credit(id === 'raid' ? 'Raiders' : /gift/.test(id) ? 'Gifted subs' : /sub/.test(id) ? 'Subscribers' : 'Thanks', a.name);
+}
+
+/** Raid line: add what the raider was streaming (title · category) once Twitch tells us. */
+async function raidInfo(lineId: string, userId?: string) {
+  const { demo, auth } = useSession.getState();
+  const c = demo ? { title: 'Speedrunning until I drop', game_name: 'Celeste' }
+    : userId && auth ? (await helix(`/channels?broadcaster_id=${userId}`).catch(() => null))?.data?.[0] : null;
+  if (c?.title || c?.game_name) useChat.getState().patch(lineId, { say: [c.title, c.game_name].filter(Boolean).join(' · ') });
 }
 
 /** Event line; the user's name is shown in their chat color (looked up once if they never chatted). */

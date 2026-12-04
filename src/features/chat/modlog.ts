@@ -19,7 +19,7 @@ export function modEvent(ev: any, modColor?: string, targetColor?: string, now =
     case 'ban':
       return { ...base, icon: 'ban', text: `${target?.name} was banned${by}`, unban: info.user_login };
     case 'timeout':
-      return { ...base, icon: 'timeout', text: `${target?.name} was timed out for ${duration((Date.parse(info.expires_at) - now) / 1000)}${by}`, unban: info.user_login };
+      return { ...base, icon: 'timeout', text: `${target?.name} was timed out${info.expires_at ? ` for ${duration(Math.max(1, (Date.parse(info.expires_at) - now) / 1000))}` : ''}${by}`, unban: info.user_login };
     case 'unban':
       return { ...base, icon: 'unban', text: `${target?.name} was unbanned${by}` };
     case 'untimeout':

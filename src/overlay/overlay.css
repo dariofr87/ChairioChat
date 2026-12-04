@@ -40,3 +40,4 @@ small { opacity: .7; font-size: .6em; }
 .adbar.left { left: 0; } .adbar.right { right: 0; }
 
 @media (prefers-reduced-motion: reduce) { .alert, .line { animation: none; } }
+.badge { height: 1.1em; vertical-align: -0.15em; margin-right: .3em; }

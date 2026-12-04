@@ -45,10 +45,12 @@ function AdTimer({ roomId }: { roomId: string }) {
   const ref = useOutside<HTMLSpanElement>(open, () => setOpen(false));
   const act = (f: () => Promise<unknown>) => attempt(f).then((e) => (setMsg(e), !e && setOpen(false)));
   const scheduled = ads && ads.next > now;
+  const run = useStats((s) => s.adRun);
+  const running = run && run.start <= now && now < run.end;
   return (
     <span className="ad-timer" ref={ref}>
       <button className="link" onClick={() => (setOpen(!open), setMsg(''))} title="Ads">
-        <LineIcon d={TV} color="#fb923c" /> {scheduled ? `Ad in ${clock(ads.next - now)}` : 'No ad scheduled'}
+        <LineIcon d={TV} color="#fb923c" /> {running ? `Ad in progress (${clock(run.end - now)} left)` : scheduled ? `Ad in ${clock(ads.next - now)}` : 'No ad scheduled'}
       </button>
       {open && (
         <div className="popover">
