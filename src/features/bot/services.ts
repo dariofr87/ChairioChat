@@ -1,4 +1,5 @@
-// StreamElements-style $(service ...) in bot replies. Only $(weather place) exists, via Open-Meteo (free, no account).
+// StreamElements-style $(service ...) in bot replies: $(weather place) via Open-Meteo (free, no account), $(count x) / $(getcount x) counters.
+import { counterVar } from './counters';
 const cache = new Map<string, { at: number; text: string }>(); // place -> reply, 10 minutes
 
 const WMO: Record<number, string> = {
@@ -29,7 +30,11 @@ export async function weather(place: string): Promise<string> {
   return text;
 }
 
-const SERVICES: Record<string, (arg: string) => Promise<string>> = { weather };
+const SERVICES: Record<string, (arg: string) => Promise<string>> = {
+  weather,
+  count: async (a) => counterVar(`count ${a}`) ?? '0',
+  getcount: async (a) => counterVar(`getcount ${a}`) ?? '0',
+};
 export const SERVICE_NAMES = Object.keys(SERVICES);
 
 /** Replaces each $(name arg) the bot knows with its result. A failing service says so instead of breaking the reply. */

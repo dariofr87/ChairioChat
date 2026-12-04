@@ -502,3 +502,32 @@ describe('ranges and $(weather)', () => {
     vi.unstubAllGlobals();
   });
 });
+
+import { useCounters, editCounter, importCounters } from './features/bot/counters';
+describe('StreamElements counters', () => {
+  it('${count x}, $(count x), set, add, getcount, editcounter, import', async () => {
+    useCounters.setState({ counters: {} });
+    const ctx = { user: 'Ann', args: [], count: 0, channel: 'me' };
+    expect(fill('deaths: ${count deaths}', ctx)).toBe('deaths: 1');
+    expect(await resolveServices('deaths: $(count Deaths)')).toBe('deaths: 2');
+    expect(await resolveServices('$(getcount deaths) $(getcount nope)')).toBe('2 0');
+    expect(fill('${count deaths 10}', ctx)).toBe('10');
+    expect(fill('${count deaths -3} ${getcount deaths}', ctx)).toBe('7 7');
+    expect(editCounter(['deaths', '+5'])).toBe('deaths is now 12.');
+    expect(editCounter(['deaths'])).toMatch(/^Usage/);
+    expect(unsupported('$(count deaths) ${getcount deaths} ${count x 0} $(getcount y)')).toEqual([]);
+    expect(importCounters([{ counter: 'Hugs', value: 7 }, { name: 'wins', count: '3' }, { foo: 1 }])).toBe(2);
+    expect(useCounters.getState().counters).toEqual({ deaths: 12, hugs: 7, wins: 3 });
+  });
+});
+
+describe('$(x) form of variables', () => {
+  it('works like ${x}; viewer text cannot inject it', () => {
+    useCounters.setState({ counters: {} });
+    const ctx = { user: 'Ann', args: ['Bob', '$(count', 'x)'], count: 3, channel: 'me' };
+    expect(fill('$(user) hugs $(touser) $(count) $(count deaths) $(getcount deaths)', ctx)).toBe('Ann hugs Bob 3 1 1');
+    expect(fill('$(weather ${1:})', ctx)).toBe('$(weather Bob $ (count x))');
+    expect(useCounters.getState().counters.x).toBeUndefined();
+    expect(unsupported('$(user) $(touser) $(1:) $(weather x) $(followage)')).toEqual(['$(followage)']);
+  });
+});

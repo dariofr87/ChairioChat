@@ -58,7 +58,7 @@ export const FIELDS = [
   { key: 'overlayFontSize', label: 'Font size (px)', def: 22, section: 'Chat overlay (OBS)' },
   { key: 'overlayPadding', label: 'Vertical padding per message (px)', def: 6, section: 'Chat overlay (OBS)' },
   { key: 'overlayBgOpacity', label: 'Message background opacity (0 = transparent, 100 = solid)', def: 45, section: 'Chat overlay (OBS)' },
-  // Ad timer overlay, modeled on Twitchat's ad break overlay: a warning before the ad, a countdown while it runs.
+  // Ad timer overlay: a warning before the ad, a countdown while it runs.
   { key: 'adShowApproach', label: 'Show warning before an ad', def: true, section: 'Ad timer overlay (OBS)' },
   { key: 'adApproachDelay', label: 'Warning starts this many seconds before', def: 60, section: 'Ad timer overlay (OBS)' },
   { key: 'adApproachStyle', label: 'Warning style', def: 'text', section: 'Ad timer overlay (OBS)', options: ['text', 'bar'] },

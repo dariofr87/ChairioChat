@@ -138,7 +138,7 @@ button.inline { margin-left: 8px; padding: 0 8px; font-size: 0.857rem; }
 
 .statusbar { display: flex; gap: 12px; padding: 4px 10px; font-size: 0.857rem; border-top: 1px solid var(--line); background: var(--panel); }
 
-/* Mod buttons, always visible (like Twitchat) */
+/* Mod buttons, always visible */
 .modbtns { display: inline-flex; gap: 2px; margin-right: 6px; vertical-align: -.1em; }
 .modbtns button { padding: 2px 3px; line-height: 0; border: 0; border-radius: 5px; background: transparent; opacity: .7; }
 .modbtns button:hover, .modbtns button:focus-visible { opacity: 1; background: var(--line); }
@@ -306,3 +306,6 @@ button.link:hover { text-decoration: underline; }
 .spacer { flex: 1; }
 .vars { display: flex; flex-wrap: wrap; gap: 3px 6px; }
 .vars code { font-size: .9em; cursor: help; }
+.counter-row { align-items: center; flex-wrap: nowrap; }
+.counter-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.counter-row input { width: 6em; flex: none; }

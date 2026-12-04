@@ -6,6 +6,7 @@ import { useOpen } from '../../useOpen';
 import { useBotAccount, botLoginStart, botLoginFinish } from './account';
 import type { DeviceCode } from '../../twitch/auth';
 import { useQuotes, formatQuote } from './quotes';
+import { useCounters } from './counters';
 import { useBot, newCmd, newTimer, importStreamElements, unsupported, VARIABLES, type Cmd, type Timer, type Level } from './bot';
 
 const LEVELS: [Level, string][] = [['everyone', 'Everyone'], ['sub', 'Subs'], ['vip', 'VIPs'], ['mod', 'Mods'], ['broadcaster', 'Only me']];
@@ -65,7 +66,7 @@ export function BotPanel() {
   const setTimer = (i: number, p: Partial<Timer>) => useBot.setState({ timers: timers.map((t, j) => (j === i ? { ...t, ...p } : t)) });
   const doImport = () => attempt(async () => {
     const r = await importStreamElements(seToken);
-    setMsg(`Imported ${r.commands} commands, ${r.timers} timers${r.quotes === null ? ' (quotes could not be read)' : ` and ${r.quotes} quotes`}${r.flagged ? `, ${r.flagged} need a look (marked ⚠)` : ''}. Turn off the StreamElements bot (or those commands) so viewers don't get two answers.`);
+    setMsg(`Imported ${r.commands} commands, ${r.timers} timers${r.quotes === null ? ' (quotes could not be read)' : `, ${r.quotes} quotes`}${r.counters === null ? ' (counters could not be read)' : ` and ${r.counters} counters`}${r.flagged ? `, ${r.flagged} need a look (marked ⚠)` : ''}. Turn off the StreamElements bot (or those commands) so viewers don't get two answers.`);
   }).then((e) => e && setMsg(e));
 
   return (
@@ -125,6 +126,8 @@ export function BotPanel() {
         <button onClick={() => (openItem(`t${timers.length}`), useBot.setState({ timers: [...timers, newTimer()] }))}>+ Add timed message</button>
       </fieldset>
 
+      <Counters />
+
       <Quotes />
     </Panel>
   );
@@ -158,6 +161,35 @@ function Quotes() {
       <div className="bot-row">
         <input value={text} placeholder="New quote" aria-label="New quote" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
         <button onClick={add}>Add</button>
+      </div>
+    </fieldset>
+  );
+}
+
+function Counters() {
+  const { counters } = useCounters();
+  const [name, setName] = useState('');
+  const set = (k: string, v: number | null) =>
+    useCounters.setState(({ counters: c }) => {
+      const next = { ...c };
+      if (v === null) delete next[k];
+      else next[k] = v;
+      return { counters: next };
+    });
+  return (
+    <fieldset>
+      <legend>Counters ({Object.keys(counters).length})</legend>
+      <small className="muted">In replies: $(count deaths) adds 1 and shows it, $(count deaths 0) sets it, $(getcount deaths) only shows it. Mods: !editcounter deaths 5 / +1 / -1.</small>
+      {Object.entries(counters).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => (
+        <div key={k} className="bot-row counter-row">
+          <span>{k}</span>
+          <input type="number" value={v} aria-label={`Counter ${k}`} onChange={(e) => set(k, Number(e.target.value))} />
+          <button aria-label={`Delete counter ${k}`} onClick={() => set(k, null)}>×</button>
+        </div>
+      ))}
+      <div className="bot-row">
+        <input value={name} placeholder="New counter name" aria-label="New counter name" onChange={(e) => setName(e.target.value.replace(/\s/g, ''))} />
+        <button onClick={() => name && (set(name.toLowerCase(), counters[name.toLowerCase()] ?? 0), setName(''))}>Add</button>
       </div>
     </fieldset>
   );

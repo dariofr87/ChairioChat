@@ -11,6 +11,7 @@ import { duration } from '../../clock';
 import { useBotAccount, sendAsBot, botLogin } from './account';
 import { useQuotes, quoteCommand, importQuotes, QUOTE_COMMANDS } from './quotes';
 import { resolveServices, SERVICE_NAMES } from './services';
+import { counterVar, editCounter, importCounters } from './counters';
 
 export type Level = 'everyone' | 'sub' | 'vip' | 'mod' | 'broadcaster';
 export type Cmd = { trigger: string; aliases: string[]; reply: string; level: Level; cooldown: number; userCooldown: number; enabled: boolean; warn?: string };
@@ -23,18 +24,19 @@ export const newCmd = (): Cmd => ({ trigger: '', aliases: [], reply: '', level: 
 export const newTimer = (): Timer => ({ messages: [''], every: 20, lines: 5, enabled: true });
 
 export const VARIABLES = ['${user}', '${touser}', '${1}', '${1:}', '${2:4}', '${count}', '${uptime}', '${game}', '${channel}', '${random.1-100}', "${random.pick 'a' 'b'}"];
-const SUPPORTED = /^(user|sender|user\.name|touser|[1-9]|[1-9]:[1-9]?|count|uptime|game|channel|random\.\d+-\d+|random\.pick .+)$/;
+const SUPPORTED = /^(user|sender|user\.name|touser|[1-9]|[1-9]:[1-9]?|count|(?:get)?count \S+(?: [+-]?\d+)?|uptime|game|channel|random\.\d+-\d+|random\.pick .+)$/;
 /** Variables and $(services) in a reply the bot can't fill (left as typed). */
 export const unsupported = (reply: string) => [
   ...[...reply.matchAll(/\$\{([^}]+)\}/g)].map((m) => m[1]).filter((v) => !SUPPORTED.test(v)).map((v) => `\${${v}}`),
-  ...[...reply.matchAll(/\$\((\w+)/g)].map((m) => m[1]).filter((s) => !SERVICE_NAMES.includes(s.toLowerCase())).map((s) => `$(${s})`),
+  // $(...) is StreamElements' newer way to write the same variables, plus services like $(weather).
+  ...[...reply.matchAll(/\$\(([^()]+)\)/g)].map((m) => m[1]).filter((v) => !SUPPORTED.test(v) && !SERVICE_NAMES.includes(v.split(/\s/)[0].toLowerCase())).map((v) => `$(${v.split(/\s/)[0]})`),
 ];
 
 const word = (s = '') => s.replace(/^@/, '').replace(/[^\w]/g, ''); // viewer input can only become a plain word
 
 /** Fills a reply. ctx.args are the words after the command. */
 export function fill(reply: string, ctx: { user: string; args: string[]; count: number; channel: string; uptime?: string; game?: string }) {
-  const out = reply.replace(/\$\{([^}]+)\}/g, (all, v: string) => {
+  const one = (all: string, v: string) => {
     if (v === 'user' || v === 'sender' || v === 'user.name') return ctx.user;
     if (v === 'touser') return word(ctx.args[0]) || ctx.user;
     if (/^[1-9]$/.test(v)) return word(ctx.args[Number(v) - 1]);
@@ -42,6 +44,8 @@ export function fill(reply: string, ctx: { user: string; args: string[]; count: 
     const range = v.match(/^([1-9]):([1-9])?$/);
     if (range) return ctx.args.slice(Number(range[1]) - 1, range[2] ? Number(range[2]) : undefined).join(' ').replace(/\$\(/g, '$ (');
     if (v === 'count') return String(ctx.count);
+    const counted = counterVar(v); // ${count deaths}, ${getcount deaths}
+    if (counted !== undefined) return counted;
     if (v === 'uptime') return ctx.uptime ?? 'offline';
     if (v === 'game') return ctx.game ?? '';
     if (v === 'channel') return ctx.channel;
@@ -53,7 +57,9 @@ export function fill(reply: string, ctx: { user: string; args: string[]; count: 
       return opts[Math.floor(Math.random() * opts.length)] ?? '';
     }
     return all;
-  });
+  };
+  // ${x} first, then StreamElements' newer $(x) form; $(weather …) is left for resolveServices (it needs the internet).
+  const out = reply.replace(/\$\{([^}]+)\}/g, one).replace(/\$\(([^()]+)\)/g, (all, v: string) => (v.split(/\s/)[0].toLowerCase() === 'weather' ? all : one(all, v)));
   // Only a reply you wrote starting with "/" may run a command; viewer input can't create one.
   return reply.startsWith('/') ? out : out.replace(/^\/+/, '');
 }
@@ -118,7 +124,7 @@ export function manageCommand(t: string, args: string[]): string {
   if (!name || !['add', 'edit', 'remove', 'delete', 'del', 'show', 'alias', 'options'].includes(sub)) return usage;
   const { commands, counts } = useBot.getState();
   const find = (n: string) => commands.findIndex((c) => c.trigger.toLowerCase() === n || c.aliases.some((a) => a.toLowerCase() === n));
-  const taken = (n: string) => find(n) >= 0 || MANAGE.includes(n) || QUOTE_COMMANDS.includes(n);
+  const taken = (n: string) => find(n) >= 0 || MANAGE.includes(n) || QUOTE_COMMANDS.includes(n) || n === 'editcounter';
   const i = find(name);
   const cmd = commands[i];
   const update = (p: Partial<Cmd>) => useBot.setState({ commands: commands.map((c, j) => (j === i ? { ...c, ...p } : c)) });
@@ -198,6 +204,7 @@ export function handle(m: { login: string; name: string; text: string; badges?: 
   const bot = useBot.getState();
   const lvl = m.self ? 4 : rank(m.badges);
   if (MANAGE.includes(t) && lvl >= 3 && bot.modsEdit) return void say(manageCommand(t, args), m.id);
+  if (t === 'editcounter' && lvl >= 3) return void say(editCounter(args), m.id);
   const cmd = bot.commands.find((c) => c.enabled && (c.trigger.toLowerCase() === t || c.aliases.some((a) => a.toLowerCase() === t)));
   if (!cmd) {
     // Built-in quotes (a custom command with the same name wins). Reading has a 5s cooldown for viewers.
@@ -281,6 +288,7 @@ const DEMO_SE = {
     { id: 2, message: 'one more game then bed', username: 'pixel_wren', createdAt: '2025-06-01T23:10:00Z' },
     { id: 4, message: 'that was 100% intended', username: 'ModMarta', createdAt: '2025-11-20T19:30:00Z' },
   ],
+  counters: [{ counter: 'deaths', value: 42 }, { counter: 'hugs', value: 7 }],
   timers: [{ name: 'socials', enabled: true, chatLines: 3, messages: ['Follow on X: @example', 'Discord: !discord'], online: { enabled: true, interval: 20 } }],
 };
 
@@ -307,8 +315,8 @@ export async function allQuotes(get: (path: string) => Promise<any>, path: strin
 
 /** Imports your custom StreamElements commands and timers (by trigger: existing ones with the same name are replaced). */
 export async function importStreamElements(jwt: string) {
-  let commands: any[], timers: any[], quotes: any[] | null;
-  if (useSession.getState().demo && !jwt) ({ commands, timers, quotes } = DEMO_SE);
+  let commands: any[], timers: any[], quotes: any[] | null, counters: any[] | null;
+  if (useSession.getState().demo && !jwt) ({ commands, timers, quotes, counters } = DEMO_SE);
   else {
     if (!jwt) throw new Error('Paste your StreamElements JWT token in Settings → Donations first.');
     const get = async (path: string) => {
@@ -321,6 +329,7 @@ export async function importStreamElements(jwt: string) {
     timers = await get(`/bot/timers/${me._id}`).catch(() => []);
     // Quotes: the response shape isn't documented, so accept a list or a list inside an object.
     quotes = await allQuotes(get, `/bot/quotes/${me._id}`).catch(() => null);
+    counters = await get(`/bot/${me._id}/counters`).then((d) => (Array.isArray(d) ? d : d.counters ?? d.docs ?? d.data ?? []), () => null);
   }
   const imported = commands.map(fromSE).filter((c) => c.trigger);
   const bot = useBot.getState();
@@ -329,5 +338,5 @@ export async function importStreamElements(jwt: string) {
     commands: [...bot.commands.filter((c) => !names.has(c.trigger.toLowerCase())), ...imported],
     timers: [...bot.timers, ...timers.map(timerFromSE).filter((t) => t.messages.some((m) => m.trim()))],
   });
-  return { commands: imported.length, timers: timers.length, flagged: imported.filter((c) => c.warn || unsupported(c.reply).length).length, quotes: quotes ? importQuotes(quotes) : null };
+  return { commands: imported.length, timers: timers.length, flagged: imported.filter((c) => c.warn || unsupported(c.reply).length).length, quotes: quotes ? importQuotes(quotes) : null, counters: counters ? importCounters(counters) : null };
 }
