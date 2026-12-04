@@ -11,6 +11,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 
 ## Map
 - `electron/main.cjs`: window (position saved to userData/window.json), starts overlay server, CORS header fix for id.twitch.tv + kick.com/api + api.streamelements.com + Open-Meteo, external links
+- `electron/preload.cjs`: `window.chatdeck.setAutostart(on)` -> main `setLoginItemSettings` (runs start.bat at login; setting `autostart`, synced in `App.tsx`)
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
 - `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
 - `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo, `room` chat modes, `userCard`)

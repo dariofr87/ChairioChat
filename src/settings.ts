@@ -7,6 +7,7 @@ type Field = { key: string; label: string; def: string | number | boolean; secti
 export const FIELDS = [
   { key: 'clientId', label: 'Twitch Client ID', def: '', section: 'Account', secret: true, help: 'From dev.twitch.tv/console. App type: Public. See README.' },
   { key: 'channel', label: 'Channel to open on start (empty = your own)', def: '', section: 'Account' },
+  { key: 'autostart', label: 'Start ChatDeck with Windows', def: false, section: 'Account', help: 'Runs start.bat when you log in, so it also updates first.' },
   { key: 'theme', label: 'Theme', def: 'dark', section: 'Look', options: ['dark', 'light'] },
   { key: 'fontFamily', label: 'Chat font', def: 'System UI', section: 'Look', hidden: true },
   { key: 'fontWeight', label: 'Chat font weight', def: '400', section: 'Look', hidden: true },

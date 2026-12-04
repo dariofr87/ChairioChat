@@ -91,6 +91,8 @@ export function App() {
   }, [auth?.userId, roomId]);
 
   // Other platforms and donations: connected while their settings are filled in.
+  const autostart = useSettings((s) => s.autostart);
+  useEffect(() => void (window as any).chatdeck?.setAutostart(autostart), [autostart]); // desktop app only; re-applied each start
   useConnection(kickChannel ? () => startKick(kickChannel) : null, [kickChannel]);
   useConnection(youtubeKey && youtubeSource ? () => startYouTube(youtubeKey, youtubeSource) : null, [youtubeKey, youtubeSource]);
   useConnection(seToken ? () => startStreamElements(seToken) : null, [seToken]);

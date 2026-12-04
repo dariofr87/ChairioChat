@@ -1,5 +1,5 @@
-// Electron shell: one window (remembers its position), overlay server, CORS fix for Twitch auth and Kick, links open in the system browser.
-const { app, BrowserWindow, shell, session, dialog, screen } = require('electron');
+// Electron shell: one window (remembers its position), overlay server, CORS fix for Twitch auth and Kick, links open in the system browser, start with Windows.
+const { app, BrowserWindow, shell, session, dialog, screen, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -14,6 +14,14 @@ function savedBounds() {
     return null;
   }
 }
+// Start with Windows. From a git checkout it runs start.bat (updates, then launches, as you do by hand); an installed app runs itself.
+function setAutostart(on) {
+  const bat = path.join(__dirname, '..', 'start.bat');
+  const target = !app.isPackaged && fs.existsSync(bat) ? { path: bat, args: [] } : { path: process.execPath, args: [] };
+  app.setLoginItemSettings({ openAtLogin: on, name: 'ChatDeck', ...target });
+}
+ipcMain.handle('autostart', (_e, on) => setAutostart(on));
+
 function rememberBounds(win) {
   let t;
   const save = () => {
@@ -60,7 +68,7 @@ function start() { app.whenReady().then(() => {
     height: saved?.height ?? 820,
     ...(saved ? { x: saved.x, y: saved.y } : {}),
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.cjs') },
   });
   if (saved?.maximized) win.maximize();
   rememberBounds(win);
