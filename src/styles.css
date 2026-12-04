@@ -36,7 +36,8 @@ main { flex: 1; display: flex; min-height: 0; }
 
 .chat-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; min-width: 0; position: relative; }
-.list { flex: 1; overflow-y: auto; padding: 6px 0; font-family: var(--chat-font, inherit); font-weight: var(--chat-weight, 400); }
+.list { flex: 1; overflow-y: auto; padding: 6px 0; font-family: var(--chat-font, inherit); font-weight: var(--chat-weight, 400); display: flex; flex-direction: column; }
+.list > div { margin-top: auto; } /* lines sit at the bottom and rise, like Twitch chat */
 .empty { color: var(--muted); padding: 16px; }
 .line { padding: 7px 12px; position: relative; overflow-wrap: anywhere; line-height: 1.5; border-bottom: 1px solid var(--line); }
 .list .line.msg:nth-child(even):not([class*='hl-']) { background: var(--row-alt); }

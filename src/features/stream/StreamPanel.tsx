@@ -4,7 +4,7 @@ import { Panel, attempt } from '../../Panel';
 import { useSession } from '../../session';
 import { helix } from '../../twitch/helix';
 import { run } from '../chat/commands';
-import { useChat } from '../chat/store';
+import { titleNotice, knownTitle } from './title';
 import { useStats, refreshLive, topChatters, runAd, snoozeAd } from './stats';
 
 const duration = (ms: number) => `${Math.floor(ms / 3.6e6)}h ${Math.floor(ms / 6e4) % 60}m`;
@@ -60,6 +60,7 @@ function ChannelInfo({ id }: { id: string }) {
         setTitle(c.title);
         setCat(c.game_name);
         setCurrent({ id: c.game_id, name: c.game_name });
+        knownTitle(c.title, c.game_name);
       })
       .catch((e) => setMsg(e.message));
   }, [id]);
@@ -77,7 +78,7 @@ function ChannelInfo({ id }: { id: string }) {
     const err = await attempt(() => helix(`/channels?broadcaster_id=${id}`, { method: 'PATCH', body: { title, ...(gameId ? { game_id: gameId } : {}) } }));
     if (!err) {
       setCurrent({ id: gameId ?? '', name: cat });
-      useChat.getState().notice(`Title updated: ${title}${cat ? ` (${cat})` : ''}`); // only you see this line
+      titleNotice(title, cat);
     }
     setMsg(err || 'Saved.');
   };

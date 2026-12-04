@@ -60,6 +60,7 @@ export function startDemo(onLine: (line: string) => void) {
         user_name: 'sp1cy_tom', user_login: 'sp1cy_tom', message_id: `demo-held-${n}`, reason: 'automod',
         automod: { category: 'swearing', level: 3 }, message: { text: 'this game is f***ing rigged lol' },
       });
+    if (n === 6) emit('channel.update', { title: 'Demo stream: chill games and chat', category_name: 'Just Chatting' }); // title changed on the Twitch dashboard
     if (n === 3) emit('channel.suspicious_user.update', { user_login: 'lurkingotter', user_name: 'lurkingotter', low_trust_status: 'active_monitoring', types: ['manually_added'] });
     if (n % 41 === 0)
       return emit('channel.suspicious_user.message', {

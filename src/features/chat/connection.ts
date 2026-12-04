@@ -8,6 +8,7 @@ import { startDemo } from './demo';
 import { useStats } from '../stream/stats';
 import './modlog'; // registers the mod log EventSub handler
 import '../automod/automod'; // registers the AutoMod queue handlers
+import '../stream/title'; // registers the title-change notice
 import '../suspicious/suspicious'; // registers the suspicious user handlers
 import { refreshToken } from '../../twitch/auth';
 import { loadShield } from '../modes/modes';
