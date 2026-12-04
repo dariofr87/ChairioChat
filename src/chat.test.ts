@@ -597,3 +597,14 @@ describe('7TV badges + prediction lock time', () => {
     expect(toPrediction({ ...base, created_at: '2026-01-01T00:00:00Z', prediction_window: 90 }).locksAt).toBe(Date.parse('2026-01-01T00:01:30Z'));
   });
 });
+
+describe('settings layout', () => {
+  it('shows every visible setting exactly once', async () => {
+    const { shownKeys } = await import('./features/settings/layout');
+    const keys = shownKeys();
+    const visible: string[] = FIELDS.filter((f) => !('hidden' in f)).map((f) => f.key);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+    expect(visible.filter((k) => !keys.includes(k))).toEqual([]);
+    expect(keys.filter((k) => !visible.includes(k))).toEqual([]);
+  });
+});

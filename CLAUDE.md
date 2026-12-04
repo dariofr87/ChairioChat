@@ -15,7 +15,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
 - `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
 - `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo, `room` chat modes, `userCard`)
-- `src/settings.ts`: every setting. Add one line to `FIELDS` and the panel shows it
+- `src/settings.ts`: every setting. Add one line to `FIELDS`, then place its key in `settings/layout.ts` (a test fails if a visible setting is missing)
 - `src/twitch/`: shared Twitch layer, no UI
   - `irc.ts`: IRC parser + socket. `eventsub.ts`: EventSub socket. `helix.ts`: API fetch with token refresh, `userId()`
   - `events.ts`: `on(type, version, role, handler, cond?)` registers an EventSub event (`cond` = custom condition, e.g. `channel.raid` from you); `startEvents` subscribes per role
@@ -29,7 +29,7 @@ Electron desktop app for Twitch chat and streaming. React 18 + Vite + TypeScript
   - `obs/`: obs-websocket v5 client (`obsCall`, keeps reconnecting until `obsDisconnect`; auto-connect setting `obsAuto`) + `ObsPanel` (scenes, sources)
   - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)
   - `donations/`: StreamElements + Streamlabs via a tiny socket.io v2 client (`socketIo`)
-  - `settings/SettingsPanel.tsx`: generated from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; keys `evX`/`hlX` drive CSS vars `--ev-x`/`--hl-x` via `App.tsx`); `FontPicker.tsx` for chat font/weight/custom fonts
+  - `settings/SettingsPanel.tsx`: five tabs (General, Chat, Events, OBS, Connections) from `layout.ts` `LAYOUT` (rows: a key, `{k, l}` shorter label, or `{on, colors, l}` = switch + color swatches on one row; `dep` greys a section while its switch is off); inputs from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; keys `evX`/`hlX` drive CSS vars `--ev-x`/`--hl-x` via `App.tsx`); `FontPicker.tsx` for chat font/weight/custom fonts
   - `greet/GreetBox.tsx`: "Say hello" box on top of the events column (first message today/ever, 3 min, `hello`/`first` flags)
   - `auth/LoginButton.tsx`
   - `modes/`: `modes.ts` (ROOMSTATE -> `session.room`, `setModes` via PATCH /chat/settings + shield mode), `ModesButton.tsx` (footer item `modes`, mods only)
