@@ -6,6 +6,8 @@ import { refreshToken, SCOPES } from './twitch/auth';
 import { join, startChannelEvents } from './features/chat/connection';
 import { loadBadges, loadEmotes } from './features/chat/emotes';
 import { startPaints } from './features/chat/seventv';
+import { startPins } from './features/chat/pinned';
+import { PinnedChat } from './features/chat/PinnedChat';
 import { ChatView } from './features/chat/ChatView';
 import { Composer } from './features/chat/Composer';
 import { SettingsPanel } from './features/settings/SettingsPanel';
@@ -76,6 +78,7 @@ export function App() {
   const paints = useSettings((s) => s.paints);
   const paintRoom = roomId ?? (demo ? 'demo' : null);
   useEffect(() => (paintRoom && paints ? startPaints(paintRoom) : undefined), [paintRoom, paints]);
+  useEffect(() => (paintRoom && (demo || (auth && isMod)) ? startPins(paintRoom) : undefined), [paintRoom, isMod, !!auth]); // Twitch's pinned message (GET needs a mod)
 
   useEffect(() => {
     if (!roomId) return;
@@ -151,9 +154,11 @@ export function App() {
               <div className="events-col">
                 <GreetBox />
                 <ChatView show={isEvent} className="events" empty="Alerts, raids, subs and mod actions show here." />
+                <PinnedChat />
               </div>
             )}
           </div>
+          {!splitEvents && <PinnedChat />}
         </div>
         {panel === 'settings' && <SettingsPanel />}
         {panel === 'stream' && <StreamPanel />}

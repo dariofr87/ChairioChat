@@ -620,3 +620,15 @@ describe('chat log lines', () => {
     expect(logLine({ ...base, kind: 'notice', text: 'Connected' })).toBeNull();
   });
 });
+
+import { toPin } from './features/chat/pinned';
+describe('pinned chat', () => {
+  it('maps a GET /chat/pins item', () => {
+    const p = toPin({
+      message_id: 'abc', message: { text: 'hello world' }, sender_user_id: '1', sender_user_login: 'fish', sender_user_name: 'Fish',
+      pinned_by_user_login: 'modmarta', pinned_by_user_name: 'ModMarta', starts_at: '2026-12-04T10:00:00Z', ends_at: '',
+    });
+    expect(p).toMatchObject({ id: 'abc', text: 'hello world', login: 'fish', name: 'Fish', userId: '1', by: 'ModMarta', startsAt: Date.parse('2026-12-04T10:00:00Z') });
+    expect(p.endsAt).toBeUndefined(); // pinned until the stream ends
+  });
+});
