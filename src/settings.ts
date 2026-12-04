@@ -48,6 +48,8 @@ export const FIELDS = [
   { key: 'evRaid', label: 'Raids', def: '#3fb950', section: 'Event colors', color: true },
   { key: 'evBits', label: 'Cheers (bits)', def: '#facc15', section: 'Event colors', color: true },
   { key: 'evDonation', label: 'Donations', def: '#facc15', section: 'Event colors', color: true },
+  { key: 'evPoll', label: 'Polls', def: '#22d3ee', section: 'Event colors', color: true },
+  { key: 'evPrediction', label: 'Predictions', def: '#a78bfa', section: 'Event colors', color: true },
   { key: 'evRedeem', label: 'Channel point redemptions', def: '#58a6ff', section: 'Event colors', color: true },
   { key: 'evBan', label: 'Bans', def: '#ef4444', section: 'Event colors', color: true },
   { key: 'evTimeout', label: 'Timeouts', def: '#ef4444', section: 'Event colors', color: true },

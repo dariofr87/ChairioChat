@@ -16,9 +16,9 @@ import { counterVar, editCounter, importCounters } from './counters';
 export type Level = 'everyone' | 'sub' | 'vip' | 'mod' | 'broadcaster';
 export type Cmd = { trigger: string; aliases: string[]; reply: string; level: Level; cooldown: number; userCooldown: number; enabled: boolean; warn?: string };
 export type Timer = { messages: string[]; every: number; lines: number; enabled: boolean };
-type Bot = { enabled: boolean; onlyLive: boolean; modsEdit: boolean; commands: Cmd[]; timers: Timer[]; counts: Record<string, number> };
+type Bot = { enabled: boolean; onlyLive: boolean; modsEdit: boolean; announceVotes: boolean; commands: Cmd[]; timers: Timer[]; counts: Record<string, number> };
 
-export const useBot = create<Bot>()(persist((): Bot => ({ enabled: true, onlyLive: true, modsEdit: true, commands: [], timers: [], counts: {} }), { name: 'bot' }));
+export const useBot = create<Bot>()(persist((): Bot => ({ enabled: true, onlyLive: true, modsEdit: true, announceVotes: true, commands: [], timers: [], counts: {} }), { name: 'bot' }));
 
 export const newCmd = (): Cmd => ({ trigger: '', aliases: [], reply: '', level: 'everyone', cooldown: 10, userCooldown: 0, enabled: true });
 export const newTimer = (): Timer => ({ messages: [''], every: 20, lines: 5, enabled: true });

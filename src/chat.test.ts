@@ -531,3 +531,25 @@ describe('$(x) form of variables', () => {
     expect(unsupported('$(user) $(touser) $(1:) $(weather x) $(followage)')).toEqual(['$(followage)']);
   });
 });
+
+import { showPoll, showPrediction } from './features/polls/polls';
+describe('poll/prediction cards and announcements', () => {
+  it('one card per poll, start/end announced once, tie + refund texts', () => {
+    sess.setState({ demo: true });
+    botStore.setState({ enabled: true, announceVotes: true });
+    chatStore.getState().reset();
+    const p = { id: 'p1', title: 'Next?', status: 'ACTIVE', choices: [{ id: 'a', title: 'A', votes: 0 }, { id: 'b', title: 'B', votes: 0 }] };
+    showPoll(p); showPoll({ ...p, choices: [{ id: 'a', title: 'A', votes: 3 }, { id: 'b', title: 'B', votes: 3 }] });
+    showPoll({ ...p, status: 'COMPLETED', choices: [{ id: 'a', title: 'A', votes: 3 }, { id: 'b', title: 'B', votes: 3 }] });
+    showPoll({ ...p, status: 'COMPLETED' });
+    const pr = { id: 'r1', title: 'Win?', status: 'ACTIVE', outcomes: [{ id: 'y', title: 'Yes', users: 1, points: 100 }] };
+    showPrediction(pr); showPrediction({ ...pr, status: 'CANCELED' });
+    const msgs = chatStore.getState().messages;
+    expect(msgs.filter((m) => m.vote).map((m) => m.vote!.id)).toEqual(['p1', 'r1']);
+    expect(msgs.filter((m) => m.kind === 'msg').map((m) => m.text)).toEqual([
+      '📊 Poll: Next? → A / B. Vote now!', '📊 Poll ended: Next? → tie between A and B (3 votes each)',
+      '🔮 Prediction: Win? → Yes. Place your channel points!', '🔮 Prediction canceled: Win?. Everyone got their points back.',
+    ]);
+    sess.setState({ demo: false });
+  });
+});

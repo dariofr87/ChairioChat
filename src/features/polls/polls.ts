@@ -1,8 +1,11 @@
-// Polls and predictions: live state from EventSub, create/end/lock/resolve via Helix (broadcaster only).
+// Polls and predictions: live state from EventSub, create/end/lock/resolve via Helix (broadcaster only),
+// a live card in the events column, and bot announcements in chat.
 import { create } from 'zustand';
 import { on } from '../../twitch/events';
 import { helix } from '../../twitch/helix';
 import { useSession } from '../../session';
+import { useChat } from '../chat/store';
+import { say, useBot } from '../bot/bot';
 
 export type Poll = { id: string; title: string; status: string; choices: { id: string; title: string; votes: number }[] };
 export type Prediction = {
@@ -13,7 +16,48 @@ export type Prediction = {
   outcomes: { id: string; title: string; users: number; points: number }[];
 };
 
-export const usePolls = create<{ poll: Poll | null; prediction: Prediction | null }>(() => ({ poll: null, prediction: null }));
+type Polls = { poll: Poll | null; prediction: Prediction | null; byId: Record<string, Poll | Prediction> };
+export const usePolls = create<Polls>(() => ({ poll: null, prediction: null, byId: {} }));
+
+const said = new Set<string>(); // "id:phase" already shown/announced (Twitch can repeat events; ChatDeck's own create also comes back as an event)
+const once = (key: string) => !said.has(key) && !!said.add(key);
+const announce = (text: string) => {
+  const { enabled, announceVotes } = useBot.getState();
+  if (enabled && announceVotes) say(text);
+};
+const pct = (n: number, total: number) => `${total ? Math.round((n / total) * 100) : 0}%`;
+
+/** Every poll update goes through here: store, events-column card on start, bot announcement on start and end. */
+export function showPoll(p: Poll) {
+  usePolls.setState((s) => ({ poll: p, byId: { ...s.byId, [p.id]: p } }));
+  if (p.status === 'ACTIVE' && once(`${p.id}:begin`)) {
+    useChat.getState().add({ kind: 'alert', icon: 'poll', text: `Poll: ${p.title}`, vote: { type: 'poll', id: p.id } });
+    announce(`📊 Poll: ${p.title} → ${p.choices.map((c) => c.title).join(' / ')}. Vote now!`);
+  }
+  if ((p.status === 'COMPLETED' || p.status === 'TERMINATED') && once(`${p.id}:end`)) {
+    const total = p.choices.reduce((a, c) => a + c.votes, 0);
+    const top = Math.max(...p.choices.map((c) => c.votes));
+    const winners = p.choices.filter((c) => c.votes === top);
+    announce(!total ? `📊 Poll ended: ${p.title}. Nobody voted.`
+      : winners.length > 1 ? `📊 Poll ended: ${p.title} → tie between ${winners.map((w) => w.title).join(' and ')} (${top} votes each)`
+      : `📊 Poll ended: ${p.title} → ${winners[0].title} wins with ${top} votes (${pct(top, total)})`);
+  }
+}
+
+export function showPrediction(p: Prediction) {
+  usePolls.setState((s) => ({ prediction: p, byId: { ...s.byId, [p.id]: p } }));
+  if (p.status === 'ACTIVE' && once(`${p.id}:begin`)) {
+    useChat.getState().add({ kind: 'alert', icon: 'prediction', text: `Prediction: ${p.title}`, vote: { type: 'prediction', id: p.id } });
+    announce(`🔮 Prediction: ${p.title} → ${p.outcomes.map((o) => o.title).join(' / ')}. Place your channel points!`);
+  }
+  if (p.status === 'LOCKED' && once(`${p.id}:lock`)) announce(`🔮 Predictions are locked: ${p.title}`);
+  if (p.status === 'RESOLVED' && once(`${p.id}:end`)) {
+    const w = p.outcomes.find((o) => o.id === p.winner);
+    const pot = p.outcomes.reduce((a, o) => a + o.points, 0);
+    announce(w ? `🔮 ${p.title} → "${w.title}" won! ${w.users} ${w.users === 1 ? 'person splits' : 'people split'} ${pot.toLocaleString()} points.` : `🔮 Prediction ended: ${p.title}`);
+  }
+  if (p.status === 'CANCELED' && once(`${p.id}:end`)) announce(`🔮 Prediction canceled: ${p.title}. Everyone got their points back.`);
+}
 
 // EventSub begin/progress events have no status field; Helix and end events do.
 export const toPoll = (p: any, status = 'ACTIVE'): Poll => ({
@@ -30,8 +74,8 @@ export const toPrediction = (p: any, status = 'ACTIVE'): Prediction => ({
   outcomes: p.outcomes.map((o: any) => ({ id: o.id, title: o.title, users: o.users ?? 0, points: o.channel_points ?? 0 })),
 });
 
-const setPoll = (ev: any) => usePolls.setState({ poll: toPoll(ev) });
-const setPred = (status?: string) => (ev: any) => usePolls.setState({ prediction: toPrediction(ev, status) });
+const setPoll = (ev: any) => showPoll(toPoll(ev));
+const setPred = (status?: string) => (ev: any) => showPrediction(toPrediction(ev, status));
 on('channel.poll.begin', '1', 'broadcaster', setPoll);
 on('channel.poll.progress', '1', 'broadcaster', setPoll);
 on('channel.poll.end', '1', 'broadcaster', setPoll);
@@ -43,30 +87,58 @@ on('channel.prediction.end', '1', 'broadcaster', setPred());
 const bid = () => useSession.getState().roomId!;
 
 export async function loadCurrent() {
+  if (useSession.getState().demo) return;
   const [p, r] = await Promise.all([helix(`/polls?broadcaster_id=${bid()}&first=1`), helix(`/predictions?broadcaster_id=${bid()}&first=1`)]);
   usePolls.setState({ poll: p.data[0] ? toPoll(p.data[0]) : null, prediction: r.data[0] ? toPrediction(r.data[0]) : null });
 }
 
+const demo = () => useSession.getState().demo;
+const fakeId = () => `demo-${Date.now()}`;
+/** Demo: fake viewers vote every 2s while it's open. */
+function demoVotes(id: string) {
+  const t = setInterval(() => {
+    const cur = usePolls.getState().byId[id];
+    if (!cur || cur.status !== 'ACTIVE') return clearInterval(t);
+    const r = () => Math.floor(Math.random() * 4);
+    if ('choices' in cur) showPoll({ ...cur, choices: cur.choices.map((c) => ({ ...c, votes: c.votes + r() })) });
+    else showPrediction({ ...cur, outcomes: cur.outcomes.map((o) => { const n = r(); return { ...o, users: o.users + n, points: o.points + n * 250 }; }) });
+  }, 2000);
+}
+
 export async function createPoll(title: string, choices: string[], duration: number) {
+  if (demo()) {
+    const id = fakeId();
+    showPoll({ id, title, status: 'ACTIVE', choices: choices.map((t, i) => ({ id: String(i), title: t, votes: 0 })) });
+    return demoVotes(id);
+  }
   const d = await helix('/polls', { method: 'POST', body: { broadcaster_id: bid(), title, choices: choices.map((title) => ({ title })), duration } });
-  usePolls.setState({ poll: toPoll(d.data[0]) });
+  showPoll(toPoll(d.data[0]));
 }
 
 export async function endPoll(id: string) {
+  const cur = usePolls.getState().byId[id] as Poll | undefined;
+  if (demo()) return cur && showPoll({ ...cur, status: 'TERMINATED' });
   const d = await helix('/polls', { method: 'PATCH', body: { broadcaster_id: bid(), id, status: 'TERMINATED' } });
-  usePolls.setState({ poll: toPoll(d.data[0]) });
+  showPoll(toPoll(d.data[0]));
 }
 
 export async function createPrediction(title: string, outcomes: string[], window: number) {
+  if (demo()) {
+    const id = fakeId();
+    showPrediction({ id, title, status: 'ACTIVE', outcomes: outcomes.map((t, i) => ({ id: String(i), title: t, users: 0, points: 0 })) });
+    return demoVotes(id);
+  }
   const d = await helix('/predictions', {
     method: 'POST',
     body: { broadcaster_id: bid(), title, outcomes: outcomes.map((title) => ({ title })), prediction_window: window },
   });
-  usePolls.setState({ prediction: toPrediction(d.data[0]) });
+  showPrediction(toPrediction(d.data[0]));
 }
 
 /** status: LOCKED, CANCELED, or RESOLVED (with the winning outcome id). */
 export async function updatePrediction(id: string, status: string, winning_outcome_id?: string) {
+  const cur = usePolls.getState().byId[id] as Prediction | undefined;
+  if (demo()) return cur && showPrediction({ ...cur, status, winner: winning_outcome_id });
   const d = await helix('/predictions', { method: 'PATCH', body: { broadcaster_id: bid(), id, status, winning_outcome_id } });
-  usePolls.setState({ prediction: toPrediction(d.data[0]) });
+  showPrediction(toPrediction(d.data[0]));
 }

@@ -103,7 +103,7 @@ export function StatusBar() {
     if (id === 'ads') return broadcaster || demo ? <AdTimer roomId={roomId ?? 'demo'} /> : null;
     const p = PANELS.find((x) => x[0] === id)!;
     const [, d, color, title, own] = p;
-    if (own && !broadcaster && !(demo && id === 'raid')) return null;
+    if (own && !broadcaster && !(demo && (id === 'raid' || id === 'polls'))) return null;
     return (
       <button aria-label={title} title={title} className={`panel-btn ${panel === id ? 'on' : ''}`} style={{ '--c': color } as React.CSSProperties}
         onClick={() => useSession.setState({ panel: panel === id ? null : (id as PanelId) })}>

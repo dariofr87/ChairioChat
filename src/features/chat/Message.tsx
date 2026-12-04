@@ -10,6 +10,7 @@ import { pin } from '../overlays/bridge';
 import { EventIcon } from './EventIcon';
 import { LineIcon, ICONS } from '../../LineIcon';
 import { decide } from '../automod/automod';
+import { VoteCard } from '../polls/VoteCard';
 import { openCard } from '../usercard/UserCard';
 import { attempt } from '../../Panel';
 import { ClipPreview } from '../clips/ClipPreview';
@@ -62,6 +63,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
   const note = useNotes((x) => (m.login ? x.notes[m.login] : undefined));
   const sus = useSuspects((x) => (m.login && m.kind === 'msg' && !m.platform ? x[m.login] : undefined));
 
+  if (m.vote) return <VoteCard m={m} />;
   if (m.held) {
     const who = m.names?.[0];
     const h = m.held;

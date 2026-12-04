@@ -1,25 +1,8 @@
 // Polls & predictions panel: live results, create, end, lock, resolve, cancel.
 import { useEffect, useState } from 'react';
 import { Panel, attempt } from '../../Panel';
+import { Bars } from './VoteCard';
 import { usePolls, loadCurrent, createPoll, endPoll, createPrediction, updatePrediction } from './polls';
-
-type Row = { id: string; label: string; value: number; note?: string };
-
-function Bars({ title, status, rows, winner }: { title: string; status: string; rows: Row[]; winner?: string }) {
-  const total = rows.reduce((a, r) => a + r.value, 0) || 1;
-  return (
-    <div className="bars">
-      <div><b>{title}</b> <small className="muted">{status.toLowerCase()}</small></div>
-      {rows.map((r) => (
-        <div key={r.id} className={`row ${r.id === winner ? 'win' : ''}`}>
-          <div className="bar"><i style={{ width: `${(r.value / total) * 100}%` }} /></div>
-          <span>{r.label}</span>
-          <span className="muted">{r.value}{r.note}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function CreateForm({ kind, onCreate }: { kind: 'poll' | 'prediction'; onCreate: (title: string, options: string[], secs: number) => void }) {
   const [title, setTitle] = useState('');

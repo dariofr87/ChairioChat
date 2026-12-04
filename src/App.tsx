@@ -151,7 +151,7 @@ export function App() {
         </div>
         {panel === 'settings' && <SettingsPanel />}
         {panel === 'stream' && <StreamPanel />}
-        {panel === 'polls' && broadcaster && <PollsPanel />}
+        {panel === 'polls' && (broadcaster || demo) && <PollsPanel />}
         {panel === 'timers' && <TimersPanel />}
         {panel === 'raid' && (broadcaster || demo) && <RaidPanel />}
         {panel === 'bot' && <BotPanel />}

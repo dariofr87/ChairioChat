@@ -2,9 +2,11 @@
 import { badgeMap } from './emotes';
 import type { ChatMsg } from './store';
 
-export type IconName = 'automod' | 'bits' | 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod' | 'warn';
+export type IconName = 'poll' | 'prediction' | 'automod' | 'bits' | 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod' | 'warn';
 
 const PATHS: Record<IconName, string> = {
+  poll: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
+  prediction: 'M12 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM6 21h12M8 17l-1 4M16 17l1 4M10 7.5a3 3 0 0 1 3-1.5',
   automod: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v5M12 16.5h0',
   bits: 'M6 3h12l4 6-10 12L2 9zM2 9h20M9.5 3 8 9l4 12 4-12-1.5-6',
   follow: 'M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z',

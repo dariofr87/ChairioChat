@@ -57,7 +57,7 @@ function BotAccount() {
 }
 
 export function BotPanel() {
-  const { enabled, onlyLive, modsEdit, commands, timers } = useBot();
+  const { enabled, onlyLive, modsEdit, announceVotes, commands, timers } = useBot();
   const seToken = useSettings((s) => s.seToken);
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState('');
@@ -74,6 +74,7 @@ export function BotPanel() {
       <fieldset>
         <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => useBot.setState({ enabled: e.target.checked })} /> Bot on (answers in your own channel only)</label>
         <label className="check"><input type="checkbox" checked={onlyLive} onChange={(e) => useBot.setState({ onlyLive: e.target.checked })} /> Timers only while live</label>
+        <label className="check"><input type="checkbox" checked={announceVotes !== false} onChange={(e) => useBot.setState({ announceVotes: e.target.checked })} /> Announce polls and predictions in chat (start, lock, result)</label>
         <label className="check"><input type="checkbox" checked={modsEdit} onChange={(e) => useBot.setState({ modsEdit: e.target.checked })} /> Mods can manage commands from chat (StreamElements syntax: !command add|edit|remove|show|alias|options !name …)</label>
         <button onClick={doImport}>Import from StreamElements</button>
         {msg && <small>{msg}</small>}

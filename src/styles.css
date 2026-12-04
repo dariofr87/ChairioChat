@@ -183,6 +183,8 @@ button.link:hover { text-decoration: underline; }
 .ev-gift { --c: var(--ev-gift); }
 .ev-prime { --c: var(--ev-prime); }
 .ev-raid { --c: var(--ev-raid); }
+.ev-poll { --c: var(--ev-poll); }
+.ev-prediction { --c: var(--ev-prediction); }
 .ev-bits { --c: var(--ev-bits); }
 .ev-donation { --c: var(--ev-donation); }
 .ev-redeem { --c: var(--ev-redeem); }
@@ -310,3 +312,6 @@ button.link:hover { text-decoration: underline; }
 .counter-row { align-items: center; flex-wrap: nowrap; }
 .counter-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .counter-row input { width: 6em; flex: none; }
+.line.vote { display: flex; gap: 8px; align-items: flex-start; }
+.vote-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.vote-body .row-buttons { flex-wrap: wrap; }
