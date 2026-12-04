@@ -18,3 +18,6 @@ export function duration(secs: number) {
   if (d < 7) return `${d}d`;
   return d % 7 ? `${Math.floor(d / 7)}w ${d % 7}d` : `${d / 7}w`;
 }
+
+/** Chat line time, e.g. 14:05. */
+export const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

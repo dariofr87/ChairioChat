@@ -15,6 +15,7 @@ type Session = {
   isMod: boolean;
   demo: boolean;
   modLog: boolean; // EventSub mod log active, so IRC skips its own (nameless) mod lines
+  liveEvents: string[]; // EventSub types subscribed right now
   status: string;
   replyTo: { id: string; name: string } | null;
   panel: 'settings' | 'stream' | 'polls' | 'timers' | 'obs' | 'overlays' | 'raid' | 'bot' | 'triggers' | null;
@@ -31,6 +32,7 @@ export const useSession = create<Session>()(
       isMod: false,
       demo: false,
       modLog: false,
+      liveEvents: [],
       status: 'idle',
       replyTo: null,
       panel: null,

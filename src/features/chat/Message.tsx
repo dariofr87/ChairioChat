@@ -5,7 +5,8 @@ import { useSettings, type Settings } from '../../settings';
 import { useSession } from '../../session';
 import { tokenize, stripCheers, badgeMap, type Part } from './emotes';
 import { run } from './commands';
-import { useChat, type ChatMsg } from './store';
+import { useChat, isEvent, type ChatMsg } from './store';
+import { time } from '../../clock';
 import { pin } from '../overlays/bridge';
 import { EventIcon } from './EventIcon';
 import { LineIcon, ICONS } from '../../LineIcon';
@@ -20,7 +21,6 @@ import { SharedSource } from '../shared/SharedSource';
 import { useNameStyle, useBadges7 } from './seventv';
 import { knownColor, idOf } from './colors';
 
-const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export function highlight(m: ChatMsg, s: Settings, me?: string): string {
   if (m.kind !== 'msg') return '';
@@ -64,7 +64,8 @@ function EventText({ m, colors }: { m: ChatMsg; colors: boolean }) {
   });
 }
 
-export const Message = memo(function Message({ m }: { m: ChatMsg }) {
+/** `overlay`: the OBS chat overlay's copy (bridge.ts): same look, no buttons, nothing private (notes, suspicious chips). */
+export const Message = memo(function Message({ m, overlay }: { m: ChatMsg; overlay?: boolean }) {
   const s = useSettings();
   const me = useSession((x) => x.auth?.login);
   const isMod = useSession((x) => x.isMod);
@@ -99,7 +100,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
     return (
       // fresh: blinks for 3s when it arrives (not when an old line re-mounts)
       <div className={`line ${m.kind} ${m.icon ? `ev-${m.icon}` : ''} ${m.icon && Date.now() - m.ts < 3000 ? 'fresh' : ''}`}>
-        {s.timestamps && <time>{time(m.ts)}</time>}
+        {(isEvent(m) ? s.eventTimestamps : s.timestamps) && <time>{time(m.ts)}</time>}
         <EventIcon m={m} />
         {m.icon || m.names ? <EventText m={m} colors={s.nameColors} /> : <Text text={m.text} />}
         {m.say && <span className="say"> · <Text text={m.say} /></span>}
@@ -115,7 +116,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
 
   const hl = m.streak ? 'hl-streak' : m.bits && s.alertBits ? 'hl-bits' : highlight(m, s, me);
   const twitch = !m.platform;
-  const canMod = twitch && isMod && m.login && m.login !== me && m.login !== 'you';
+  const canMod = !overlay && twitch && isMod && m.login && m.login !== me && m.login !== 'you';
   return (
     <div className={`line msg ${hl} ${m.deleted ? 'deleted' : ''}`}>
       {m.reply && <div className="reply-ctx">↪ @{m.reply.name}: {m.reply.text}</div>}
@@ -136,26 +137,26 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       {s.showBadges && badge7 && <img className="badge" src={badge7.url} alt={badge7.title} title={badge7.title} />}
       {m.platform && <span className={`platform ${m.platform}`}>{m.platform === 'kick' ? 'K' : 'YT'}</span>}
       {m.source && <SharedSource id={m.source} />}
-      {sus && <span className={`chip sus ${sus.status}`} title={`Suspicious user: ${sus.why}`}>{sus.status}</span>}
+      {sus && !overlay && <span className={`chip sus ${sus.status}`} title={`Suspicious user: ${sus.why}`}>{sus.status}</span>}
       {m.streak && <span className="chip streak" title={`Watch streak: ${m.streak} streams in a row`}>🔥 {m.streak}</span>}
       {m.predicted && <span className={`chip pred ${m.predicted.color}`} title={`Predicted: ${m.predicted.title}`}>🔮 {m.predicted.title}</span>}
       {m.first && <span className="chip first">1st</span>}
       {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
       {m.returning && <span className="chip returning">returning</span>}
-      {twitch && m.login && m.login !== 'you' ? (
+      {!overlay && twitch && m.login && m.login !== 'you' ? (
         <button className="name namebtn" style={nameStyle} onClick={() => openCard(m.login!, m.name!)}>{m.name}</button>
       ) : (
         <b className="name" style={nameStyle}>{m.name}</b>
       )}
-      {note && <span className="note-mark" title={note}>✎</span>}
+      {note && !overlay && <span className="note-mark" title={note}>✎</span>}
       {m.action ? ' ' : m.text ? ': ' : ''}
       {m.bits && <b className="bits">{m.bits} bits </b>}
       <span className={m.action ? 'action' : ''}>
         <Text text={m.text} emotes={m.emotes} parts={m.parts} bits={m.bits} />
       </span>
       {m.deleted && <em className="tag"> (deleted)</em>}
-      {!m.deleted && <ClipPreview text={m.text} />}
-      {!m.deleted && m.login !== 'you' && (
+      {!m.deleted && !overlay && <ClipPreview text={m.text} />}
+      {!m.deleted && !overlay && m.login !== 'you' && (
         <span className="actions">
           {twitch && <button title="Reply" aria-label="Reply" onClick={() => useSession.setState({ replyTo: { id: m.id, name: m.name! } })}><LineIcon d={ICONS.reply} color="#60a5fa" /></button>}
           <button title="Pin to overlay" aria-label="Pin to overlay" onClick={() => pin(m)}><LineIcon d={ICONS.pin} color="#f472b6" /></button>

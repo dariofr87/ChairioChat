@@ -192,7 +192,8 @@ button.link:hover { text-decoration: underline; }
 .ev-ban { --c: var(--ev-ban); }
 .ev-timeout { --c: var(--ev-timeout); }
 .ev-unban { --c: var(--ev-unban); }
-.ev-ad, .ev-mod { --c: var(--ev-other); }
+.ev-ad { --c: var(--ev-ad); }
+.ev-mod { --c: var(--ev-other); }
 .ev-warn { --c: var(--ev-warn); }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
@@ -320,3 +321,5 @@ button.link:hover { text-decoration: underline; }
 .bars .countdown.soon { color: #ef4444; }
 .vote-texts > small { display: block; margin: 4px 0 8px; }
 .vote-texts .row-buttons input { flex: 1; }
+.ad-timer.recent > button { background: color-mix(in srgb, #ef4444 28%, transparent); border-radius: 6px; padding: 0 6px; }
+.ad-timer.clear > button { background: color-mix(in srgb, #22c55e 24%, transparent); border-radius: 6px; padding: 0 6px; }

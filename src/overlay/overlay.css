@@ -41,3 +41,25 @@ small { opacity: .7; font-size: .6em; }
 
 @media (prefers-reduced-motion: reduce) { .alert, .line { animation: none; } }
 .badge { height: 1.1em; vertical-align: -0.15em; margin-right: .3em; }
+
+/* Chat lines rendered by the app (same markup as the chat column): chips, highlights, timestamps, replies. */
+.ov .line { position: relative; }
+.ov .line[class*='hl-'] { border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 30%, rgb(0 0 0 / var(--bg-a, .45))); }
+.hl-mention { --c: var(--hl-mention, #8f6cff); } .hl-keyword { --c: var(--hl-keyword, #f59e0b); } .hl-first { --c: var(--hl-first, #22c55e); }
+.hl-returning { --c: var(--hl-returning, #3b82f6); } .hl-hello { --c: var(--hl-hello, #14b8a6); } .hl-bits { --c: var(--hl-bits, #e3a33b); } .hl-streak { --c: var(--hl-streak, #f97316); }
+.ov time { opacity: .65; font-size: .75em; margin-right: .4em; font-variant-numeric: tabular-nums; }
+.ov .badge { height: 1.1em; vertical-align: -.2em; margin-right: .2em; }
+.ov .emote { height: 1.6em; vertical-align: middle; margin: -.3em 0; }
+.ov .mention { color: #c9b8ff; }
+.ov .action { font-style: italic; }
+.ov .bits { color: #f5b942; }
+.ov .reply-ctx { opacity: .7; font-size: .75em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov .platform { font-size: .6em; font-weight: 700; border-radius: 3px; padding: 0 3px; margin-right: 4px; vertical-align: .15em; }
+.ov .platform.kick { background: #2a9d3f; } .ov .platform.youtube { background: #d93025; }
+.ov .shared-src { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; border-radius: 50%; margin-right: 4px; vertical-align: -.2em; object-fit: cover; background: #9146ff; font-size: .7em; }
+.ov a { color: inherit; text-decoration: underline; pointer-events: none; }
+.chip.hello { background: #0f766e; } .chip.returning { background: #2563eb; }
+.chip.pred { background: #3a6fd8; } .chip.pred.pink { background: #c2187a; } .chip.pred.gray { background: #6b7280; }
+.chip[class*='hl-'] { background: var(--c); }
+.ov .name { color: #c9b8ff; }
+.ov [style*='background-clip'] { text-shadow: none; } /* 7TV paints: a text shadow would cover the gradient */

@@ -22,7 +22,7 @@ export function join(channel: string) {
   const demo = channel === 'demo';
   useChat.getState().reset();
   useStats.setState({ counts: {}, live: null, credits: {}, ads: null, adRun: null });
-  useSession.setState({ channel, demo, isMod: demo, roomId: null, modLog: false, replyTo: null, room: ROOM_OFF, userCard: null });
+  useSession.setState({ channel, demo, isMod: demo, roomId: null, modLog: false, liveEvents: [], replyTo: null, room: ROOM_OFF, userCard: null });
   if (demo) {
     useSession.setState({ status: 'demo' });
     stopDemo = startDemo((line) => ingest(parseLine(line)));
@@ -52,7 +52,7 @@ export function startChannelEvents() {
   if (!auth || !roomId) return;
   loadShield().catch(() => {});
   startEvents(roomId, auth.userId, (ok, failed) => {
-    useSession.setState({ modLog: ok.includes('channel.moderate') });
+    useSession.setState({ modLog: ok.includes('channel.moderate'), liveEvents: ok });
     if (failed.length) useChat.getState().notice(`Some live events are off (${failed.join(', ')}). Log out and in again to grant access.`);
   });
 }

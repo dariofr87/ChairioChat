@@ -47,8 +47,11 @@ function AdTimer({ roomId }: { roomId: string }) {
   const scheduled = ads && ads.next > now;
   const run = useStats((s) => s.adRun);
   const running = run && run.start <= now && now < run.end;
+  // Red for 10 min after an ad ends (another one now annoys viewers / Twitch may hold it back), green after that.
+  const lastEnd = Math.max(ads?.last ?? 0, run && !running && run.end <= now ? run.end : 0);
+  const zone = running || !ads ? '' : lastEnd && now - lastEnd < 10 * 60_000 ? 'recent' : 'clear';
   return (
-    <span className="ad-timer" ref={ref}>
+    <span className={`ad-timer ${zone}`} ref={ref}>
       <button className="link" onClick={() => (setOpen(!open), setMsg(''))} title="Ads">
         <LineIcon d={TV} color="#fb923c" /> {running ? `Ad in progress (${clock(run.end - now)} left)` : scheduled ? `Ad in ${clock(ads.next - now)}` : 'No ad scheduled'}
       </button>

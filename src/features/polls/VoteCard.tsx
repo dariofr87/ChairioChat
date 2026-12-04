@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { attempt } from '../../Panel';
 import { useSession } from '../../session';
 import { EventIcon } from '../chat/EventIcon';
+import { time } from '../../clock';
+import { useSettings } from '../../settings';
 import type { ChatMsg } from '../chat/store';
 import { usePolls, endPoll, updatePrediction, type Poll, type Prediction } from './polls';
 
@@ -40,12 +42,14 @@ export function VoteCard({ m }: { m: ChatMsg }) {
   const item = usePolls((s) => s.byId[m.vote!.id]);
   const canAct = useSession((s) => s.demo || (!!s.auth && s.auth.userId === s.roomId));
   const [err, setErr] = useState('');
+  const stamps = useSettings((s) => s.eventTimestamps);
   const act = (f: () => Promise<unknown>) => attempt(f).then(setErr);
   if (!item) return null;
   const poll = m.vote!.type === 'poll' ? (item as Poll) : null;
   const pred = poll ? null : (item as Prediction);
   return (
     <div className={`line alert vote ev-${m.vote!.type}`}>
+      {stamps && <time>{time(m.ts)}</time>}
       <EventIcon m={m} />
       <div className="vote-body">
         {poll && <Bars title={`📊 ${poll.title}`} status={poll.status} rows={poll.choices.map((c) => ({ id: c.id, label: c.title, value: c.votes }))} />}

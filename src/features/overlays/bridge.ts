@@ -2,6 +2,9 @@
 import { create } from 'zustand';
 import { useChat, type ChatMsg } from '../chat/store';
 import { tokenize } from '../chat/emotes';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Message } from '../chat/Message';
 import { useBadges7 } from '../chat/seventv';
 import { useSettings, type Settings } from '../../settings';
 import { useStats } from '../stream/stats';
@@ -43,6 +46,18 @@ export function pin(m: ChatMsg | null) {
   overlaySend('pin', m && chatLine(m), true);
 }
 
+// Chat overlay lines are the chat column's own markup (Message in overlay mode: no buttons), rendered off-screen.
+// Read after 300 ms so quick lookups (shared chat avatar) are in; equal delays keep the order.
+function sendLine(m: ChatMsg) {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  root.render(createElement(Message, { m, overlay: true }));
+  setTimeout(() => {
+    overlaySend('chat', { id: m.id, html: host.innerHTML });
+    root.unmount();
+  }, 300);
+}
+
 // Forward new chat lines and alerts; deleted messages (and banned users' lines) are taken off the chat overlay.
 let last = 0;
 const onOverlay = new Set<string>();
@@ -51,8 +66,8 @@ useChat.subscribe((s) => {
     if (m.deleted && onOverlay.delete(m.id)) overlaySend('chat', { remove: m.id });
     if (m.seq <= last) continue;
     if (m.kind === 'alert') overlaySend('alerts', { text: [m.text, m.say].filter(Boolean).join(' · ') });
-    else if (m.kind === 'msg' && !m.modOnly && !m.deleted) {
-      overlaySend('chat', chatLine(m));
+    else if (m.kind === 'msg' && !m.modOnly && !m.deleted && !m.held) {
+      sendLine(m);
       onOverlay.add(m.id);
       if (onOverlay.size > 100) onOverlay.delete(onOverlay.values().next().value!); // the overlay keeps 15 lines
     }
@@ -61,8 +76,10 @@ useChat.subscribe((s) => {
 });
 
 // Chat overlay look (own settings) + the chat font, retained so OBS gets it on load.
+const colorVars = (s: Settings) =>
+  Object.fromEntries(Object.entries(s).filter(([k, v]) => /^hl[A-Z]/.test(k) && typeof v === 'string').map(([k, v]) => [`--hl-${k.slice(2).toLowerCase()}`, v as string]));
 const sendStyle = (s: Settings) =>
-  overlaySend('style', { size: s.overlayFontSize, padding: s.overlayPadding, bg: s.overlayBgOpacity, font: s.fontFamily, weight: s.fontWeight }, true);
+  overlaySend('style', { size: s.overlayFontSize, padding: s.overlayPadding, bg: s.overlayBgOpacity, font: s.fontFamily, weight: s.fontWeight, vars: colorVars(s) }, true);
 sendStyle(useSettings.getState());
 useSettings.subscribe(sendStyle);
 

@@ -48,7 +48,7 @@ export function startDemo(onLine: (line: string) => void) {
   let n = 0;
   forget('#demo'); // the regular demo chatters say hello again each time
   // Fake live stats: a viewer count that drifts, live for 2h14m, an ad due in 4 minutes.
-  useStats.setState({ live: { viewers: 1284, startedAt: Date.now() - (2 * 60 + 14) * 60_000, game: 'Just Chatting' }, ads: { next: Date.now() + 4 * 60_000, snoozes: 3 } });
+  useStats.setState({ live: { viewers: 1284, startedAt: Date.now() - (2 * 60 + 14) * 60_000, game: 'Just Chatting' }, ads: { next: Date.now() + 4 * 60_000, snoozes: 3, last: Date.now() - 25 * 60_000 } });
   const timer = setInterval(() => {
     n++;
     const { live, ads } = useStats.getState();

@@ -120,9 +120,10 @@ function credits(sections: { title: string; names: string[] }[]) {
 
 const handlers: Record<string, (d: any) => void> = {
   alerts: (d) => (alertQueue.push(d.text), alertBusy || nextAlert()),
-  chat: (d: ChatLine & { remove?: string }) => {
-    if (d.remove) return root.querySelectorAll<HTMLElement>('.line').forEach((el) => el.dataset.id === d.remove && el.remove());
-    root.insertAdjacentHTML('beforeend', `<div class="line" data-id="${esc(d.id ?? '')}">${line(d)}</div>`);
+  // html = the app's own chat line markup (ChatDeck renders it; same look as the chat column).
+  chat: (d: ChatLine & { remove?: string; html?: string }) => {
+    if (d.remove) return root.querySelectorAll<HTMLElement>('[data-id]').forEach((el) => el.dataset.id === d.remove && el.remove());
+    root.insertAdjacentHTML('beforeend', d.html ? `<div class="ov" data-id="${esc(d.id ?? '')}">${d.html}</div>` : `<div class="line" data-id="${esc(d.id ?? '')}">${line(d)}</div>`);
     while (root.children.length > 15) root.firstElementChild!.remove();
   },
   pin: (d: ChatLine | null) => (root.innerHTML = d ? `<div class="pin">${line(d)}</div>` : ''),
@@ -132,8 +133,9 @@ const handlers: Record<string, (d: any) => void> = {
   ads: (d) => (ads = d),
 };
 
-function applyStyle(d: { size: number; padding: number; bg: number; font: string; weight: string }) {
+function applyStyle(d: { size: number; padding: number; bg: number; font: string; weight: string; vars?: Record<string, string> }) {
   const r = document.documentElement.style;
+  Object.entries(d.vars ?? {}).forEach(([k, v]) => r.setProperty(k, v));
   r.setProperty('--size', `${d.size}px`);
   r.setProperty('--pad', `${d.padding}px`);
   r.setProperty('--bg-a', String(Math.min(100, Math.max(0, d.bg)) / 100));
