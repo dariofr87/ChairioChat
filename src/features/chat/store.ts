@@ -36,6 +36,7 @@ export type ChatMsg = {
   vote?: { type: 'poll' | 'prediction'; id: string }; // events column: live poll/prediction card // AutoMod: held message; status approved/denied/expired once decided
   source?: string; // shared chat: room id of the channel the message came from (unset = this channel)
   subMonths?: number; // from badge-info, for the user card
+  restored?: boolean; // loaded from the saved history (history.ts): never re-sent to OBS overlays
   modOnly?: boolean; // only mods can see it on Twitch (restricted users): never sent to OBS overlays
 };
 
@@ -55,6 +56,7 @@ type Chat = {
   deleteUser: (login: string) => void;
   deleteAll: () => void;
   reset: () => void;
+  restore: (msgs: ChatMsg[]) => void;
 };
 
 const mark = (list: ChatMsg[], hit: (m: ChatMsg) => boolean) =>
@@ -76,4 +78,8 @@ export const useChat = create<Chat>((set, get) => ({
   deleteUser: (login) => set((s) => ({ messages: mark(s.messages, (m) => !m.platform && m.login === login.replace(/^@/, '').toLowerCase()) })),
   deleteAll: () => set((s) => ({ messages: mark(s.messages, (m) => !m.platform) })),
   reset: () => set({ messages: [] }),
+  restore: (msgs) => {
+    seq = Math.max(seq, ...msgs.map((m) => m.seq));
+    set((s) => ({ messages: [...msgs, ...s.messages] }));
+  },
 }));

@@ -65,7 +65,7 @@ const onOverlay = new Set<string>();
 useChat.subscribe((s) => {
   for (const m of s.messages) {
     if (m.deleted && onOverlay.delete(m.id)) overlaySend('chat', { remove: m.id });
-    if (m.seq <= last) continue;
+    if (m.seq <= last || m.restored) continue; // saved history: never replayed on stream
     if (m.kind === 'alert') overlaySend('alerts', { text: [m.text, m.say].filter(Boolean).join(' · ') });
     else if (m.kind === 'msg' && !m.modOnly && !m.deleted && !m.held) {
       sendLine(m);

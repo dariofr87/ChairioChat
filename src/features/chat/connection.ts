@@ -1,4 +1,5 @@
 // Joins a channel: IRC chat (or the demo feed), plus EventSub events when you moderate there (mod log: modlog.ts).
+import { switchHistory } from './history';
 import { connectIrc, parseLine } from '../../twitch/irc';
 import { startEvents, stopEvents } from '../../twitch/events';
 import { useSession, ROOM_OFF } from '../../session';
@@ -21,6 +22,7 @@ export function join(channel: string) {
   channel = channel.trim().replace(/^#/, '').toLowerCase();
   const demo = channel === 'demo';
   useChat.getState().reset();
+  switchHistory(channel);
   useStats.setState({ counts: {}, live: null, credits: {}, ads: null, adRun: null });
   useSession.setState({ channel, demo, isMod: demo, roomId: null, modLog: false, liveEvents: [], replyTo: null, room: ROOM_OFF, userCard: null });
   if (demo) {
