@@ -7,7 +7,7 @@ type Field = { key: string; label: string; def: string | number | boolean; secti
 export const FIELDS = [
   { key: 'clientId', label: 'Twitch Client ID', def: '', section: 'Account', secret: true, help: 'From dev.twitch.tv/console. App type: Public. See README.' },
   { key: 'channel', label: 'Channel to open on start (empty = your own)', def: '', section: 'Account' },
-  { key: 'autostart', label: 'Start ChatDeck with Windows', def: false, section: 'Account', help: 'Runs start.bat when you log in, so it also updates first.' },
+  { key: 'autostart', label: 'Start ChairioChat with Windows', def: false, section: 'Account', help: 'Runs start.bat when you log in, so it also updates first.' },
   { key: 'theme', label: 'Theme', def: 'dark', section: 'Look', options: ['dark', 'light'] },
   { key: 'fontFamily', label: 'Chat font', def: 'System UI', section: 'Look', hidden: true },
   { key: 'fontWeight', label: 'Chat font weight', def: '400', section: 'Look', hidden: true },
@@ -81,7 +81,7 @@ export const FIELDS = [
   { key: 'adRunThickness', label: 'Countdown bar thickness (px)', def: 12, section: 'Ad timer overlay (OBS)' },
   { key: 'adRunColor', label: 'Countdown color', def: '#e5534b', section: 'Ad timer overlay (OBS)', color: true },
   { key: 'adRunPlace', label: 'Countdown position', def: 'bottom', section: 'Ad timer overlay (OBS)', options: ['top-left', 'top', 'top-right', 'left', 'middle', 'right', 'bottom-left', 'bottom', 'bottom-right'] },
-  { key: 'obsAuto', label: 'Connect to OBS when ChatDeck starts (keeps retrying)', def: true, section: 'OBS' },
+  { key: 'obsAuto', label: 'Connect to OBS when ChairioChat starts (keeps retrying)', def: true, section: 'OBS' },
   { key: 'obsUrl', label: 'obs-websocket address', def: 'ws://127.0.0.1:4455', section: 'OBS' },
   { key: 'obsPassword', label: 'obs-websocket password', def: '', section: 'OBS', secret: true, help: 'OBS → Tools → WebSocket Server Settings → Show Connect Info.' },
   { key: 'seToken', label: 'StreamElements JWT token', def: '', section: 'Donations', secret: true, help: 'streamelements.com → your avatar → Account → Channels → Show secrets → JWT Token.' },

@@ -1,7 +1,7 @@
 {
-  "name": "chatdeck",
-  "productName": "ChatDeck",
-  "version": "0.1.0",
+  "name": "chairiochat",
+  "productName": "ChairioChat",
+  "version": "2.0.0",
   "private": true,
   "description": "Twitch chat and stream companion",
   "main": "electron/main.cjs",
@@ -15,8 +15,8 @@
     "typecheck": "tsc --noEmit"
   },
   "build": {
-    "appId": "app.chatdeck",
-    "productName": "ChatDeck",
+    "appId": "app.chairiochat",
+    "productName": "ChairioChat",
     "files": [
       "dist/**",
       "electron/**",

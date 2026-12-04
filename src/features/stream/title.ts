@@ -1,8 +1,8 @@
-// "Title updated" line in chat when your title/category changes: saved in ChatDeck, or anywhere else (Twitch dashboard, other apps).
+// "Title updated" line in chat when your title/category changes: saved in ChairioChat, or anywhere else (Twitch dashboard, other apps).
 import { on } from '../../twitch/events';
 import { useChat } from '../chat/store';
 
-let last = ''; // the change we last announced: Twitch also reports ChatDeck's own save, which must not show twice
+let last = ''; // the change we last announced: Twitch also reports ChairioChat's own save, which must not show twice
 
 export function titleNotice(title: string, category?: string) {
   const key = `${title}|${category ?? ''}`;

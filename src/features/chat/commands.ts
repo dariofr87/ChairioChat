@@ -118,7 +118,7 @@ async function command([cmd, arg, ...rest]: string[]) {
       need();
       const r = ROLES[cmd];
       await helix(`${r.path}?broadcaster_id=${roomId}&user_id=${await userId(arg)}`, { method: r.method }).catch((e: Error) => {
-        throw new Error(/scope/i.test(e.message) ? `${e.message}. Log out and log in again so ChatDeck gets this permission.` : e.message);
+        throw new Error(/scope/i.test(e.message) ? `${e.message}. Log out and log in again so ChairioChat gets this permission.` : e.message);
       });
       chat.notice(`${arg} ${r.done}.`, 'mod');
       return;

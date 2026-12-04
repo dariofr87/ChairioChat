@@ -11,7 +11,7 @@ export type LogApi = {
   search: (channel: string, q: string) => Promise<{ day: string; line: string }[]>;
   open: () => Promise<string>;
 };
-export const logApi = () => (globalThis as any).window?.chatdeck?.logs as LogApi | undefined;
+export const logApi = () => (globalThis as any).window?.chairiochat?.logs as LogApi | undefined;
 
 const p2 = (n: number) => String(n).padStart(2, '0');
 export const logDay = (ts: number) => { const d = new Date(ts); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };

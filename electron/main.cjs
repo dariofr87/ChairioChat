@@ -1,7 +1,45 @@
 // Electron shell: one window (remembers its position), overlay server, CORS fix for Twitch auth and Kick, links open in the system browser, start with Windows.
-const { app, BrowserWindow, shell, session, dialog, screen, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, session, dialog, screen, ipcMain, nativeImage, net } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+
+// v2 renamed the app (old name: ChatDeck), so its data folder moved. First start: copy the old folder (login, settings,
+// bot commands, history, window position) so nothing is lost. The old folder stays as a backup.
+const OLD_NAME = 'ChatDeck';
+(function migrate() {
+  const now = app.getPath('userData');
+  const old = path.join(app.getPath('appData'), OLD_NAME);
+  // Electron makes the new folder (Crashpad) before this runs, so "not migrated yet" = no Local Storage there.
+  if (fs.existsSync(path.join(now, 'Local Storage')) || !fs.existsSync(old)) return;
+  const skip = /^(Singleton\w*|lockfile|LOCK|Crashpad|Cache|Code Cache|GPUCache|Dawn\w*|DevToolsActivePort)$/; // locks, crash reports, caches
+  try {
+    fs.cpSync(old, now, { recursive: true, force: false, filter: (f) => !skip.test(path.basename(f)) });
+  } catch (e) {
+    console.error('Could not copy the old data folder', e);
+  }
+})();
+
+// App icon: a 7TV emote, downloaded once into the data folder (build/icon.png wins if it exists).
+const EMOTE = '01K6Z6407NE5FXN5D7YHY748S3';
+async function icon(win) {
+  const own = path.join(__dirname, '..', 'build', 'icon.png');
+  const cached = path.join(app.getPath('userData'), 'icon.png');
+  let file = [own, cached].find((f) => fs.existsSync(f));
+  if (!file) {
+    for (const f of ['4x_static.png', '4x.png', '3x.png']) {
+      try {
+        const r = await net.fetch(`https://cdn.7tv.app/emote/${EMOTE}/${f}`);
+        if (!r.ok) continue;
+        const img = nativeImage.createFromBuffer(Buffer.from(await r.arrayBuffer()));
+        if (img.isEmpty()) continue;
+        fs.writeFileSync(cached, img.toPNG());
+        file = cached;
+        break;
+      } catch {}
+    }
+  }
+  if (file && !win.isDestroyed()) win.setIcon(nativeImage.createFromPath(file));
+}
 
 // Window position/size, saved in the app's data folder. Ignored if it would open off-screen (e.g. a monitor was unplugged).
 const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -18,7 +56,8 @@ function savedBounds() {
 function setAutostart(on) {
   const bat = path.join(__dirname, '..', 'start.bat');
   const target = !app.isPackaged && fs.existsSync(bat) ? { path: bat, args: [] } : { path: process.execPath, args: [] };
-  app.setLoginItemSettings({ openAtLogin: on, name: 'ChatDeck', ...target });
+  app.setLoginItemSettings({ openAtLogin: false, name: OLD_NAME, ...target }); // drop the pre-v2 entry, or it starts twice
+  app.setLoginItemSettings({ openAtLogin: on, name: 'ChairioChat', ...target });
 }
 ipcMain.handle('autostart', (_e, on) => setAutostart(on));
 
@@ -30,12 +69,12 @@ ipcMain.handle('raidWindow', (_e, channel) => {
   const url = `https://www.twitch.tv/popout/${channel}/chat?popout=`;
   if (raidWin && !raidWin.isDestroyed()) return void (raidWin.loadURL(url).catch(() => {}), raidWin.focus());
   raidWin = new BrowserWindow({ width: 420, height: 700, title: 'Twitch chat: Raid Now', autoHideMenuBar: true, webPreferences: { partition: 'persist:twitch' } });
-  const ua = raidWin.webContents.getUserAgent().replace(/ (chatdeck|Electron)\/\S+/gi, ''); // Twitch treats Electron as an unsupported browser
+  const ua = raidWin.webContents.getUserAgent().replace(/ (chairiochat|Electron)\/\S+/gi, ''); // Twitch treats Electron as an unsupported browser
   raidWin.webContents.setUserAgent(ua);
   raidWin.webContents.setWindowOpenHandler(({ url: u }) => (/^https:\/\/(www\.|id\.|passport\.)?twitch\.tv\//.test(u) ? { action: 'allow' } : (/^https?:\/\//.test(u) && shell.openExternal(u), { action: 'deny' })));
   raidWin.loadURL(url).catch(() => {}); // offline: the window shows Chromium's error page
 });
-// Chat logs: logs/<channel>/<YYYY-MM-DD>.log in the ChatDeck folder (userData when installed). Plain text, readable in Notepad.
+// Chat logs: logs/<channel>/<YYYY-MM-DD>.log in the ChairioChat folder (userData when installed). Plain text, readable in Notepad.
 // The viewer never loads a whole file: it reads 64 KB chunks from the end, and search streams line by line.
 const logDir = () => (app.isPackaged ? path.join(app.getPath('userData'), 'logs') : path.join(__dirname, '..', 'logs'));
 const okChan = (c) => /^\w+$/.test(String(c));
@@ -139,10 +178,13 @@ function start() { app.whenReady().then(() => {
     width: saved?.width ?? 1000,
     height: saved?.height ?? 820,
     ...(saved ? { x: saved.x, y: saved.y } : {}),
+    title: `ChairioChat v${app.getVersion()}`,
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.cjs') },
   });
   if (saved?.maximized) win.maximize();
+  win.on('page-title-updated', (e) => e.preventDefault()); // keep the version in the title bar
+  icon(win);
   rememberBounds(win);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -163,8 +205,8 @@ function start() { app.whenReady().then(() => {
     asking = true;
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
-      title: 'ChatDeck is already open',
-      message: 'ChatDeck is already open',
+      title: 'ChairioChat is already open',
+      message: 'ChairioChat is already open',
       detail: 'Which one do you want to keep?',
       buttons: ['Keep this window', 'Close this window, open the new one'],
       defaultId: 0,

@@ -1,4 +1,6 @@
-# ChatDeck
+# ChairioChat v2
+
+Formerly ChatDeck. On first start, v2 copies your old settings and login over by itself.
 
 A desktop app for Twitch chat and streaming: emotes (Twitch, BTTV, FFZ, 7TV), highlights, moderation, alerts, polls, OBS overlays and control, timers, donations, and Kick + YouTube chat merged in.
 
@@ -19,7 +21,7 @@ A desktop app for Twitch chat and streaming: emotes (Twitch, BTTV, FFZ, 7TV), hi
 1. Go to https://dev.twitch.tv/console/apps and click **Register Your Application**.
 2. Name: anything. OAuth Redirect URL: `http://localhost`. Category: Chat Bot. **Client Type: Public**.
 3. Copy the **Client ID**.
-4. In ChatDeck, open Settings (⚙), paste it into **Twitch Client ID**.
+4. In ChairioChat, open Settings (⚙), paste it into **Twitch Client ID**.
 5. Click **Log in with Twitch**, open the link shown and type the code.
 
 ## Chat commands
@@ -38,11 +40,11 @@ Hover a message for reply, delete, timeout (10 min) and ban buttons. The mod log
 ## OBS overlays
 1. Open 🖼 Overlays, click **Copy** next to an overlay.
 2. In OBS: Sources → + → Browser → paste the URL, set the width and height shown next to it.
-3. Overlays: `alerts`, `chat`, `pin` (hover a message → 📌), `timer`, `wheel`, `credits`. They update live while ChatDeck is open.
+3. Overlays: `alerts`, `chat`, `pin` (hover a message → 📌), `timer`, `wheel`, `credits`. They update live while ChairioChat is open.
 Restyle them with OBS's "Custom CSS" box, or edit `src/overlay/overlay.css`.
 
 ## OBS control
-In OBS: Tools → WebSocket Server Settings → Enable, then Show Connect Info. Put the password in ChatDeck Settings → OBS, then 🎬 → Connect.
+In OBS: Tools → WebSocket Server Settings → Enable, then Show Connect Info. Put the password in ChairioChat Settings → OBS, then 🎬 → Connect.
 
 ## Donations, Kick, YouTube
 Fill these in Settings and they connect by themselves:

@@ -86,7 +86,7 @@ export function markSent(text: string) {
   for (const [t, at] of sent) if (now - at > 15_000) sent.delete(t);
   sent.set(text.trim(), now);
 }
-/** True (once) for your own message coming back from Twitch after ChatDeck already handled it. */
+/** True (once) for your own message coming back from Twitch after ChairioChat already handled it. */
 export function isEcho(login: string, text: string) {
   const me = useSession.getState().auth?.login;
   const t = text.trim();
@@ -194,7 +194,7 @@ let linesSince: number[] = []; // per timer: chat lines since it last posted
 let lastPost: number[] = [];
 let turn: number[] = []; // per timer: which of its messages is next
 
-/** Called for every chat message (and your own sent from ChatDeck). */
+/** Called for every chat message (and your own sent from ChairioChat). */
 export function handle(m: { login: string; name: string; text: string; badges?: string; id?: string; self?: boolean }) {
   if (!active()) return;
   if (!m.self) linesSince = linesSince.map((n) => n + 1);

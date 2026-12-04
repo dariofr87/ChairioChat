@@ -21,7 +21,7 @@ function failPending() {
   pending.clear();
 }
 
-let keep: { url: string; password: string } | null = null; // set while ChatDeck should stay connected
+let keep: { url: string; password: string } | null = null; // set while ChairioChat should stay connected
 let retry: ReturnType<typeof setTimeout>;
 
 /** Connects and keeps reconnecting every 10s (OBS started later, restarted...) until obsDisconnect(). */

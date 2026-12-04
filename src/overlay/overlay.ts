@@ -120,7 +120,7 @@ function credits(sections: { title: string; names: string[] }[]) {
 
 const handlers: Record<string, (d: any) => void> = {
   alerts: (d) => (alertQueue.push(d.text), alertBusy || nextAlert()),
-  // html = the app's own chat line markup (ChatDeck renders it; same look as the chat column).
+  // html = the app's own chat line markup (ChairioChat renders it; same look as the chat column).
   chat: (d: ChatLine & { remove?: string; html?: string }) => {
     if (d.remove) return root.querySelectorAll<HTMLElement>('[data-id]').forEach((el) => el.dataset.id === d.remove && el.remove());
     root.insertAdjacentHTML('beforeend', d.html ? `<div class="ov" data-id="${esc(d.id ?? '')}">${d.html}</div>` : `<div class="line" data-id="${esc(d.id ?? '')}">${line(d)}</div>`);

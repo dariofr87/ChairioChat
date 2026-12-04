@@ -18,7 +18,7 @@ function startServer(port, root) {
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(data);
     });
   });
-  // Only ChatDeck (file:// page or dev server) and overlay pages served here may connect. Browsers send an Origin,
+  // Only ChairioChat (file:// page or dev server) and overlay pages served here may connect. Browsers send an Origin,
   // so a random website can't push text onto your stream; tools without one (OBS docks, scripts) still can.
   const allowed = new Set([undefined, 'null', 'file://', `http://127.0.0.1:${port}`, `http://localhost:${port}`, 'http://localhost:5173', 'http://127.0.0.1:5173']);
   const wss = new WebSocketServer({ server, verifyClient: ({ origin }) => allowed.has(origin) });
@@ -36,7 +36,7 @@ function startServer(port, root) {
       for (const c of wss.clients) if (c !== ws && c.readyState === 1) c.send(s);
     });
   });
-  // Port taken (another ChatDeck or app): log and keep the app running without overlays. wss re-emits server
+  // Port taken (another ChairioChat or app): log and keep the app running without overlays. wss re-emits server
   // errors and throws if nobody listens, which was the crash.
   // Retries a few times: when switching copies, the old one may still be letting go of the port.
   let tries = 0;

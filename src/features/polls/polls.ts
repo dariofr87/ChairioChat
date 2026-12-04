@@ -21,7 +21,7 @@ export type Prediction = {
 type Polls = { poll: Poll | null; prediction: Prediction | null; byId: Record<string, Poll | Prediction> };
 export const usePolls = create<Polls>(() => ({ poll: null, prediction: null, byId: {} }));
 
-const said = new Set<string>(); // "id:phase" already shown/announced (Twitch can repeat events; ChatDeck's own create also comes back as an event)
+const said = new Set<string>(); // "id:phase" already shown/announced (Twitch can repeat events; ChairioChat's own create also comes back as an event)
 const once = (key: string) => !said.has(key) && !!said.add(key);
 /** Bot announcements: editable in the Bot panel (`voteTexts` overrides; empty = don't post that one). */
 export const VOTE_TEXTS: Record<string, { label: string; text: string }> = {

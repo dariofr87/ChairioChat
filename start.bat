@@ -1,16 +1,10 @@
 @echo off
-rem Double-click to run ChatDeck: removes old installed copies, pulls the latest code, rebuilds if changed, starts the app.
+rem Double-click to run ChairioChat: pulls the latest code, rebuilds if changed, starts the app.
 rem Runs from a temp copy so git pull can replace this file safely mid-run.
-if not "%~1"=="run" (copy /y "%~f0" "%TEMP%\chatdeck-start.bat" >nul & call "%TEMP%\chatdeck-start.bat" run "%~dp0" & exit /b)
+if not "%~1"=="run" (copy /y "%~f0" "%TEMP%\chairiochat-start.bat" >nul & call "%TEMP%\chairiochat-start.bat" run "%~dp0" & exit /b)
 cd /d "%~2"
 set EXE=%~2node_modules\electron\dist\electron.exe
 
-rem Old installer versions (per-user and all-users): close them, uninstall silently. Settings are kept.
-taskkill /im ChatDeck.exe /f >nul 2>&1
-for %%u in ("%LOCALAPPDATA%\Programs\ChatDeck\Uninstall ChatDeck.exe" "%ProgramFiles%\ChatDeck\Uninstall ChatDeck.exe") do if exist %%u (
-  echo Removing old installed ChatDeck...
-  start "" /wait %%u /S
-)
 
 for /f %%i in ('git rev-parse HEAD') do set OLD=%%i
 rem npm install sometimes rewrites package-lock.json; that would block every later pull, so drop local edits to it.

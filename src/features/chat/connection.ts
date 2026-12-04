@@ -1,5 +1,5 @@
 // Joins a channel: IRC chat (or the demo feed), plus EventSub events when you moderate there (mod log: modlog.ts).
-import { switchHistory } from './history';
+import { loadHistory, saveHistory } from './history';
 import './logger'; // log files (desktop app)
 import { connectIrc, parseLine } from '../../twitch/irc';
 import { startEvents, stopEvents } from '../../twitch/events';
@@ -22,8 +22,9 @@ export function join(channel: string) {
   leave();
   channel = channel.trim().replace(/^#/, '').toLowerCase();
   const demo = channel === 'demo';
+  saveHistory(); // the channel you leave, before reset() empties the store
   useChat.getState().reset();
-  switchHistory(channel);
+  loadHistory(channel);
   useStats.setState({ counts: {}, live: null, credits: {}, ads: null, adRun: null });
   useSession.setState({ channel, demo, isMod: demo, roomId: null, modLog: false, liveEvents: [], replyTo: null, room: ROOM_OFF, userCard: null });
   if (demo) {

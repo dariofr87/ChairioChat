@@ -36,7 +36,7 @@ export async function startRaid(to: { id?: string; login: string; name: string }
   useRaid.setState({ raiding: { name: to.name, login: to.login.toLowerCase(), at: Date.now() } });
 }
 
-const cd = () => (window as any).chatdeck as { raidWindow?: (c: string) => Promise<void>; raidWindowClose?: () => Promise<void> } | undefined;
+const cd = () => (window as any).chairiochat as { raidWindow?: (c: string) => Promise<void>; raidWindowClose?: () => Promise<void> } | undefined;
 
 /** Raid Now: opens your Twitch popout chat (Electron window; a browser tab outside Electron), where Twitch shows Raid Now. */
 export async function raidNow() {
