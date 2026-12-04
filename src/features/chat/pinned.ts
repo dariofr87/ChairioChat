@@ -4,7 +4,7 @@
 import { create } from 'zustand';
 import { helix } from '../../twitch/helix';
 import { useSession } from '../../session';
-import { useChat } from './store';
+import { useChat, type ChatMsg } from './store';
 
 export type Pin = { id: string; text: string; login: string; name: string; userId?: string; by: string; startsAt: number; endsAt?: number };
 export const usePinned = create<{ pin: Pin | null }>(() => ({ pin: null }));
@@ -44,6 +44,24 @@ export async function unpin() {
   if (!pin) return;
   if (!useSession.getState().demo) await helix(`/chat/pins?${ids()}&message_id=${encodeURIComponent(pin.id)}`, { method: 'DELETE' });
   usePinned.setState({ pin: null });
+}
+
+/** Pins a chat line in Twitch chat until it's unpinned. Twitch refuses (409) while another message is pinned, so that one is unpinned first. */
+export async function pinMessage(m: ChatMsg) {
+  const pin: Pin = { id: m.id, text: m.text, login: m.login!, name: m.name!, userId: m.userId, by: useSession.getState().auth?.login ?? 'you', startsAt: Date.now() };
+  const s = useSession.getState();
+  if (!s.demo) {
+    const put = () => helix('/chat/pins', { method: 'PUT', body: { broadcaster_id: s.roomId, moderator_id: s.auth?.userId, message_id: m.id } });
+    try {
+      await put();
+    } catch (e) {
+      if (!usePinned.getState().pin) throw e;
+      await unpin();
+      await put();
+    }
+  }
+  usePinned.setState({ pin });
+  if (!s.demo) refreshPin(); // Twitch's own copy (pinned by, end time)
 }
 
 /** Watches pins for a channel (Twitch user id, or 'demo'). Returns stop. */

@@ -8,6 +8,7 @@ import { run } from './commands';
 import { useChat, isEvent, type ChatMsg } from './store';
 import { time } from '../../clock';
 import { pin } from '../overlays/bridge';
+import { usePinned, pinMessage, unpin } from './pinned';
 import { EventIcon } from './EventIcon';
 import { LineIcon, ICONS } from '../../LineIcon';
 import { decide } from '../automod/automod';
@@ -70,6 +71,7 @@ export const Message = memo(function Message({ m, overlay }: { m: ChatMsg; overl
   const s = useSettings();
   const me = useSession((x) => x.auth?.login);
   const isMod = useSession((x) => x.isMod);
+  const pinnedHere = usePinned((p) => p.pin?.id === m.id); // pinned in Twitch chat right now
   const [unbanned, setUnbanned] = useState(false);
   const note = useNotes((x) => (m.login ? x.notes[m.login] : undefined));
   const sus = useSuspects((x) => (m.login && m.kind === 'msg' && !m.platform ? x[m.login] : undefined));
@@ -125,6 +127,7 @@ export const Message = memo(function Message({ m, overlay }: { m: ChatMsg; overl
   const hl = m.streak ? 'hl-streak' : m.bits && s.alertBits ? 'hl-bits' : highlight(m, s, me);
   const twitch = !m.platform;
   const canMod = !overlay && twitch && isMod && m.login && m.login !== me && m.login !== 'you';
+  const twitchPin = () => attempt(() => (pinnedHere ? unpin() : pinMessage(m))).then((e) => e && useChat.getState().notice(`Pin: ${e}`));
   return (
     <div className={`line msg ${hl} ${m.deleted ? 'deleted' : ''}`}>
       {m.reply && <div className="reply-ctx">↪ @{m.reply.name}: {m.reply.text}</div>}
@@ -168,6 +171,11 @@ export const Message = memo(function Message({ m, overlay }: { m: ChatMsg; overl
       {!m.deleted && !overlay && <ClipPreview text={m.text} />}
       {!m.deleted && !overlay && m.login !== 'you' && (
         <span className="actions">
+          {twitch && isMod && (
+            <button className={`twpin ${pinnedHere ? 'on' : ''}`} title={pinnedHere ? 'Unpin in Twitch chat' : 'Pin in Twitch chat'} aria-label={pinnedHere ? 'Unpin in Twitch chat' : 'Pin in Twitch chat'} onClick={twitchPin}>
+              <LineIcon d={ICONS.pin} color="#a970ff" />
+            </button>
+          )}
           {twitch && <button title="Reply" aria-label="Reply" onClick={() => useSession.setState({ replyTo: { id: m.id, name: m.name! } })}><LineIcon d={ICONS.reply} color="#60a5fa" /></button>}
           <button title="Pin to overlay" aria-label="Pin to overlay" onClick={() => pin(m)}><LineIcon d={ICONS.pin} color="#f472b6" /></button>
         </span>

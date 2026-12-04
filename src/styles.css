@@ -61,8 +61,12 @@ main { flex: 1; display: flex; min-height: 0; }
 .hl-automod { --c: var(--hl-automod); }
 .deleted > span, .deleted .emote { opacity: .45; text-decoration: line-through; }
 .tag { color: var(--muted); font-size: .85em; }
-.actions { position: absolute; right: 6px; top: 1px; display: none; gap: 2px; }
-.line:hover .actions { display: flex; }
+.actions { position: absolute; right: 6px; top: 1px; display: flex; gap: 2px; }
+.actions > button { display: none; }
+.line:hover .actions > button, .actions > .twpin.on { display: inline-block; } /* the Twitch-pinned line keeps its pin visible */
+.actions .twpin { padding: 0 3px; }
+.actions .twpin .line-icon { width: .8em; height: .8em; }
+.actions .twpin.on { border-color: #a970ff; background: color-mix(in srgb, #a970ff 25%, var(--panel)); }
 .actions button { padding: 1px 5px; line-height: 0; }
 .actions .line-icon, .modbtns .line-icon { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 .paused-bar { background: var(--accent); color: #fff; text-align: center; padding: 4px; font-size: 0.929rem; }
