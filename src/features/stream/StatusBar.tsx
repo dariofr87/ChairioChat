@@ -1,5 +1,6 @@
 // Bottom bar: panel buttons, live viewer count/uptime, and (your channel) the next-ad countdown with "Run 90s ad". Items can be dragged into any order.
 import { useEffect, useState } from 'react';
+import { useChat } from '../chat/store';
 import { useSession } from '../../session';
 import { clock } from '../../clock';
 import { attempt } from '../../Panel';
@@ -51,7 +52,7 @@ function AdTimer({ roomId }: { roomId: string }) {
       </button>
       {open && (
         <div className="popover">
-          <button className="primary" onClick={() => attempt(async () => setMsg(await runAd(roomId))).then((e) => e && setMsg(e))}>Run 90s ad now</button>
+          <button className="primary" onClick={() => act(async () => useChat.getState().notice(await runAd(roomId)))}>Run 90s ad now</button>
           {ads && <button disabled={!ads.snoozes} onClick={() => act(() => snoozeAd(roomId))}>Snooze 5 min ({ads.snoozes} left)</button>}
           {msg && <small>{msg}</small>}
         </div>
