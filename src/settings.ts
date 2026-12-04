@@ -63,6 +63,7 @@ export const FIELDS = [
   { key: 'evAd', label: 'Ads', def: '#fb923c', section: 'Event colors', color: true },
   { key: 'evOther', label: 'Other mod actions', def: '#8b8fa3', section: 'Event colors', color: true },
   { key: 'overlayFontSize', label: 'Font size (px)', def: 22, section: 'Chat overlay (OBS)' },
+  { key: 'overlayFontWeight', label: 'Font weight', def: 'Same as chat', section: 'Chat overlay (OBS)', options: ['Same as chat', '300 · Light', '400 · Regular', '500 · Medium', '600 · Semibold', '700 · Bold', '800 · Extra bold'] },
   { key: 'overlayPadding', label: 'Vertical padding per message (px)', def: 6, section: 'Chat overlay (OBS)' },
   { key: 'overlayBgOpacity', label: 'Message background opacity (0 = transparent, 100 = solid)', def: 45, section: 'Chat overlay (OBS)' },
   // Ad timer overlay: a warning before the ad, a countdown while it runs.

@@ -79,8 +79,9 @@ useChat.subscribe((s) => {
 // Chat overlay look (own settings) + the chat font, retained so OBS gets it on load.
 const colorVars = (s: Settings) =>
   Object.fromEntries(Object.entries(s).filter(([k, v]) => /^hl[A-Z]/.test(k) && typeof v === 'string').map(([k, v]) => [`--hl-${k.slice(2).toLowerCase()}`, v as string]));
+const overlayWeight = (s: Settings) => /^\d+/.exec(s.overlayFontWeight)?.[0] ?? s.fontWeight; // "700 · Bold" -> 700; "Same as chat" -> the app's
 const sendStyle = (s: Settings) =>
-  overlaySend('style', { size: s.overlayFontSize, padding: s.overlayPadding, bg: s.overlayBgOpacity, font: s.fontFamily, weight: s.fontWeight, vars: colorVars(s) }, true);
+  overlaySend('style', { size: s.overlayFontSize, padding: s.overlayPadding, bg: s.overlayBgOpacity, font: s.fontFamily, weight: overlayWeight(s), vars: colorVars(s) }, true);
 sendStyle(useSettings.getState());
 useSettings.subscribe(sendStyle);
 
