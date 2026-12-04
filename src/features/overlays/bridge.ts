@@ -49,6 +49,7 @@ export function pin(m: ChatMsg | null) {
 // Chat overlay lines are the chat column's own markup (Message in overlay mode: no buttons), rendered off-screen.
 // Read after 300 ms so quick lookups (shared chat avatar) are in; equal delays keep the order.
 function sendLine(m: ChatMsg) {
+  if (ws?.readyState !== WebSocket.OPEN) return; // no overlay server (browser, tests): nothing to render for
   const host = document.createElement('div');
   const root = createRoot(host);
   root.render(createElement(Message, { m, overlay: true }));
