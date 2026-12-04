@@ -23,6 +23,7 @@ export const FIELDS = [
   { key: 'paints', label: '7TV name paints and badges', def: true, section: 'Look' },
   { key: 'predictionChime', label: 'Chime when a prediction starts', def: true, section: 'Alerts in chat' },
   { key: 'splitEvents', label: 'Show events in a second column', def: true, section: 'Chat' },
+  { key: 'chatLogs', label: 'Save chat and events to log files (desktop app)', def: true, section: 'Chat' },
   { key: 'pauseOnHover', label: 'Pause chat while the mouse is over it', def: true, section: 'Chat' },
   { key: 'highlightMentions', label: 'Highlight messages that mention you', def: true, section: 'Highlights' },
   { key: 'highlightFirst', label: 'Highlight first-time chatters', def: true, section: 'Highlights' },

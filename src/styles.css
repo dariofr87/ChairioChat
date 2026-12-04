@@ -335,3 +335,9 @@ button.link:hover { text-decoration: underline; }
 .swatches input, .field.color input { width: 2.4em; height: 1.7em; padding: 2px; }
 .field.off { opacity: .5; }
 .reset-colors { align-self: flex-start; font-size: 0.786rem; }
+/* Chat logs panel */
+.log-view { font-size: .9em; line-height: 1.45; margin-top: 6px; }
+.log-line { padding: 2px 0; overflow-wrap: anywhere; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.log-line time { color: var(--muted); font-size: .85em; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.log-line.ev { color: var(--muted); }
+.load-earlier { width: 100%; margin-bottom: 6px; }

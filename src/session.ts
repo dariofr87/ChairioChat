@@ -18,7 +18,7 @@ type Session = {
   liveEvents: string[]; // EventSub types subscribed right now
   status: string;
   replyTo: { id: string; name: string } | null;
-  panel: 'settings' | 'stream' | 'polls' | 'timers' | 'obs' | 'overlays' | 'raid' | 'bot' | 'triggers' | null;
+  panel: 'settings' | 'stream' | 'polls' | 'timers' | 'obs' | 'overlays' | 'raid' | 'bot' | 'triggers' | 'logs' | null;
   room: Room; // chat modes
   userCard: { login: string; name: string } | null; // open user card
 };

@@ -1,5 +1,6 @@
 // Joins a channel: IRC chat (or the demo feed), plus EventSub events when you moderate there (mod log: modlog.ts).
 import { switchHistory } from './history';
+import './logger'; // log files (desktop app)
 import { connectIrc, parseLine } from '../../twitch/irc';
 import { startEvents, stopEvents } from '../../twitch/events';
 import { useSession, ROOM_OFF } from '../../session';

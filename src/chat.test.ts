@@ -608,3 +608,15 @@ describe('settings layout', () => {
     expect(keys.filter((k) => !visible.includes(k))).toEqual([]);
   });
 });
+
+describe('chat log lines', () => {
+  it('formats chat, /me, events and skips app notices', async () => {
+    const { logLine } = await import('./features/chat/logger');
+    const ts = new Date(2026, 0, 2, 18, 5, 9).getTime();
+    const base = { seq: 1, id: 'x', ts };
+    expect(logLine({ ...base, kind: 'msg', name: 'Wren', text: 'hi' })).toBe('[18:05:09] Wren: hi');
+    expect(logLine({ ...base, kind: 'msg', name: 'Wren', text: 'waves', action: true, platform: 'kick' })).toBe('[18:05:09] [kick] * Wren waves');
+    expect(logLine({ ...base, kind: 'alert', text: 'Wren subscribed', say: 'yay' })).toBe('[18:05:09] -- Wren subscribed · yay');
+    expect(logLine({ ...base, kind: 'notice', text: 'Connected' })).toBeNull();
+  });
+});

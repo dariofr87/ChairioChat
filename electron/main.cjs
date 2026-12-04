@@ -35,6 +35,63 @@ ipcMain.handle('raidWindow', (_e, channel) => {
   raidWin.webContents.setWindowOpenHandler(({ url: u }) => (/^https:\/\/(www\.|id\.|passport\.)?twitch\.tv\//.test(u) ? { action: 'allow' } : (/^https?:\/\//.test(u) && shell.openExternal(u), { action: 'deny' })));
   raidWin.loadURL(url).catch(() => {}); // offline: the window shows Chromium's error page
 });
+// Chat logs: logs/<channel>/<YYYY-MM-DD>.log in the ChatDeck folder (userData when installed). Plain text, readable in Notepad.
+// The viewer never loads a whole file: it reads 64 KB chunks from the end, and search streams line by line.
+const logDir = () => (app.isPackaged ? path.join(app.getPath('userData'), 'logs') : path.join(__dirname, '..', 'logs'));
+const okChan = (c) => /^\w+$/.test(String(c));
+const okDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d));
+let logQueue = Promise.resolve();
+ipcMain.on('log:append', (_e, batch) => {
+  if (!Array.isArray(batch)) return;
+  const files = new Map();
+  for (const l of batch) {
+    if (!okChan(l?.channel) || !okDay(l?.day) || typeof l.text !== 'string') continue;
+    const f = path.join(logDir(), l.channel, `${l.day}.log`);
+    files.set(f, (files.get(f) ?? '') + l.text.replace(/[\r\n]+/g, ' ') + '\n');
+  }
+  logQueue = logQueue.then(async () => {
+    for (const [f, text] of files) {
+      await fs.promises.mkdir(path.dirname(f), { recursive: true });
+      await fs.promises.appendFile(f, text, 'utf8');
+    }
+  }).catch(() => {});
+});
+ipcMain.handle('log:list', async () => {
+  const out = {};
+  const chans = await fs.promises.readdir(logDir()).catch(() => []);
+  for (const c of chans.filter(okChan)) {
+    const days = (await fs.promises.readdir(path.join(logDir(), c)).catch(() => [])).map((f) => f.replace(/\.log$/, '')).filter(okDay);
+    if (days.length) out[c] = days.sort().reverse();
+  }
+  return out;
+});
+ipcMain.handle('log:read', async (_e, channel, day, before) => {
+  if (!okChan(channel) || !okDay(day)) return { lines: [], offset: 0 };
+  const fh = await fs.promises.open(path.join(logDir(), channel, `${day}.log`), 'r').catch(() => null);
+  if (!fh) return { lines: [], offset: 0 };
+  try {
+    const end = Math.min(Number.isFinite(before) ? before : Infinity, (await fh.stat()).size);
+    let start = Math.max(0, end - 65536);
+    const buf = Buffer.alloc(end - start);
+    await fh.read(buf, 0, buf.length, start);
+    let text = buf.toString('utf8');
+    if (start > 0) { const nl = buf.indexOf(10); start += nl + 1; text = buf.subarray(nl + 1).toString('utf8'); } // drop the cut-off first line
+    return { lines: text.split('\n').filter(Boolean), offset: start };
+  } finally { await fh.close(); }
+});
+ipcMain.handle('log:search', async (_e, channel, query) => {
+  const q = String(query ?? '').toLowerCase().trim();
+  if (!okChan(channel) || !q) return [];
+  const days = (await fs.promises.readdir(path.join(logDir(), channel)).catch(() => [])).map((f) => f.replace(/\.log$/, '')).filter(okDay).sort().reverse();
+  const hits = [];
+  for (const day of days) {
+    const rl = require('node:readline').createInterface({ input: fs.createReadStream(path.join(logDir(), channel, `${day}.log`), 'utf8') });
+    for await (const line of rl) if (line.toLowerCase().includes(q) && hits.push({ day, line }) >= 300) break;
+    if (hits.length >= 300) break; // newest days first
+  }
+  return hits;
+});
+ipcMain.handle('log:open', async () => { await fs.promises.mkdir(logDir(), { recursive: true }); return shell.openPath(logDir()); });
 ipcMain.handle('raidWindowClose', () => raidWin && !raidWin.isDestroyed() && raidWin.close());
 
 function rememberBounds(win) {

@@ -15,6 +15,7 @@ import { HypeBanner } from './features/hype/HypeBanner';
 import { LoginButton } from './features/auth/LoginButton';
 import { TimersPanel } from './features/timers/TimersPanel';
 import { RaidPanel } from './features/raid/RaidPanel';
+import { LogsPanel } from './features/chat/LogsPanel';
 import { BotPanel } from './features/bot/BotPanel';
 import { TriggersPanel } from './features/triggers/TriggersPanel';
 import { ObsPanel } from './features/obs/ObsPanel';
@@ -163,6 +164,7 @@ export function App() {
         {panel === 'triggers' && <TriggersPanel />}
         {panel === 'overlays' && <OverlaysPanel />}
         {panel === 'obs' && <ObsPanel />}
+        {panel === 'logs' && <LogsPanel />}
       </main>
       <Composer />
       <StatusBar />

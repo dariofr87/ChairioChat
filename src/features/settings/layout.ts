@@ -16,7 +16,7 @@ export const LAYOUT: Tab[] = [
     id: 'chat', name: 'Chat', icon: 'M4 5h16v11H9l-5 4z',
     sections: [
       { name: 'Messages', rows: ['timestamps', 'showBadges', 'nameColors', 'paints'] },
-      { name: 'Behaviour', rows: ['pauseOnHover', 'splitEvents', 'greetPlace'] },
+      { name: 'Behaviour', rows: ['pauseOnHover', 'splitEvents', 'greetPlace', 'chatLogs'] },
       {
         name: 'Highlights', note: 'Tick to highlight. The swatch is the color.',
         rows: [
