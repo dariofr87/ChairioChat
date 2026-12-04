@@ -5,6 +5,7 @@ import { FIELDS, useSettings } from './settings';
 import { refreshToken, SCOPES } from './twitch/auth';
 import { join, startChannelEvents } from './features/chat/connection';
 import { loadBadges, loadEmotes } from './features/chat/emotes';
+import { startPaints } from './features/chat/seventv';
 import { ChatView } from './features/chat/ChatView';
 import { Composer } from './features/chat/Composer';
 import { SettingsPanel } from './features/settings/SettingsPanel';
@@ -70,6 +71,10 @@ export function App() {
   }, []);
 
   useEffect(() => setInput(channel), [channel]);
+
+  const paints = useSettings((s) => s.paints);
+  const paintRoom = roomId ?? (demo ? 'demo' : null);
+  useEffect(() => (paintRoom && paints ? startPaints(paintRoom) : undefined), [paintRoom, paints]);
 
   useEffect(() => {
     if (!roomId) return;

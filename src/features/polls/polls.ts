@@ -28,6 +28,15 @@ const announce = (text: string) => {
 const pct = (n: number, total: number) => `${total ? Math.round((n / total) * 100) : 0}%`;
 
 /** Every poll update goes through here: store, events-column card on start, bot announcement on start and end. */
+/** Prediction badge -> chip: outcome title from badge-info (commas come as ⸝), else from the live prediction. */
+export function predictionOf(badges = '', info = '') {
+  const b = /(?:^|,)predictions\/([a-z]+)-(\d+)/.exec(badges);
+  if (!b) return;
+  const title = /(?:^|,)predictions\/([^,]+)/.exec(info)?.[1]?.replace(/⸝/g, ',')
+    || usePolls.getState().prediction?.outcomes[Number(b[2]) - 1]?.title || 'Predicted';
+  return { title, color: b[1] };
+}
+
 export function showPoll(p: Poll) {
   usePolls.setState((s) => ({ poll: p, byId: { ...s.byId, [p.id]: p } }));
   if (p.status === 'ACTIVE' && once(`${p.id}:begin`)) {

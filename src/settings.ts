@@ -19,6 +19,7 @@ export const FIELDS = [
   { key: 'timestamps', label: 'Show timestamps', def: true, section: 'Look' },
   { key: 'showBadges', label: 'Show badges', def: true, section: 'Look' },
   { key: 'nameColors', label: 'Use chatters’ name colors', def: true, section: 'Look' },
+  { key: 'paints', label: '7TV name paints (custom name colors)', def: true, section: 'Look' },
   { key: 'splitEvents', label: 'Show events in a second column', def: true, section: 'Chat' },
   { key: 'pauseOnHover', label: 'Pause chat while the mouse is over it', def: true, section: 'Chat' },
   { key: 'highlightMentions', label: 'Highlight messages that mention you', def: true, section: 'Highlights' },

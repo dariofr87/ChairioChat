@@ -2,8 +2,13 @@
 import { helix } from '../../twitch/helix';
 
 const known = new Map<string, string>(); // '' = asked, no color set
+const ids = new Map<string, string>(); // login -> Twitch user id (for 7TV paints on mentions)
 
-export const rememberColor = (login: string, color?: string) => void (color && known.set(login.toLowerCase(), color));
+export function rememberColor(login: string, color?: string, id?: string) {
+  if (color) known.set(login.toLowerCase(), color);
+  if (id) ids.set(login.toLowerCase(), id);
+}
+export const idOf = (login?: string) => (login && ids.get(login.toLowerCase())) || undefined;
 export const knownColor = (login?: string) => (login && known.get(login.toLowerCase())) || undefined;
 
 export async function colorOf(login: string, userId?: string) {

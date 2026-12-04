@@ -17,6 +17,8 @@ import { ClipPreview } from '../clips/ClipPreview';
 import { useNotes } from '../usercard/notes';
 import { useSuspects } from '../suspicious/suspicious';
 import { SharedSource } from '../shared/SharedSource';
+import { useNameStyle } from './seventv';
+import { knownColor, idOf } from './colors';
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -37,9 +39,16 @@ export function Text({ text, emotes, parts, bits }: { text: string; emotes?: str
   return (bits ? stripCheers(ps, text, bits) : ps).map((p, i) =>
     p.t === 'emote' ? <img key={i} className="emote" src={p.url} alt={p.v} title={p.v} />
     : p.t === 'link' ? <a key={i} href={p.v} target="_blank" rel="noreferrer">{p.v}</a>
-    : p.t === 'mention' ? <b key={i} className="mention">{p.v}</b>
+    : p.t === 'mention' ? <Mention key={i} v={p.v} />
     : <span key={i}>{p.v}</span>,
   );
+}
+
+/** @name in the chatter's own color (or 7TV paint) when we've seen them. */
+function Mention({ v }: { v: string }) {
+  const login = /\w+/.exec(v)?.[0];
+  const style = useNameStyle(idOf(login), knownColor(login));
+  return <b className="mention" style={style}>{v}</b>;
 }
 
 const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -62,6 +71,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
   const [unbanned, setUnbanned] = useState(false);
   const note = useNotes((x) => (m.login ? x.notes[m.login] : undefined));
   const sus = useSuspects((x) => (m.login && m.kind === 'msg' && !m.platform ? x[m.login] : undefined));
+  const nameStyle = useNameStyle(m.userId, m.color);
 
   if (m.vote) return <VoteCard m={m} />;
   if (m.held) {
@@ -118,6 +128,7 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       {s.timestamps && <time>{time(m.ts)}</time>}
       {s.showBadges &&
         m.badges?.split(',').map((b) => {
+          if (m.predicted && b.startsWith('predictions/')) return null; // shown as a chip
           const img = badgeMap.get(b);
           return img && <img key={b} className="badge" src={img.url} alt={img.title} title={img.title} />;
         })}
@@ -125,13 +136,14 @@ export const Message = memo(function Message({ m }: { m: ChatMsg }) {
       {m.source && <SharedSource id={m.source} />}
       {sus && <span className={`chip sus ${sus.status}`} title={`Suspicious user: ${sus.why}`}>{sus.status}</span>}
       {m.streak && <span className="chip streak" title={`Watch streak: ${m.streak} streams in a row`}>🔥 {m.streak}</span>}
+      {m.predicted && <span className={`chip pred ${m.predicted.color}`} title={`Predicted: ${m.predicted.title}`}>🔮 {m.predicted.title}</span>}
       {m.first && <span className="chip first">1st</span>}
       {m.hello && !m.first && <span className="chip hello">👋 hello</span>}
       {m.returning && <span className="chip returning">returning</span>}
       {twitch && m.login && m.login !== 'you' ? (
-        <button className="name namebtn" style={{ color: s.nameColors && m.color ? m.color : undefined }} onClick={() => openCard(m.login!, m.name!)}>{m.name}</button>
+        <button className="name namebtn" style={nameStyle} onClick={() => openCard(m.login!, m.name!)}>{m.name}</button>
       ) : (
-        <b className="name" style={{ color: s.nameColors && m.color ? m.color : undefined }}>{m.name}</b>
+        <b className="name" style={nameStyle}>{m.name}</b>
       )}
       {note && <span className="note-mark" title={note}>✎</span>}
       {m.action ? ' ' : m.text ? ': ' : ''}

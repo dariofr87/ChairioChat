@@ -6,6 +6,8 @@ import { modEvent, clearchatEvent } from './features/chat/modlog';
 import { duration } from './clock';
 import { highlight } from './features/chat/Message';
 import { FIELDS, type Settings } from './settings';
+import { paintStyle, onDispatch, usePaints } from './features/chat/seventv';
+import { predictionOf, usePolls as usePollsP } from './features/polls/polls';
 
 describe('parseLine', () => {
   it('reads tags, prefix, command and trailing text', () => {
@@ -551,5 +553,30 @@ describe('poll/prediction cards and announcements', () => {
       '🔮 Prediction: Win? → Yes. Place your channel points!', '🔮 Prediction canceled: Win?. Everyone got their points back.',
     ]);
     sess.setState({ demo: false });
+  });
+});
+
+describe('prediction badges + 7TV paints', () => {
+  it('reads the outcome from badge-info, else the live prediction', () => {
+    expect(predictionOf('subscriber/3,predictions/pink-2', 'subscriber/5,predictions/No⸝ never')).toEqual({ title: 'No, never', color: 'pink' });
+    usePollsP.setState({ prediction: { id: 'p', title: 't', status: 'ACTIVE', outcomes: [{ id: 'a', title: 'Yes', users: 0, points: 0 }] } as any });
+    expect(predictionOf('predictions/blue-1', '')).toEqual({ title: 'Yes', color: 'blue' });
+    expect(predictionOf('subscriber/3', '')).toBeUndefined();
+  });
+  it('turns a 7TV paint into CSS and applies it to wearers', () => {
+    const red = 0xff0000ff | 0, blue = 0x0000ffff | 0;
+    expect(paintStyle({ color: red })).toEqual({ color: 'rgba(255,0,0,1)' });
+    const g = paintStyle({ function: 'LINEAR_GRADIENT', angle: 90, stops: [{ at: 0, color: red }, { at: 1, color: blue }], shadows: [{ x_offset: 0, y_offset: 1, radius: 2, color: blue }] })!;
+    expect(g.backgroundImage).toBe('linear-gradient(90deg, rgba(255,0,0,1) 0%, rgba(0,0,255,1) 100%)');
+    expect(g.color).toBe('transparent');
+    expect(g.filter).toBe('drop-shadow(0px 1px 2px rgba(0,0,255,1))');
+    expect(paintStyle({ function: 'URL', image_url: 'https://evil.example/x.png' })).toBeNull();
+    // entitlement before its paint definition, then delete
+    onDispatch({ type: 'entitlement.create', body: { object: { kind: 'PAINT', ref_id: 'p1', user: { connections: [{ platform: 'TWITCH', id: '42' }] } } } });
+    expect(usePaints.getState()['42']).toBeUndefined();
+    onDispatch({ type: 'cosmetic.create', body: { object: { kind: 'PAINT', id: 'p1', data: { color: red } } } });
+    expect(usePaints.getState()['42']).toEqual({ color: 'rgba(255,0,0,1)' });
+    onDispatch({ type: 'entitlement.delete', body: { object: { kind: 'PAINT', ref_id: 'p1', user: { connections: [{ platform: 'TWITCH', id: '42' }] } } } });
+    expect(usePaints.getState()['42']).toBeUndefined();
   });
 });

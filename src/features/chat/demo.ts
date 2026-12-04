@@ -3,6 +3,7 @@ import { emit } from '../../twitch/events';
 import { donation } from '../donations/donations';
 import { forget } from './hello';
 import { useStats, demoAd } from '../stream/stats';
+import { usePolls } from '../polls/polls';
 const USERS = [
   ['pixel_wren', '#FF7F50', 'subscriber/12'],
   ['ModMarta', '#1E90FF', 'moderator/1,subscriber/24'],
@@ -89,8 +90,15 @@ export function startDemo(onLine: (line: string) => void) {
     if (n % 7 === 0)
       return onLine(`@bits=100;display-name=tea_and_tactics;color=#DA70D6;id=demo-${n};tmi-sent-ts=${Date.now()} :tea_and_tactics!tea_and_tactics@tmi.twitch.tv PRIVMSG #demo :Cheer100 great stream`);
     const [text, emotes] = LINES[n % LINES.length];
+    // While a prediction runs, chatters carry its badge (badge-info = outcome title, commas as ⸝).
+    const pr = usePolls.getState().prediction;
+    const u = n % USERS.length;
+    const o = pr && pr.status !== 'RESOLVED' && pr.status !== 'CANCELED' && u % 2 === 0 ? (u / 2) % pr.outcomes.length : -1;
+    const pred = o >= 0 ? [`predictions/${o ? 'pink' : 'blue'}-${o + 1}`, pr!.outcomes[o].title.replace(/,/g, '⸝').replace(/ /g, '\\s')] : null;
     const tags = [
-      `badges=${badges}`,
+      `badges=${[badges, pred?.[0]].filter(Boolean).join(',')}`,
+      `badge-info=${pred ? `predictions/${pred[1]}` : ''}`,
+      `user-id=${1000 + u}`,
       `color=${color}`,
       `display-name=${login}`,
       `emotes=${emotes}`,

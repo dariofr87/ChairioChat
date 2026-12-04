@@ -7,6 +7,7 @@ import { addUsernotice } from '../alerts/alerts';
 import { countChatter, credit } from '../stream/stats';
 import { isFirstToday } from './hello';
 import { rememberColor } from './colors';
+import { predictionOf } from '../polls/polls';
 import { clearchatEvent } from './modlog';
 import { applyRoom } from '../modes/modes';
 import { handle as botHandle, isEcho } from '../bot/bot';
@@ -25,7 +26,7 @@ export function ingest(m: IrcMsg) {
       const fromBot = login === botLogin(); // the bot account: never greeted, never answered
       const source = t['source-room-id'] && t['room-id'] && t['source-room-id'] !== t['room-id'] ? t['source-room-id'] : undefined; // shared chat
       countChatter(login, t['display-name'] || login);
-      rememberColor(login, t.color);
+      rememberColor(login, t.color, t['user-id']);
       if (t.bits) {
         credit('Cheers', t['display-name'] || login);
         const name = t['display-name'] || login;
@@ -40,6 +41,8 @@ export function ingest(m: IrcMsg) {
         login,
         name: t['display-name'] || login,
         color: t.color,
+        userId: t['user-id'],
+        predicted: predictionOf(t.badges, t['badge-info']),
         badges: t.badges,
         subMonths: Number(/subscriber\/(\d+)/.exec(t['badge-info'] ?? '')?.[1]) || undefined,
         emotes: t.emotes,
