@@ -69,9 +69,11 @@ fn raid_window(app: AppHandle, channel: String) -> Result<(), String> {
         return Ok(());
     }
     let h = app.clone();
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     WebviewWindowBuilder::new(&app, "raid", WebviewUrl::External(url))
         .title("Twitch chat: Raid Now")
         .inner_size(420.0, 700.0)
+        .additional_browser_args(&browser_args(&data)) // WebView2 needs the same flags in every window of one profile
         .on_navigation(move |u| {
             let twitch = u.host_str().is_some_and(|h| h == "twitch.tv" || h.ends_with(".twitch.tv"));
             if !twitch {
@@ -121,6 +123,25 @@ async fn set_icon(win: WebviewWindow, data: PathBuf) {
     }
 }
 
+/// The 'gpu' setting, saved for the next start (WebView2's browser flags are fixed once it starts).
+#[tauri::command]
+fn set_gpu(app: AppHandle, on: bool) {
+    if let Ok(d) = app.path().app_data_dir() {
+        let _ = std::fs::create_dir_all(&d);
+        let _ = std::fs::write(d.join("perf.json"), format!("{{\"gpu\":{on}}}"));
+    }
+}
+
+/// WebView2 flags (Windows): Tauri's defaults + the same memory savers as the Electron build.
+fn browser_args(data: &Path) -> String {
+    let gpu = std::fs::read_to_string(data.join("perf.json")).is_ok_and(|s| s.contains("\"gpu\":true"));
+    let mut a = String::from("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-features=NetworkServiceInProcess2");
+    if !gpu {
+        a.push_str(" --disable-gpu");
+    }
+    a
+}
+
 static ASKING: AtomicBool = AtomicBool::new(false);
 
 pub fn run() {
@@ -165,6 +186,7 @@ pub fn run() {
             let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title(format!("ChairioChat v{}", app.package_info().version))
                 .inner_size(1000.0, 820.0)
+                .additional_browser_args(&browser_args(&data))
                 .on_navigation(move |u| {
                     let ok = is_app_url(u);
                     if !ok {
@@ -178,6 +200,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_autostart,
+            set_gpu,
             raid_window,
             raid_window_close,
             legacy_storage,

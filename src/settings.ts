@@ -7,6 +7,7 @@ type Field = { key: string; label: string; def: string | number | boolean; secti
 export const FIELDS = [
   { key: 'clientId', label: 'Twitch Client ID', def: '', section: 'Account', secret: true, help: 'From dev.twitch.tv/console. App type: Public. See README.' },
   { key: 'channel', label: 'Channel to open on start (empty = your own)', def: '', section: 'Account' },
+  { key: 'gpu', label: 'Use the graphics card (smoother scrolling and animations, uses more memory)', def: false, section: 'Performance', help: 'Restart ChairioChat to apply. Off = less RAM: the page is drawn without the GPU.' },
   { key: 'autostart', label: 'Start ChairioChat with Windows', def: false, section: 'Account', help: 'Runs start.bat when you log in, so it also updates first.' },
   { key: 'theme', label: 'Theme', def: 'dark', section: 'Look', options: ['dark', 'light'] },
   { key: 'fontFamily', label: 'Chat font', def: 'System UI', section: 'Look', hidden: true },

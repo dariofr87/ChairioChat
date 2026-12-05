@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('chairiochat', {
   setAutostart: (on) => ipcRenderer.invoke('autostart', !!on),
+  setGpu: (on) => ipcRenderer.invoke('gpu', !!on),
   raidWindow: (channel) => ipcRenderer.invoke('raidWindow', String(channel)),
   raidWindowClose: () => ipcRenderer.invoke('raidWindowClose'),
   logs: {

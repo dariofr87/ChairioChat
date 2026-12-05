@@ -10,6 +10,7 @@ export const LAYOUT: Tab[] = [
     sections: [
       { name: 'Account', rows: ['clientId', 'channel', 'autostart'] },
       { name: 'Appearance', rows: ['theme', 'fontSize'], font: true },
+      { name: 'Performance', rows: ['gpu'] },
     ],
   },
   {

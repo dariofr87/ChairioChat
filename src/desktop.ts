@@ -17,6 +17,7 @@ const NO_CORS = /^https:\/\/(id\.twitch\.tv|kick\.com|api\.streamelements\.com|(
 if (inTauri) {
   (window as any).chairiochat = {
     setAutostart: (on: boolean) => invoke('set_autostart', { on: !!on }),
+    setGpu: (on: boolean) => invoke('set_gpu', { on: !!on }),
     raidWindow: (channel: string) => invoke('raid_window', { channel: String(channel) }),
     raidWindowClose: () => invoke('raid_window_close'),
     logs: {
