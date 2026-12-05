@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { FIELDS, useSettings } from '../../settings';
 import { Panel } from '../../Panel';
 import { LineIcon } from '../../LineIcon';
-import { FontPicker } from './FontPicker';
+import { FontPicker, customFonts } from './FontPicker';
+import { BUILTIN_FONTS, fontStack, loadFont } from '../../fonts';
 import { LAYOUT, type Row, type Section } from './layout';
 
 type Field = (typeof FIELDS)[number];
 const byKey = new Map<string, Field>(FIELDS.map((f) => [f.key, f]));
 const set = (key: string, v: unknown) => useSettings.setState({ [key]: v });
+/** Choices that depend on other settings (FIELDS only holds the fixed first one). */
+const fontOptions = (s: Record<string, unknown>) => [...BUILTIN_FONTS.map((f) => f.name), ...customFonts(String(s.customFonts))];
+const DYNAMIC: Record<string, (s: Record<string, unknown>) => string[]> = { overlayFontFamily: fontOptions };
 
 function SecretInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const [shown, setShown] = useState(false);
@@ -21,13 +25,15 @@ function SecretInput({ id, value, onChange }: { id: string; value: string; onCha
 }
 
 /** One setting from FIELDS (label can be shortened by the layout). */
-function FieldRow({ f, label, v, off }: { f: Field; label: string; v: unknown; off?: boolean }) {
+function FieldRow({ f, label, v, off, s }: { f: Field; label: string; v: unknown; off?: boolean; s: Record<string, unknown> }) {
   const id = `set-${f.key}`;
+  const extra = DYNAMIC[f.key]?.(s) ?? [];
+  if (f.key === 'overlayFontFamily') extra.forEach(loadFont); // so each option previews in its own font
   const input =
     typeof f.def === 'boolean' ? <input id={id} type="checkbox" checked={!!v} onChange={(e) => set(f.key, e.target.checked)} />
     : 'options' in f ? (
       <select id={id} value={String(v)} onChange={(e) => set(f.key, e.target.value)}>
-        {f.options.map((o) => <option key={o}>{o}</option>)}
+        {[...f.options, ...extra].map((o) => <option key={o} style={extra.includes(o) ? { fontFamily: fontStack(o) } : undefined}>{o}</option>)}
       </select>
     )
     : typeof f.def === 'number' ? <input id={id} type="number" value={Number(v)} onChange={(e) => set(f.key, Number(e.target.value))} />
@@ -50,7 +56,7 @@ function SectionBox({ sec, s }: { sec: Section; s: Record<string, unknown> }) {
     if (typeof r === 'string' || 'k' in r) {
       const k = typeof r === 'string' ? r : r.k;
       const f = byKey.get(k)!;
-      return <FieldRow key={k} f={f} label={typeof r === 'string' ? f.label : r.l} v={s[k]} off={off} />;
+      return <FieldRow key={k} f={f} label={typeof r === 'string' ? f.label : r.l} v={s[k]} off={off} s={s} />;
     }
     // On/off switch and its color(s) on one row.
     const id = r.on ? `set-${r.on}` : `set-${r.colors[0]}`;
