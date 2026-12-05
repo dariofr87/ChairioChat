@@ -1,18 +1,22 @@
 # ChairioChat
 
-Electron desktop app for Twitch chat and streaming (v2.0.0; called ChatDeck before v2, and the repo/folder still are). React 18 + Vite + TypeScript + Zustand. No cloud backend: a local server (127.0.0.1:3737) feeds OBS overlays.
+Desktop app for Twitch chat and streaming, two shells over one React page: Electron (`start.bat`, default) and Tauri 2 (`start-tauri.bat`, trial, lighter shell on Windows) (v2.1.0; called ChatDeck before v2, and the repo/folder still are). React 18 + Vite + TypeScript + Zustand. No cloud backend: a local server (127.0.0.1:3737) feeds OBS overlays.
 
 ## Commands
 - `npm run dev`: Vite + Electron with hot reload
 - `npm run dev:web`: browser only (use channel `demo`; Twitch login needs Electron because of CORS)
 - `npm test`: vitest (`src/chat.test.ts`)
 - `npm run typecheck`, `npm run dist` (installer in `release/`)
-- `start.bat` (Windows): git pull, rebuild if changed, launch. The user runs the app this way, so pushes to main reach them on next launch
+- `start.bat` (Windows): git pull, rebuild if changed, launch Electron. The user runs the app this way, so pushes to main reach them on next launch
+- `start-tauri.bat` (Windows): same for the Tauri build (`npx tauri build --no-bundle` -> `src-tauri/target/release/chairiochat.exe`); installs Rust + MSVC build tools via winget if missing; closes the running copy before rebuilding (exe is locked) and the Electron copy (same overlay port)
+- `npm run tauri:dev`, `npm run tauri:build`; `cd src-tauri && cargo test`. Linux build deps: libwebkit2gtk-4.1-dev, libsoup-3.0-dev. Release profile is tuned for fast rebuilds (no LTO): a page-only update relinks in seconds
 
 ## Map
 - `electron/main.cjs`: on first v2 start copies the old `%APPDATA%\ChatDeck` data folder to the new one (`OLD_NAME`; also removes the old autostart entry); app icon = 7TV emote downloaded once to userData/icon.png (`build/icon.png` overrides); title shows the version; window (position saved to userData/window.json), starts overlay server, chat log files (`log:*` IPC: append, list, read 64 KB chunks from the end, streamed search capped at 300; `logs/` in the app folder, gitignored), CORS header fix for id.twitch.tv + kick.com/api + api.streamelements.com + Open-Meteo, external links
 - `electron/preload.cjs`: `window.chairiochat.setAutostart(on)` -> main `setLoginItemSettings` (runs start.bat at login; setting `autostart`, synced in `App.tsx`); `raidWindow(channel)`/`raidWindowClose()` -> Twitch popout chat window (partition `persist:twitch`, Electron stripped from its user agent) for Raid Now
 - `electron/server.cjs`: serves `dist/overlay.html`, WebSocket relay (broadcast + retained last message per type)
+- `src-tauri/` (Tauri 2 port of `electron/`, keep both in sync): `lib.rs` (main window built in setup with `on_navigation` sending other sites to the browser; title with version; commands `set_autostart` (HKCU Run value `ChairioChat` -> start-tauri.bat), `raid_window`/`raid_window_close`, `legacy_storage`; single instance asks Restart/Keep; window-state plugin; icon = build/icon.png or the 7TV emote cached in app data, set at runtime; logs in `<repo>/logs` when run from the checkout), `server.rs` (axum overlay server on 3737, same origins + tauri.localhost; dev builds serve `<repo>/dist`, release builds the embedded files), `logs.rs` (same `log:*` behavior as Electron), `legacy.rs` (reads Electron's localStorage LevelDB, `_file://` keys, read-only); capabilities: http plugin only for the CORS-less hosts; asset protocol only for audio files (trigger sounds)
+- `src/desktop.ts`: imported first by `main.tsx`; in Tauri sets `window.chairiochat` via `invoke`, routes CORS-less hosts through `@tauri-apps/plugin-http`, sends links/`window.open` to the browser; `isDesktop` (bridge), `inTauri`/`localFileUrl` (trigger sounds); `migrateFromElectron()` copies the Electron data once (marker `chairiochat:migrated`) before `App` is imported (stores read localStorage at import)
 - `overlay.html` + `src/overlay/`: vanilla TS OBS page, `?type=alerts|chat|pin|timer|wheel|credits|ads`
 - `src/session.ts`: runtime state (auth persisted, channel, roomId, isMod, demo, replyTo, `room` chat modes, `userCard`)
 - `src/settings.ts`: every setting. Add one line to `FIELDS`, then place its key in `settings/layout.ts` (a test fails if a visible setting is missing)
@@ -73,5 +77,6 @@ Electron desktop app for Twitch chat and streaming (v2.0.0; called ChatDeck befo
 
 ## Known gaps
 - Kick/YouTube are read-only (sending needs their OAuth). Ko-fi/Patreon need public webhooks: not built.
-- Overlay port 3737 is fixed (`electron/main.cjs` + `bridge.ts`).
+- Overlay port 3737 is fixed (`electron/main.cjs`, `src-tauri/src/lib.rs`, `bridge.ts`).
+- Tauri build: never run on Windows from the build environment (Linux WebKitGTK only; its RAM there is higher than Electron's, so it says nothing about WebView2). Raid window login popups, trigger sounds via the asset protocol and log search are untested in Tauri. Electron and Tauri keep separate settings after the one-time copy.
 - Nothing was tested against live Twitch/Kick/YouTube/OBS from the build environment; demo + unit tests only.

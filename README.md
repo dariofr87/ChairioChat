@@ -2,6 +2,8 @@
 
 Formerly ChatDeck. On first start, v2 copies your old settings and login over by itself.
 
+**Lighter version (trial):** double-click `start-tauri.bat` instead of `start.bat`. Same app in a Tauri shell, which should use less RAM on Windows. The first run installs Rust and the Microsoft C++ build tools (asks first, about 5 GB) and builds for a few minutes; later updates take seconds. It copies your settings and login from the Electron version once. Don't run both at the same time (they share the overlay port).
+
 A desktop app for Twitch chat and streaming: emotes (Twitch, BTTV, FFZ, 7TV), highlights, moderation, alerts, polls, OBS overlays and control, timers, donations, and Kick + YouTube chat merged in.
 
 ## First run

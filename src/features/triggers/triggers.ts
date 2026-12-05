@@ -1,5 +1,6 @@
 // Triggers: when an event happens in your channel (follow, sub, raid, redeem, !command...), run actions in order:
 // OBS scene / source / text, sound, chat message, overlay alert, wait, or pick one weighted random option. Saved on this computer; your own channel only.
+import { inTauri, localFileUrl } from '../../desktop';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useSession } from '../../session';
@@ -123,8 +124,9 @@ export function matchesTrigger(t: Trigger, type: EventType, v: Vars) {
   return true;
 }
 
-/** Windows/local paths become file:// URLs (the app page itself is a file in the installed app). */
-export const soundUrl = (f: string) => (/^(https?|file|data):/i.test(f) ? f : `file:///${f.trim().replace(/\\/g, '/').replace(/^\/+/, '')}`);
+/** Windows/local paths become file URLs: Tauri's asset protocol in the desktop app, file:// elsewhere. */
+export const soundUrl = (f: string) =>
+  /^(https?|file|data):/i.test(f) ? f : inTauri ? localFileUrl(f.trim()) : `file:///${f.trim().replace(/\\/g, '/').replace(/^\/+/, '')}`;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

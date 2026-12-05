@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window: app commands, opening links, fetch to the APIs that send no CORS headers",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://id.twitch.tv/*" },
+        { "url": "https://kick.com/*" },
+        { "url": "https://api.streamelements.com/*" },
+        { "url": "https://geocoding-api.open-meteo.com/*" },
+        { "url": "https://api.open-meteo.com/*" }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// Bridge to the local overlay server (Electron only): sends chat, alerts, pin and widget state to OBS overlays.
+// Bridge to the local overlay server (desktop app only): sends chat, alerts, pin and widget state to OBS overlays.
 import { create } from 'zustand';
 import { useChat, type ChatMsg } from '../chat/store';
 import { tokenize } from '../chat/emotes';
@@ -8,18 +8,18 @@ import { Message } from '../chat/Message';
 import { useBadges7 } from '../chat/seventv';
 import { useSettings, type Settings } from '../../settings';
 import { useStats } from '../stream/stats';
+import { isDesktop } from '../../desktop';
 
-export const OVERLAY_PORT = 3737; // shortcut: fixed port, must match electron/main.cjs
+export const OVERLAY_PORT = 3737; // shortcut: fixed port, must match src-tauri/src/lib.rs
 export const OVERLAY_TYPES = ['alerts', 'chat', 'pin', 'timer', 'wheel', 'credits', 'ads'] as const;
 
-const inElectron = navigator.userAgent.includes('Electron');
 export const useBridge = create<{ connected: boolean; pinned: ChatMsg | null }>(() => ({ connected: false, pinned: null }));
 
 let ws: WebSocket | null = null;
 const retained = new Map<string, string>(); // resent after reconnects so overlays never show stale state
 
 function connect() {
-  if (!inElectron) return;
+  if (!isDesktop) return;
   ws = new WebSocket(`ws://127.0.0.1:${OVERLAY_PORT}`);
   ws.onopen = () => {
     useBridge.setState({ connected: true });

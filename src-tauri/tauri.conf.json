@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ChairioChat",
+  "version": "../package.json",
+  "identifier": "app.chairiochat",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev:web",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "**/*.mp3",
+          "**/*.wav",
+          "**/*.ogg",
+          "**/*.m4a",
+          "**/*.webm",
+          "**/*.flac",
+          "**/*.MP3",
+          "**/*.WAV",
+          "**/*.OGG",
+          "**/*.M4A",
+          "**/*.WEBM",
+          "**/*.FLAC"
+        ]
+      }
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  }
+}
