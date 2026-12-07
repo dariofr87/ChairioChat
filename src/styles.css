@@ -349,3 +349,4 @@ button.link:hover { text-decoration: underline; }
 .log-line time { color: var(--muted); font-size: .85em; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .log-line.ev { color: var(--muted); }
 .load-earlier { width: 100%; margin-bottom: 6px; }
+.yt-thumb { display: block; width: 100%; max-width: 320px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; margin: 4px 0; }

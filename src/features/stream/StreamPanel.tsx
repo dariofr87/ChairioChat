@@ -1,4 +1,4 @@
-// Stream panel: viewers/uptime, top chatters, clip button; for the broadcaster also title/category and ads.
+// Stream panel: viewers/uptime, top chatters, clip button; for the broadcaster also title/category and ads; YouTube title/category/thumbnail.
 import { useEffect, useState } from 'react';
 import { Panel, attempt } from '../../Panel';
 import { useSession } from '../../session';
@@ -6,6 +6,7 @@ import { helix } from '../../twitch/helix';
 import { run } from '../chat/commands';
 import { titleNotice, knownTitle } from './title';
 import { useStats, refreshLive, topChatters, runAd, snoozeAd } from './stats';
+import { YouTubeInfo } from '../youtube/YouTubeInfo';
 
 const duration = (ms: number) => `${Math.floor(ms / 3.6e6)}h ${Math.floor(ms / 6e4) % 60}m`;
 
@@ -42,6 +43,7 @@ export function StreamPanel() {
       </fieldset>
       {broadcaster && <ChannelInfo id={roomId!} />}
       {broadcaster && <Ads id={roomId!} />}
+      <YouTubeInfo />
     </Panel>
   );
 }

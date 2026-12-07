@@ -54,6 +54,7 @@ Fill these in Settings and they connect by themselves:
 - **Streamlabs**: Socket API token (Settings → API Settings → API Tokens).
 - **Kick**: channel name. Read-only.
 - **YouTube**: an API key (Google Cloud → enable YouTube Data API v3 → create API key) and the live video URL. Read-only. The free quota is about 10,000 units a day; chat polling uses about 5 units every 10 seconds, so roughly 5 hours of streaming per day. Using a channel @handle instead of a video URL costs 100 extra units per connection.
+- **YouTube title, category and thumbnail** (Stream panel): in the same Google Cloud project, set up the OAuth consent screen (External; add yourself as a test user, or press Publish so the login doesn't expire every 7 days), then Credentials → Create OAuth client ID → type **TVs and Limited Input devices**. Paste its client ID and secret in Settings → Connections → YouTube, then Stream panel → Log in to YouTube and enter the code on google.com/device. It edits your live stream, or your next scheduled one. YouTube's API has no game field, so the panel links to YouTube Studio for that. Custom thumbnails need a verified YouTube account (phone). Each save costs about 50 quota units (100 with a thumbnail).
 
 Ko-fi and Patreon are not included: they only send donations to a public web address.
 

@@ -102,7 +102,7 @@ export const LAYOUT: Tab[] = [
     sections: [
       { name: 'Donations', rows: ['seToken', 'slToken'] },
       { name: 'Kick', rows: ['kickChannel'] },
-      { name: 'YouTube', rows: ['youtubeKey', 'youtubeSource'] },
+      { name: 'YouTube', rows: ['youtubeKey', 'youtubeSource', 'youtubeClientId', 'youtubeClientSecret'] },
     ],
   },
 ];

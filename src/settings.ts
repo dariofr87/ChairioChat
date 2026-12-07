@@ -92,6 +92,8 @@ export const FIELDS = [
   { key: 'kickChannel', label: 'Kick channel to merge in (read-only)', def: '', section: 'Other platforms' },
   { key: 'youtubeKey', label: 'YouTube Data API key', def: '', section: 'Other platforms', secret: true, help: 'console.cloud.google.com → enable "YouTube Data API v3" → Credentials → Create API key.' },
   { key: 'youtubeSource', label: 'YouTube live: video URL, @handle or channel ID', def: '', section: 'Other platforms', help: 'A video URL uses the least quota.' },
+  { key: 'youtubeClientId', label: 'YouTube OAuth client ID', def: '', section: 'Other platforms', secret: true, help: 'Only to change title/category/thumbnail. Same Google Cloud project → Credentials → Create OAuth client ID → type "TVs and Limited Input devices". See README.' },
+  { key: 'youtubeClientSecret', label: 'YouTube OAuth client secret', def: '', section: 'Other platforms', secret: true, help: 'Shown next to the client ID. Then log in from the Stream panel.' },
   { key: 'keywords', label: 'Highlight keywords (comma-separated)', def: '', section: 'Highlights' },
 ] as const satisfies readonly Field[];
 

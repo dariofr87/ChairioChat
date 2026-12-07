@@ -172,12 +172,15 @@ else {
 function start() { app.whenReady().then(() => {
   startServer(OVERLAY_PORT, path.join(__dirname, '../dist'));
 
-  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup, StreamElements bot import, Open-Meteo weather for $(weather)).
-  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*', 'https://api.streamelements.com/*', 'https://geocoding-api.open-meteo.com/*', 'https://api.open-meteo.com/*'] }, (d, cb) => {
+  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup, StreamElements bot import, Open-Meteo weather for $(weather), Google device login for YouTube).
+  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*', 'https://api.streamelements.com/*', 'https://geocoding-api.open-meteo.com/*', 'https://api.open-meteo.com/*', 'https://oauth2.googleapis.com/*', 'https://www.googleapis.com/youtube/*', 'https://www.googleapis.com/upload/youtube/*'] }, (d, cb) => {
     const headers = Object.fromEntries(
       Object.entries(d.responseHeaders || {}).filter(([k]) => k.toLowerCase() !== 'access-control-allow-origin'),
     );
-    const se = d.url.startsWith('https://api.streamelements.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Accept'] } : {};
+    const se = d.url.startsWith('https://api.streamelements.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Accept'] }
+      // YouTube title/thumbnail calls send a token and PUT; the page's file:// origin ("null") isn't one Google trusts
+      : d.url.startsWith('https://www.googleapis.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Content-Type'], 'Access-Control-Allow-Methods': ['GET, POST, PUT'] }
+      : {};
     cb({ responseHeaders: { ...headers, ...se, 'Access-Control-Allow-Origin': ['*'] } });
   });
 

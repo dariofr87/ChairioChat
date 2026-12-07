@@ -13,7 +13,8 @@
         { "url": "https://kick.com/*" },
         { "url": "https://api.streamelements.com/*" },
         { "url": "https://geocoding-api.open-meteo.com/*" },
-        { "url": "https://api.open-meteo.com/*" }
+        { "url": "https://api.open-meteo.com/*" },
+        { "url": "https://oauth2.googleapis.com/*" }
       ]
     }
   ]

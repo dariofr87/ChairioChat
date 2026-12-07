@@ -31,7 +31,7 @@ Desktop app for Twitch chat and streaming, two shells over one React page: Elect
   - `overlays/`: `bridge.ts` (app -> overlay server: `overlaySend(type, data, retain)`, `pin()`, forwards chat (font + weight: settings `overlayFontFamily` (options = `DYNAMIC` in SettingsPanel: built-in + added fonts) and `overlayFontWeight`, "Same as chat" = the app's; each line is `Message` rendered in `overlay` mode: same look as the chat column, no buttons/notes/suspicious chips, read 300 ms after render; pin overlay still uses `chatLine`) + alerts, ad timer state + `testAds`), `OverlaysPanel` (URLs, wheel, credits, `PinnedBar`)
   - `timers/`: count-up timer + countdown, mirrored to the timer overlay
   - `obs/`: obs-websocket v5 client (`obsCall`, keeps reconnecting until `obsDisconnect`; auto-connect setting `obsAuto`) + `ObsPanel` (scenes, sources)
-  - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`)
+  - `kick/`, `youtube/`: read-only chat merged into the chat store (`platform` field, pre-split `parts`); `youtube/account.ts` = Google device-code login (settings `youtubeClientId`/`youtubeClientSecret`, scope `youtube`, store `youtube-account`, `ytApi` with shared refresh), `YouTubeInfo.tsx` = Stream panel section: live/upcoming broadcast picker, title + category (`videos.update` replaces the whole snippet, so description/tags/languages are sent back), thumbnail upload (`thumbnails/set`); no game field in the API -> link to YouTube Studio. CORS: oauth2.googleapis.com is in the no-CORS lists (Electron header fix, `desktop.ts`, Tauri capability); Electron also rewrites googleapis.com/youtube CORS headers because its file:// origin is `null`
   - `donations/`: StreamElements + Streamlabs via a tiny socket.io v2 client (`socketIo`)
   - `settings/SettingsPanel.tsx`: five tabs (General, Chat, Events, OBS, Connections) from `layout.ts` `LAYOUT` (rows: a key, `{k, l}` shorter label, or `{on, colors, l}` = switch + color swatches on one row; `dep` greys a section while its switch is off); inputs from `FIELDS` (`secret: true` = hidden input with Show button, `hidden: true` = no auto UI, `color: true` = color picker; keys `evX`/`hlX` drive CSS vars `--ev-x`/`--hl-x` via `App.tsx`); `FontPicker.tsx` for chat font/weight/custom fonts
   - `greet/GreetBox.tsx`: "Say hello" box on top of the events column (first message today/ever, 3 min, `hello`/`first` flags)
@@ -76,7 +76,7 @@ Desktop app for Twitch chat and streaming, two shells over one React page: Elect
 4. Done: StreamElements/Streamlabs donations, YouTube + Kick chat (read-only)
 
 ## Known gaps
-- Kick/YouTube are read-only (sending needs their OAuth). Ko-fi/Patreon need public webhooks: not built.
+- Kick/YouTube chat is read-only (sending needs their OAuth). YouTube title/category/thumbnail editing tested only against a mocked Google API. Ko-fi/Patreon need public webhooks: not built.
 - Overlay port 3737 is fixed (`electron/main.cjs`, `src-tauri/src/lib.rs`, `bridge.ts`).
 - Tauri build: never run on Windows from the build environment (Linux WebKitGTK only; its RAM there is higher than Electron's, so it says nothing about WebView2). Raid window login popups, trigger sounds via the asset protocol and log search are untested in Tauri. Electron and Tauri keep separate settings after the one-time copy.
 - Nothing was tested against live Twitch/Kick/YouTube/OBS from the build environment; demo + unit tests only.
