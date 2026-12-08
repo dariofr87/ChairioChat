@@ -158,8 +158,20 @@ describe('say hello', () => {
       parseLine(`@login=${login};display-name=${login};msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=3 :tmi.twitch.tv USERNOTICE #hellochan :hi`);
     addUsernotice(streak('newbie'));
     addUsernotice(streak('newbie'));
-    const got = useChat.getState().messages.filter((m) => m.login === 'newbie').map((m) => m.hello);
+    const got = useChat.getState().messages.filter((m) => m.login === 'newbie' && m.kind === 'msg').map((m) => m.hello);
     expect(got).toEqual([true, false]);
+  });
+
+  it('a watch streak always adds an events line; a chat line only when they wrote something', () => {
+    useChat.setState({ messages: [] });
+    addUsernotice(parseLine(`@login=quiet;display-name=Quiet;msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=5 :tmi.twitch.tv USERNOTICE #hellochan`));
+    addUsernotice(parseLine(`@login=loud;display-name=Loud;msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=9 :tmi.twitch.tv USERNOTICE #hellochan :lets go`));
+    const got = useChat.getState().messages.map((m) => [m.kind, m.icon ?? m.streak, m.text]);
+    expect(got).toEqual([
+      ['alert', 'streak', 'Quiet is on a 5-stream watch streak'],
+      ['alert', 'streak', 'Loud is on a 9-stream watch streak'],
+      ['msg', 9, 'lets go'],
+    ]);
   });
 });
 

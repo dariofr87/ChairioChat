@@ -61,6 +61,9 @@ export function startDemo(onLine: (line: string) => void) {
         user_name: 'sp1cy_tom', user_login: 'sp1cy_tom', message_id: `demo-held-${n}`, reason: 'automod',
         automod: { category: 'swearing', level: 3 }, message: { text: 'this game is f***ing rigged lol' },
       });
+    if (n === 8) emit('channel.shoutout.receive', { from_broadcaster_user_name: 'NeonBadger', from_broadcaster_user_login: 'neonbadger', viewer_count: 42 });
+    // Watch streak shared without a message: events line only.
+    if (n === 12) return onLine(`@color=#2E8B57;display-name=quietkoala;login=quietkoala;msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=3;system-msg=quietkoala\\swatched\\s3\\sconsecutive\\sstreams\\sand\\ssparked\\sa\\swatch\\sstreak!;id=demo-${n};tmi-sent-ts=${Date.now()} :tmi.twitch.tv USERNOTICE #demo`);
     if (n === 6) emit('channel.update', { title: 'Demo stream: chill games and chat', category_name: 'Just Chatting' }); // title changed on the Twitch dashboard
     if (n === 3) emit('channel.suspicious_user.update', { user_login: 'lurkingotter', user_name: 'lurkingotter', low_trust_status: 'active_monitoring', types: ['manually_added'] });
     if (n % 41 === 0)

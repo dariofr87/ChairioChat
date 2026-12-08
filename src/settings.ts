@@ -34,6 +34,8 @@ export const FIELDS = [
   { key: 'alertSubs', label: 'Subs and gifted subs', def: true, section: 'Alerts in chat' },
   { key: 'alertBits', label: 'Bits', def: true, section: 'Alerts in chat' },
   { key: 'alertRaids', label: 'Raids', def: true, section: 'Alerts in chat' },
+  { key: 'alertShoutouts', label: 'Shoutouts (given and received)', def: true, section: 'Alerts in chat' },
+  { key: 'alertStreaks', label: 'Watch streaks', def: true, section: 'Alerts in chat' },
   { key: 'alertRedeems', label: 'Channel point redemptions', def: true, section: 'Alerts in chat' },
   { key: 'alertDonations', label: 'Donations', def: true, section: 'Alerts in chat' },
   // Chat highlight colors: key hlX styles .hl-x and its chip through --hl-x (applied in App.tsx).
@@ -55,6 +57,8 @@ export const FIELDS = [
   { key: 'evDonation', label: 'Donations', def: '#facc15', section: 'Event colors', color: true },
   { key: 'evPoll', label: 'Polls', def: '#22d3ee', section: 'Event colors', color: true },
   { key: 'evPrediction', label: 'Predictions', def: '#a78bfa', section: 'Event colors', color: true },
+  { key: 'evShoutout', label: 'Shoutouts', def: '#38bdf8', section: 'Event colors', color: true },
+  { key: 'evStreak', label: 'Watch streaks', def: '#f97316', section: 'Event colors', color: true },
   { key: 'evRedeem', label: 'Channel point redemptions', def: '#58a6ff', section: 'Event colors', color: true },
   { key: 'evBan', label: 'Bans', def: '#ef4444', section: 'Event colors', color: true },
   { key: 'evTimeout', label: 'Timeouts', def: '#ef4444', section: 'Event colors', color: true },

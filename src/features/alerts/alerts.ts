@@ -1,4 +1,4 @@
-// Stream alerts as chat lines. Subs/gifts/raids come from IRC (any channel); follows/redeems/ads from EventSub.
+// Stream alerts as chat lines. Subs/gifts/raids/watch streaks come from IRC (any channel); follows/redeems/ads/shoutouts from EventSub.
 import type { IrcMsg } from '../../twitch/irc';
 import { on } from '../../twitch/events';
 import { useSettings, type Settings } from '../../settings';
@@ -78,11 +78,23 @@ function fireUsernotice(m: IrcMsg) {
   } else if (id === 'raid') fire('raid', { user, login, amount: num('msg-param-viewerCount'), raiders: num('msg-param-viewerCount') });
 }
 
+/** Watch streak -> events line ("X is on a 7-stream watch streak"), shown whether or not they wrote a message. */
+export function streakAlert(m: IrcMsg): Alert | null {
+  const s = watchStreak(m);
+  if (!s) return null;
+  const name = s.name!;
+  return { icon: 'streak', text: `${name} is on a ${s.streak}-stream watch streak`, names: [{ name, color: s.color }], login: s.login, name, badges: s.badges };
+}
+
 export function addUsernotice(m: IrcMsg) {
   fireUsernotice(m);
   const streak = watchStreak(m);
-  // A watch streak counts as the user's first message today when it is (so it shows in the Say hello box).
-  if (streak) return useChat.getState().add({ ...streak, hello: isFirstToday(m.params[0], streak.login!) });
+  if (streak) {
+    if (useSettings.getState().alertStreaks) useChat.getState().add({ kind: 'alert', ...streakAlert(m)! });
+    // Their message (if any) goes to chat with a 🔥 chip; it counts as their first message today (Say hello box).
+    if (streak.text.trim()) useChat.getState().add({ ...streak, hello: isFirstToday(m.params[0], streak.login!) });
+    return;
+  }
   const a = usernoticeToAlert(m, useSettings.getState());
   if (!a) return;
   const lineId = crypto.randomUUID();
@@ -121,4 +133,22 @@ on('channel.ad_break.begin', '1', 'broadcaster', (ev) => {
   useStats.setState({ adRun: { start, end: start + ev.duration_seconds * 1000 } });
   fire('ad', { user: '', amount: ev.duration_seconds, seconds: ev.duration_seconds });
   alert(`Ad break started: ${ev.duration_seconds}s${ev.is_automatic ? ' (automatic)' : ''}`, 'ad');
+});
+
+// Shoutouts (needs moderator:manage:shoutouts, which login already asks for): given by you or a mod, and received.
+on('channel.shoutout.create', '1', 'mod', async (ev) => {
+  if (!useSettings.getState().alertShoutouts) return;
+  const [mc, tc] = await Promise.all([colorOf(ev.moderator_user_login, ev.moderator_user_id), colorOf(ev.to_broadcaster_user_login, ev.to_broadcaster_user_id)]);
+  useChat.getState().add({
+    kind: 'alert', icon: 'shoutout', text: `${ev.moderator_user_name} gave a shoutout to ${ev.to_broadcaster_user_name}`,
+    names: [{ name: ev.moderator_user_name, color: mc }, { name: ev.to_broadcaster_user_name, color: tc }],
+  });
+});
+on('channel.shoutout.receive', '1', 'mod', async (ev) => {
+  if (!useSettings.getState().alertShoutouts) return;
+  const color = await colorOf(ev.from_broadcaster_user_login, ev.from_broadcaster_user_id);
+  useChat.getState().add({
+    kind: 'alert', icon: 'shoutout', text: `${ev.from_broadcaster_user_name} shouted you out to ${ev.viewer_count} viewers`,
+    names: [{ name: ev.from_broadcaster_user_name, color }],
+  });
 });

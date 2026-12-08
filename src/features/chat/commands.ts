@@ -1,6 +1,7 @@
 // Composer input: plain text is sent via Helix, /commands run moderation calls. Mod buttons reuse these.
 import { modEvent } from './modlog';
 import { helix, userId } from '../../twitch/helix';
+import { emit } from '../../twitch/events';
 import { useSession } from '../../session';
 import { useChat } from './store';
 import { ircSend } from './connection';
@@ -62,7 +63,7 @@ async function command([cmd, arg, ...rest]: string[]) {
     else if (cmd === 'clear') chat.deleteAll();
     else if (cmd === 'raid') await startRaid({ login: arg, name: arg });
     else if (cmd === 'unraid') await cancelRaid();
-    else if (cmd === 'shoutout') chat.notice(`Shoutout sent to ${arg} (demo)`, 'mod');
+    else if (cmd === 'shoutout') emit('channel.shoutout.create', { moderator_user_name: 'you', moderator_user_login: 'you', to_broadcaster_user_name: arg, to_broadcaster_user_login: arg.toLowerCase() });
     else if (ROLES[cmd]) (need(), chat.notice(`${arg} ${ROLES[cmd].done} (demo)`, 'mod'));
     else chat.notice(`/${cmd} does nothing in demo mode.`);
     return;
@@ -99,7 +100,7 @@ async function command([cmd, arg, ...rest]: string[]) {
     case 'shoutout':
       need();
       await helix(`/chat/shoutouts?from_broadcaster_id=${roomId}&to_broadcaster_id=${await userId(arg)}&moderator_id=${auth.userId}`, { method: 'POST' });
-      chat.notice(`Shoutout sent to ${arg}.`, 'mod');
+      if (!useSession.getState().liveEvents.includes('channel.shoutout.create')) chat.notice(`Shoutout sent to ${arg}.`, 'mod'); // EventSub reports it otherwise
       return;
     case 'raid':
       need();

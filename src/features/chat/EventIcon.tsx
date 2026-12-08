@@ -2,7 +2,7 @@
 import { badgeMap } from './emotes';
 import type { ChatMsg } from './store';
 
-export type IconName = 'poll' | 'prediction' | 'automod' | 'bits' | 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod' | 'warn';
+export type IconName = 'poll' | 'prediction' | 'automod' | 'bits' | 'follow' | 'raid' | 'sub' | 'prime' | 'gift' | 'redeem' | 'ad' | 'donation' | 'ban' | 'timeout' | 'unban' | 'mod' | 'warn' | 'shoutout' | 'streak';
 
 const PATHS: Record<IconName, string> = {
   poll: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
@@ -22,6 +22,8 @@ const PATHS: Record<IconName, string> = {
   unban: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM8 12l3 3 5-6',
   mod: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   warn: 'M12 3 2 20h20zM12 10v4M12 17h0',
+  shoutout: 'M3 10v4h4l7 5V5L7 10zM17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11',
+  streak: 'M12 22c4 0 7-3 7-7 0-4-3-6-4-10-1 2-2 3-3 3 0-2-1-4-3-6 0 4-4 7-4 13 0 4 3 7 7 7z',
 };
 
 export function EventIcon({ m }: { m: ChatMsg }) {
