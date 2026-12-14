@@ -60,7 +60,7 @@ export function startDemo(onLine: (line: string) => void) {
     // A demo race runs (iracing.ts): chatters bet while bets are open, and check their cRating now and then.
     if (useCRating.getState().round?.state === 'open' && n % 3 === 1) {
       const [who, c, b] = USERS[(n / 3) % USERS.length | 0];
-      return onLine(`@badges=${b};color=${c};display-name=${who};id=demo-${n};tmi-sent-ts=${Date.now()} :${who.toLowerCase()}!${who.toLowerCase()}@tmi.twitch.tv PRIVMSG #demo :!bet ${pick(['p1', 'p2-3', 'p4-5', 'p6-10', 'podium', 'under', 'over'])} ${pick(['25', '40', '60', 'all'])}`);
+      return onLine(`@badges=${b};color=${c};display-name=${who};id=demo-${n};tmi-sent-ts=${Date.now()} :${who.toLowerCase()}!${who.toLowerCase()}@tmi.twitch.tv PRIVMSG #demo :!bet ${pick(['win', 'top5', 'top10', 'top10', 'top20', 'dnf', 'under', 'over'])} ${pick(['25', '40', '60', 'all'])}`);
     }
     if (n % 37 === 0)
       return emit('automod.message.hold', {

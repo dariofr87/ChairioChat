@@ -19,7 +19,7 @@ export type Sim = {
   out: boolean; // retired / disconnected per iRacing's results
   outReason: string;
   finished: boolean;
-  field: Entrant[]; // your class: iRating + grid slot (0 = unknown), for bet odds
+  field: Entrant[]; // your class: iRating, grid slot, live class position (0 = unknown), for bet odds
 };
 
 const EMPTY: Sim = { source: 'none', connected: false, key: '', sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, field: [] };
@@ -29,13 +29,13 @@ type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
 const shellRead = (): Read | undefined => (globalThis as any).window?.chairiochat?.irsdk;
 export const iracingAvailable = () => !!shellRead();
 
-/** Your class with grid slots: qualifying order, else the live class position (filled once cars are placed). */
+/** Your class with grid slots (qualifying order, else the live class position) and the live class position (`now`). */
 export function classField(info: SessionInfo, me: number, live: number[]): Entrant[] {
   const mine = info.drivers.find((d) => d.idx === me);
   const cls = info.drivers.filter((d) => !mine || d.classId === mine.classId);
   const q = info.qualify.filter((i) => cls.some((d) => d.idx === i));
   const slot = (idx: number) => (q.length ? (q.indexOf(idx) + 1 || q.length + 1) : live[idx] || 0);
-  return cls.map((d) => ({ ir: d.irating, start: slot(d.idx), ...(d.idx === me && { me: true }) }));
+  return cls.map((d) => ({ ir: d.irating, start: slot(d.idx), now: live[d.idx] || 0, ...(d.idx === me && { me: true }) }));
 }
 
 /** Leader's and our lap count when the flag first came out, per race. */
@@ -130,6 +130,17 @@ function demoField(): Entrant[] {
   return irs.map((ir, i) => ({ ir, start: i + 1, ...(i === start - 1 && { me: true }) }));
 }
 
+/** Demo: rivals keep their grid order around your live position. */
+function liveOrder(field: Entrant[], pos: number): Entrant[] {
+  if (!pos) return field.map((e) => ({ ...e, now: 0 }));
+  let k = 0;
+  return [...field].sort((a, b) => a.start - b.start).map((e) => {
+    if (e.me) return { ...e, now: pos };
+    if (++k === pos) k++;
+    return { ...e, now: k };
+  });
+}
+
 /** Demo: gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down 30s, next race. */
 function demoRace() {
   let race = 0;
@@ -145,7 +156,7 @@ function demoRace() {
     if (state === STATE.racing && Math.random() < 0.04) inc += 2;
     useIracing.setState({
       source: 'demo', connected: true, key: `demo:${race}`, sessionType: 'Race', state: state === STATE.cooldown && t < 110 ? STATE.checkered : state,
-      driver: 'You', position: pos, fieldSize: 16, incidents: inc, lap: Math.min(lap, 6), out: false, outReason: '', finished: lap >= 6, field,
+      driver: 'You', position: pos, fieldSize: 16, incidents: inc, lap: Math.min(lap, 6), out: false, outReason: '', finished: lap >= 6, field: liveOrder(field, state >= STATE.racing ? pos : 0),
     });
     t++;
   }, 1000);

@@ -21,8 +21,10 @@ export type Config = {
   maxBet: number; // per market per race: caps how much one viewer can move
   margin: number; // house edge in %: odds pay (100 − margin)% of the fair price, so on average bets remove cR
   maxOdds: number; // longest odds offered
+  closeAfter: number; // minutes after the green flag that bets stay open (odds follow your live position meanwhile)
+  lateCut: number; // % the odds are cut by when bets close, growing from 0 at the green
   incidentLine: number; // incidents "under" = fewer than this
-  autoRounds: boolean; // open at gridding, lock at green, settle at the flag
+  autoRounds: boolean; // open at gridding, close closeAfter min after the green, settle at the flag
   iracing: boolean;
   confirmBets: boolean;
   ignore: string; // bots that never earn
@@ -31,7 +33,7 @@ export type Config = {
 
 export const DEFAULT_CONFIG: Config = {
   enabled: true, start: 100, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 300, gift: 150,
-  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, incidentLine: 4, autoRounds: true, iracing: true, confirmBets: true,
+  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, incidentLine: 4, autoRounds: true, iracing: true, confirmBets: true,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
   cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
 };

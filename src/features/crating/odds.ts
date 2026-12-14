@@ -1,18 +1,26 @@
-// Fixed race odds, set when bets open. Your finish is simulated against every rival in your class: pace from iRating
-// (1200 more = beats them 10 times out of 11) plus a head start per grid slot, so starting last in a weak field still
-// makes a good result likely. DNF and incident chances come from your last races. Odds = (1 − margin) /
-// chance, rounded down and capped; picks that are near certain or impossible are closed.
-export type Entrant = { ir: number; start: number; me?: boolean }; // start 0 = unknown
-export type RaceRecord = { at: number; pos: number; field: number; start: number; inc: number; dnf: boolean };
-export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; over: number };
-export type Priced = { odds: Record<string, number>; chance: Record<string, number>; info: OddsInfo };
+// Fixed race odds. Your finish is simulated against every rival in your class: pace from iRating (1200 more = beats
+// them 10 times out of 11), a head start per grid slot (in the race: per place of the live order), and your "form",
+// learned from how your past finishes compared with what this model expected. DNF from your last races, incidents as a
+// Poisson count from your average. Odds = (1 − margin) / chance, capped; once the race is on they are cut more the
+// longer it has run (lateCut), so late bets with more information pay less. Picks that are near certain, impossible,
+// or need a bigger field are closed.
+export type Entrant = { ir: number; start: number; now?: number; me?: boolean }; // start/now 0 = unknown
+export type RaceRecord = { at: number; pos: number; field: number; start: number; inc: number; dnf: boolean; z?: number };
+export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; over: number; form: number; pos?: number; minutes?: number };
+export type Priced = { odds: Record<string, number>; chance: Record<string, number>; info: OddsInfo; dist: number[] };
+export type Live = { minutes: number; incidents: number }; // since the green flag
+export type PriceConfig = { margin: number; maxOdds: number; lateCut: number; closeAfter: number };
 
 const K = 1600 / Math.LN2;
 const IR_PACE = 1.888 / 1200; // race pace per iRating: 1200 more = beats them 10 times out of 11
 const GRID_EDGE = 0.1; // pace-equivalent head start per grid slot
 const RIVAL_DNF = 0.06; // a rival who retires ends up behind you
+const FORM_PRIOR = 5; // races of "as expected" the learned form starts from
 const RUNS = 20000;
 const MIN_ODDS = 1.05;
+
+/** Finish picks: [code, from, to]. topX needs at least X cars in your class. */
+export const BUCKETS: [string, number, number][] = [['win', 1, 1], ['top5', 2, 5], ['top10', 6, 10], ['top20', 11, 20], ['top30', 21, 30]];
 
 /** iRacing's strength of field. */
 export const sof = (irs: number[]) => (irs.length ? Math.round(K * Math.log(irs.length / irs.reduce((a, r) => a + Math.exp(-r / K), 0))) : 0);
@@ -28,13 +36,14 @@ function rng(seed: number) {
 }
 
 /** Chance of each class finishing position (index 0 = P1), given you finish: every run, each driver gets a random
- * day (normal noise) on top of iRating pace and grid slot; rivals can retire. */
-export function positions(me: Entrant, rivals: Entrant[]): number[] {
-  const rand = rng(rivals.length * 7919 + Math.round(me.ir) * 31 + me.start);
+ * day (normal noise) on top of iRating pace and slot (`now` once racing, else `start`); rivals can retire. */
+export function positions(me: Entrant, rivals: Entrant[], form = 0): number[] {
+  const slot = (e: Entrant) => e.now || e.start;
+  const rand = rng(rivals.length * 7919 + Math.round(me.ir) * 31 + slot(me) + Math.round(form * 1000));
   const normal = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
   const n = rivals.length + 1;
-  const pace = (e: Entrant) => e.ir * IR_PACE - (e.start ? (e.start - 1) * GRID_EDGE : ((n - 1) / 2) * GRID_EDGE);
-  const mine = pace(me);
+  const pace = (e: Entrant) => e.ir * IR_PACE - (slot(e) ? (slot(e) - 1) * GRID_EDGE : ((n - 1) / 2) * GRID_EDGE);
+  const mine = pace(me) + form;
   const theirs = rivals.map(pace);
   const count = new Array(n).fill(0);
   for (let r = 0; r < RUNS; r++) {
@@ -46,30 +55,78 @@ export function positions(me: Entrant, rivals: Entrant[]): number[] {
   return count.map((c) => c / RUNS);
 }
 
-const BUCKETS: [string, number, number][] = [['p1', 1, 1], ['p2-3', 2, 3], ['p4-5', 4, 5], ['p6-10', 6, 10], ['p11+', 11, Infinity]];
+/** Inverse of the standard normal distribution (Acklam's approximation). */
+function probit(p: number) {
+  const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924];
+  const b = [-54.4760987982241, 161.585836858041, -155.698979859887, 66.8013118877197, -13.2806815528857];
+  const c = [-0.00778489400243029, -0.322396458041136, -2.40075827716184, -2.54973253934373, 4.37466414146497, 2.93816398269878];
+  const d = [0.00778469570904146, 0.32246712907004, 2.445134137143, 3.75440866190742];
+  const tail = (q: number) => (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  if (p < 0.02425) return tail(Math.sqrt(-2 * Math.log(p)));
+  if (p > 1 - 0.02425) return -tail(Math.sqrt(-2 * Math.log(1 - p)));
+  const q = p - 0.5;
+  const r = q * q;
+  return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+
+/** How a finish compared with the expected spread `dist` (from bets opening): negative = better than expected. */
+export function surprise(dist: number[], pos: number): number | undefined {
+  if (!dist.length || pos < 1) return undefined;
+  const k = Math.min(pos, dist.length) - 1;
+  const q = dist.slice(0, k).reduce((a, b) => a + b, 0) + dist[k] / 2;
+  return probit(Math.min(0.98, Math.max(0.02, q)));
+}
+
+/** Learned pace adjustment: positive = you beat the model's expectations. Starts at 0 and needs a few races to move. */
+export const formOf = (history: RaceRecord[]) => {
+  const z = history.slice(-20).filter((r) => !r.dnf && r.z !== undefined).map((r) => r.z!);
+  return -z.reduce((a, b) => a + b, 0) / (z.length + FORM_PRIOR);
+};
+
+/** P(at least n) for a Poisson count with mean m. */
+const atLeast = (n: number, m: number) => {
+  if (n <= 0) return 1;
+  let term = Math.exp(-m);
+  let below = term;
+  for (let k = 1; k < n; k++) below += term *= m / k;
+  return Math.max(0, 1 - below);
+};
 
 /** Rounds odds down: 0.05 steps under 2, 0.1 under 10, whole numbers above. */
 const tidy = (o: number) => (o < 2 ? Math.floor(o * 20) / 20 : o < 10 ? Math.floor(o * 10) / 10 : Math.floor(o));
 
-export function price(field: Entrant[], history: RaceRecord[], line: number, cfg: { margin: number; maxOdds: number }): Priced {
+export function price(field: Entrant[], history: RaceRecord[], line: number, cfg: PriceConfig, live?: Live): Priced {
   const known = field.filter((e) => e.ir > 0);
   const avg = known.length ? known.reduce((a, e) => a + e.ir, 0) / known.length : 1500;
-  const all = (field.length > 1 ? field : ([{ ir: avg, start: 0, me: true }, ...Array.from({ length: 15 }, () => ({ ir: avg, start: 0 }))] as Entrant[])).map((e) => ({ ...e, ir: e.ir > 0 ? e.ir : avg }));
+  const all = (field.length > 1 ? field : ([{ ir: avg, start: 0, me: true }, ...Array.from({ length: 15 }, () => ({ ir: avg, start: 0 }))] as Entrant[])).map((e) => ({
+    ...e,
+    ir: e.ir > 0 ? e.ir : avg,
+    now: live ? e.now : undefined, // grid before the green, live order after
+  }));
   const me = all.find((e) => e.me) ?? all[0];
   const rivals = all.filter((e) => e !== me);
   const recent = history.slice(-20);
-  // Laplace-style priors: no history = 8% DNF, 50/50 incidents.
+  const form = formOf(history);
+  // No history: 8% DNF, and an incident average that makes the line 50/50.
   const dnf = (recent.filter((r) => r.dnf).length + 0.5) / (recent.length + 6);
-  const over = (recent.filter((r) => !r.dnf && r.inc >= line).length + 1) / (recent.filter((r) => !r.dnf).length + 2);
-  const pos = positions(me, rivals);
+  const finished = recent.filter((r) => !r.dnf);
+  const mean = (finished.reduce((a, r) => a + r.inc, 0) + 2 * Math.max(0.5, line - 0.33)) / (finished.length + 2);
+  const over = atLeast(line - (live?.incidents ?? 0), mean);
+  const dist = positions(me, rivals, form);
   const chance: Record<string, number> = { dnf, under: 1 - over, over };
-  for (const [code, a, b] of BUCKETS) chance[code] = (1 - dnf) * pos.slice(a - 1, Math.min(b, pos.length)).reduce((x, y) => x + y, 0);
+  for (const [code, a, b] of BUCKETS) chance[code] = all.length >= Math.max(2, b === a ? 2 : b) ? (1 - dnf) * dist.slice(a - 1, Math.min(b, dist.length)).reduce((x, y) => x + y, 0) : 0;
+  const cut = live ? (cfg.lateCut / 100) * Math.min(1, live.minutes / Math.max(0.1, cfg.closeAfter)) : 0;
   const odds: Record<string, number> = {};
   for (const [code, p] of Object.entries(chance)) {
-    const o = tidy(Math.min(cfg.maxOdds, (1 - cfg.margin / 100) / p));
+    const o = tidy(Math.min(cfg.maxOdds, (1 - cfg.margin / 100) / p) * (1 - cut));
     odds[code] = p < 0.002 || !(o >= MIN_ODDS) ? 0 : o;
   }
-  return { odds, chance, info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, over } };
+  return {
+    odds,
+    chance,
+    dist,
+    info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, over, form, ...(live && { pos: me.now || undefined, minutes: live.minutes }) },
+  };
 }
 
 export const oddsText = (o: number) => (o ? `×${o}` : 'closed');

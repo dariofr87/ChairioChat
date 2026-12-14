@@ -5,7 +5,7 @@ import { Panel } from '../../Panel';
 import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
 import { markets, pools, finishOutcome, incidentOutcome, type Market } from './bets';
 import { startRound, lockNow, settleNow, voidNow, repriceNow, gridLine } from './run';
-import { oddsText } from './odds';
+import { oddsText, formOf } from './odds';
 import { useIracing, iracingAvailable } from '../iracing/iracing';
 import { STATE_NAMES } from '../iracing/irsdk';
 import { useSession } from '../../session';
@@ -70,7 +70,8 @@ function RaceBets() {
             {new Set(round.bets.map((b) => b.login)).size} viewers
             {gridLine() && <><br /><small className="muted">{gridLine()}</small></>}
           </p>
-          {round.state === 'open' && (
+          {round.state === 'open' && round.green && <CloseCountdown green={round.green} />}
+          {round.state === 'open' && !round.green && (
             <div className="row-buttons">
               <label>
                 Your grid slot
@@ -106,6 +107,7 @@ function RaceBets() {
             )}
             <button onClick={() => confirm('Refund every bet in this round?') && voidNow('cancelled')}>Void & refund</button>
           </div>
+          {round.state === 'open' && !round.green && config.autoRounds && <small className="muted">Stays open until {config.closeAfter} min after the green flag; odds follow your live position meanwhile.</small>}
           {round.state === 'locked' && config.autoRounds && <small className="muted">Settles by itself when you take the flag or retire.</small>}
         </>
       )}
@@ -116,6 +118,19 @@ function RaceBets() {
       )}
     </fieldset>
   );
+}
+
+/** "Bets close in 3:12" after the green flag. */
+function CloseCountdown({ green }: { green: number }) {
+  const close = useCRating((s) => s.config.closeAfter);
+  const demo = useIracing((s) => s.source === 'demo');
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, green + close * (demo ? 6_000 : 60_000) - Date.now()) / 1000;
+  return <small>Race on · bets close in {Math.floor(left / 60)}:{String(Math.floor(left % 60)).padStart(2, '0')}{demo && ' (demo: 10× fast)'}</small>;
 }
 
 function Leaderboard() {
@@ -193,12 +208,15 @@ const NUMS: [keyof Config, string][] = [
   ['maxBet', 'Maximum bet per pick per race'],
   ['margin', 'House margin (%; odds pay this much under fair)'],
   ['maxOdds', 'Longest odds offered (×)'],
+  ['closeAfter', 'Bets close (minutes after the green flag)'],
+  ['lateCut', 'Odds cut by the time bets close (%)'],
   ['incidentLine', 'Incident line (under = fewer than)'],
 ];
 
 function Settings() {
   const config = useCRating((s) => s.config);
   const races = useCRating((s) => s.races.length);
+  const form = formOf(useCRating((s) => s.races));
   return (
     <details>
       <summary>Earning & betting settings</summary>
@@ -210,11 +228,11 @@ function Settings() {
           </label>
         ))}
         <small className="muted">
-          Odds are fixed when bets open: your grid slot and iRating against your class, DNF and incident chances from your last 20 races ({races} saved). Each pick pays its fair price minus the margin, so on average bets remove cR.{' '}
+          Odds: your grid slot (live position once the race is on) and iRating against your class, plus your form, learned from how your finishes compared with the odds. DNF and incident chances from your last 20 races ({races} saved{races ? `; form ${form >= 0 ? '+' : ''}${form.toFixed(2)}` : ''}). After the green they are cut a little more every second until bets close. Each pick pays its fair price minus the margin, so on average bets remove cR.{' '}
           {races > 0 && <button className="link" onClick={() => confirm('Forget your saved race results?') && useCRating.setState({ races: [] })}>Forget</button>}
         </small>
         <label className="switch-row"><input type="checkbox" checked={config.iracing} onChange={(e) => setConfig({ iracing: e.target.checked })} /> Read iRacing (same PC)</label>
-        <label className="switch-row"><input type="checkbox" checked={config.autoRounds} onChange={(e) => setConfig({ autoRounds: e.target.checked })} /> Open at gridding, lock at green, settle at the flag</label>
+        <label className="switch-row"><input type="checkbox" checked={config.autoRounds} onChange={(e) => setConfig({ autoRounds: e.target.checked })} /> Open at gridding, close after the green, settle at the flag</label>
         <label className="switch-row"><input type="checkbox" checked={config.confirmBets} onChange={(e) => setConfig({ confirmBets: e.target.checked })} /> Reply to every bet in chat</label>
         <label>Never earn (bots, comma separated)<input value={config.ignore} onChange={(e) => setConfig({ ignore: e.target.value })} /></label>
         <small className="muted">Commands (without !)</small>

@@ -7,16 +7,20 @@ import type { OddsInfo } from './odds';
 export type Outcome = { code: string; label: string };
 export type Market = { id: 'finish' | 'incidents'; title: string; outcomes: Outcome[] };
 export type Bet = { login: string; name: string; market: Market['id']; outcome: string; amount: number; odds: number };
-export type Round = { key: string; state: 'open' | 'locked'; opened: number; locked?: number; line: number; bets: Bet[]; odds: Record<string, number>; info?: OddsInfo };
+export type Round = {
+  key: string; state: 'open' | 'locked'; opened: number; locked?: number; line: number; bets: Bet[]; odds: Record<string, number>; info?: OddsInfo;
+  green?: number; // when the race went green (bets stay open closeAfter minutes past it)
+  dist?: number[]; // expected finish spread when bets opened, to learn your form from the result
+};
 export type Winner = { login: string; name: string; market: Market['id']; amount: number; payout: number };
 export type Settled = { at: number; result: Partial<Record<Market['id'], string>>; text: string; winners: Winner[]; burned: number; minted: number; voided?: boolean };
 
 export const FINISH: Outcome[] = [
-  { code: 'p1', label: 'Win' },
-  { code: 'p2-3', label: 'P2–P3' },
-  { code: 'p4-5', label: 'P4–P5' },
-  { code: 'p6-10', label: 'P6–P10' },
-  { code: 'p11+', label: 'P11 or worse' },
+  { code: 'win', label: 'Win' },
+  { code: 'top5', label: 'P2–P5' },
+  { code: 'top10', label: 'P6–P10' },
+  { code: 'top20', label: 'P11–P20' },
+  { code: 'top30', label: 'P21–P30' },
   { code: 'dnf', label: 'Does not finish' },
 ];
 export const markets = (line: number): Market[] => [
@@ -24,11 +28,15 @@ export const markets = (line: number): Market[] => [
   { id: 'incidents', title: `Incidents (line ${line}x)`, outcomes: [{ code: 'under', label: `Under ${line}x` }, { code: 'over', label: `${line}x or more` }] },
 ];
 
+/** The winning finish pick; P31 or worse wins no finish pick ('p31+'). */
 export const finishOutcome = (position: number, out: boolean) =>
-  out || position < 1 ? 'dnf' : position === 1 ? 'p1' : position <= 3 ? 'p2-3' : position <= 5 ? 'p4-5' : position <= 10 ? 'p6-10' : 'p11+';
+  out || position < 1 ? 'dnf' : position === 1 ? 'win' : position <= 5 ? 'top5' : position <= 10 ? 'top10' : position <= 20 ? 'top20' : position <= 30 ? 'top30' : 'p31+';
 export const incidentOutcome = (incidents: number, line: number) => (incidents < line ? 'under' : 'over');
 
-const ALIASES: Record<string, string> = { win: 'p1', p1: 'p1', podium: 'p2-3', 'p2-3': 'p2-3', 'p4-5': 'p4-5', 'p6-10': 'p6-10', 'p11+': 'p11+', p11: 'p11+', dnf: 'dnf', under: 'under', over: 'over' };
+const ALIASES: Record<string, string> = {
+  win: 'win', p1: 'win', top5: 'top5', t5: 'top5', top10: 'top10', t10: 'top10', top20: 'top20', t20: 'top20', top30: 'top30', t30: 'top30',
+  dnf: 'dnf', under: 'under', over: 'over',
+};
 export const marketOf = (code: string): Market['id'] | undefined =>
   FINISH.some((o) => o.code === code) ? 'finish' : code === 'under' || code === 'over' ? 'incidents' : undefined;
 
@@ -43,19 +51,19 @@ export function payouts(bets: Bet[], winning: string | undefined) {
 
 const st = () => useCRating.getState();
 
-export function openRound(key: string, odds: Record<string, number>, info?: OddsInfo) {
+export function openRound(key: string, odds: Record<string, number>, info?: OddsInfo, dist?: number[]) {
   const { round, config } = st();
   if (round) return null;
-  const r: Round = { key, state: 'open', opened: Date.now(), line: config.incidentLine, bets: [], odds, info };
+  const r: Round = { key, state: 'open', opened: Date.now(), line: config.incidentLine, bets: [], odds, info, dist };
   useCRating.setState({ round: r });
   return r;
 }
 
-/** New odds while bets are open (e.g. corrected grid slot). Bets already placed keep theirs. */
-export function repriceRound(odds: Record<string, number>, info?: OddsInfo) {
+/** New odds while bets are open (corrected grid slot, live position). Bets already placed keep theirs. */
+export function repriceRound(odds: Record<string, number>, info?: OddsInfo, extra: Partial<Round> = {}) {
   const { round } = st();
   if (round?.state !== 'open') return null;
-  const r = { ...round, odds, info };
+  const r = { ...round, odds, info, ...extra };
   useCRating.setState({ round: r });
   return r;
 }
@@ -77,7 +85,7 @@ export function placeBet(login: string, name: string, code: string, amountArg: s
   if (!market) return { ok: false, text: `unknown pick "${code}". Finish: ${FINISH.map((o) => o.code).join(' ')} · Incidents: under over` };
   if (login.toLowerCase() === broadcaster.toLowerCase()) return { ok: false, text: "the driver can't bet on their own race." };
   const odds = round.odds?.[c] ?? 0;
-  if (!odds) return { ok: false, text: `${c} is closed for this race (near certain or impossible).` };
+  if (!odds) return { ok: false, text: `${c} is closed for this race (field too small, or near certain or impossible).` };
   viewer(login, name);
   const prev = round.bets.find((b) => b.login === login.toLowerCase() && b.market === market);
   const available = balance(login) + (prev?.amount ?? 0);

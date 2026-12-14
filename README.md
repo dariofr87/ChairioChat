@@ -49,13 +49,15 @@ cRating (ChairioRating) is your channel's own points, run by ChairioChat in your
 - **Spending:** add rewards in the panel. Viewers type `!rewards` and `!redeem <name> [message]`. A redeem shows in the events column and runs your Channel point redemption triggers (set the trigger's filter to the reward name), so it can play sounds or switch OBS scenes.
 - **Commands:** `!cr` (balance and rank, or `!cr name`), `!crtop`, `!bet`, `!odds`, `!rewards`, `!redeem`. Mods can use `!cr add|remove <user> <amount>`. You can rename the commands in the panel, which helps if StreamElements already uses `!bet` or `!redeem`.
 - **Race bets** (iRacing on the same Windows PC as ChairioChat):
-  - Bets open by themselves when you grid up for a race, lock at the green flag, and pay out a few seconds after you take the checkered flag (or retire).
-  - Picks: finish (class position) `p1`, `p2-3`, `p4-5`, `p6-10`, `p11+`, `dnf`; incidents `under`/`over` a line (default 4x). For example `!bet p2-3 100` or `!bet under all`.
+  - Bets open by themselves when you grid up for a race and stay open until **5 minutes after the green flag** (gridding and pace laps don't count). They pay out a few seconds after you take the checkered flag (or retire). Bets also close early if you finish or retire inside those 5 minutes.
+  - Picks: finish (class position) `win`, `top5` (P2–P5), `top10` (P6–P10), `top20` (P11–P20), `top30` (P21–P30), `dnf`; incidents `under`/`over` a line (default 4x). For example `!bet top5 100` or `!bet under all`. A `topX` pick needs at least X cars in your class. P31 or worse wins no finish pick.
   - One bet per market; betting again replaces it. You can't bet on your own race.
-  - **Fixed odds**, set when bets open and posted in chat (`!odds` repeats them), e.g. `Start P14/20 · SOF 1,450 · you 2,100 · p1 ×10 · p2-3 ×5.6 …`. A bet pays stake × the odds it was placed at; losing stakes are removed.
+  - **Fixed odds**, posted in chat when bets open (`!odds` shows the current ones), e.g. `Start P14/20 · SOF 1,450 · you 2,100 · win ×10 · top5 ×2.9 …`. A bet pays stake × the odds it was placed at; losing stakes are removed.
     - Finish odds come from a simulation of the race against every car in your class: your grid slot and your iRating against each rival's. Starting last in a field far below your iRating still makes a top 5 likely, so those picks pay little.
+    - **Your form:** after each race the app checks how your finish compared with what it expected and adjusts your pace for the next races. It moves slowly: one great race barely changes it, a run of them does.
+    - **After the green:** the odds follow your live position and incidents so far, and are cut a bit more every second, up to 40% less by the time bets close. Late bettors know more, so they get paid less.
     - DNF and incident odds learn from your last 20 races (no history: 8% DNF, incidents 50/50).
-    - Grid comes from iRacing's qualifying results. If it's wrong or missing, type your slot in the panel and press **Update odds** while bets are open (bets already placed keep their odds).
+    - Grid comes from iRacing's qualifying results. If it's wrong or missing, type your slot in the panel and press **Update odds** before the green (bets already placed keep their odds).
   - **Caps against inflation:** every pick pays 10% under its fair price (house margin), odds go up to ×10, picks that are near certain or impossible are closed, and a viewer can bet at most 500 cR per pick per race. On average, bets remove cR.
   - If you leave the race before the green, everyone is refunded. If you leave mid-race, it counts as `dnf`.
   - You can also open, lock, settle or void bets by hand in the panel, for example for other sims.
