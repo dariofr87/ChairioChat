@@ -7,7 +7,8 @@ Desktop app for Twitch chat and streaming, two shells over one React page: Elect
 - `npm run dev:web`: browser only (use channel `demo`; Twitch login needs Electron because of CORS)
 - `npm test`: vitest (`src/chat.test.ts`, `src/crating.test.ts`)
 - `npm run typecheck`, `npm run dist` (installer in `release/`)
-- `start.bat` (Windows): git pull, rebuild if changed, launch Electron. The user runs the app this way, so pushes to main reach them on next launch
+- **Branch: push to `tauri` only** (the user's choice; `main` stays where it is). `start.bat` / `start-tauri.bat` switch the checkout to `tauri` and pull it, so pushes to `tauri` reach the user on next launch
+- `start.bat` (Windows): git pull, rebuild if changed, launch Electron
 - `start-tauri.bat` (Windows): same for the Tauri build (`npx tauri build --no-bundle` -> `src-tauri/target/release/chairiochat.exe`); installs Rust + MSVC build tools via winget if missing; closes the running copy before rebuilding (exe is locked) and the Electron copy (same overlay port)
 - `npm run tauri:dev`, `npm run tauri:build`; `cd src-tauri && cargo test`. Linux build deps: libwebkit2gtk-4.1-dev, libsoup-3.0-dev. Release profile is tuned for fast rebuilds (no LTO): a page-only update relinks in seconds
 

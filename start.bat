@@ -9,7 +9,10 @@ set EXE=%~2node_modules\electron\dist\electron.exe
 for /f %%i in ('git rev-parse HEAD') do set OLD=%%i
 rem npm install sometimes rewrites package-lock.json; that would block every later pull, so drop local edits to it.
 git checkout -- package-lock.json >nul 2>&1
-git pull --ff-only || echo Could not update. Starting the version you have.
+rem Updates come on the tauri branch: switch to it once (keeps nothing local except package-lock.json, reset above).
+git fetch -q origin tauri
+git checkout -q tauri 2>nul || git checkout -q -b tauri --track origin/tauri
+git pull --ff-only origin tauri || echo Could not update. Starting the version you have.
 for /f %%i in ('git rev-parse HEAD') do set NEW=%%i
 if not exist node_modules set OLD=none
 if not exist dist\index.html set OLD=none
