@@ -25,7 +25,7 @@ export const FINISH: Outcome[] = [
 ];
 export const markets = (line: number): Market[] => [
   { id: 'finish', title: 'Finish (class position)', outcomes: FINISH },
-  { id: 'incidents', title: `Incidents (line ${line}x)`, outcomes: [{ code: 'under', label: `Under ${line}x` }, { code: 'over', label: `${line}x or more` }] },
+  { id: 'incidents', title: `Incidents (line ${line}x)`, outcomes: [{ code: 'under', label: `${Math.floor(line)}x or fewer` }, { code: 'over', label: `${Math.ceil(line)}x or more` }] },
 ];
 
 /** The winning finish pick; P31 or worse wins no finish pick ('p31+'). */
@@ -51,10 +51,10 @@ export function payouts(bets: Bet[], winning: string | undefined) {
 
 const st = () => useCRating.getState();
 
-export function openRound(key: string, odds: Record<string, number>, info?: OddsInfo, dist?: number[]) {
-  const { round, config } = st();
+export function openRound(key: string, line: number, odds: Record<string, number>, info?: OddsInfo, dist?: number[]) {
+  const { round } = st();
   if (round) return null;
-  const r: Round = { key, state: 'open', opened: Date.now(), line: config.incidentLine, bets: [], odds, info, dist };
+  const r: Round = { key, state: 'open', opened: Date.now(), line, bets: [], odds, info, dist };
   useCRating.setState({ round: r });
   return r;
 }

@@ -2,7 +2,7 @@
 // driven by iRacing (open at gridding, close 5 min after the green with live odds meanwhile, settle when you take the flag or retire).
 import { useCRating, viewer, change, changeMany, fmt, ranking, rankOf, balance, ignored } from './crating';
 import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, finishOutcome, incidentOutcome, markets, pools, FINISH, type Settled } from './bets';
-import { price, oddsText, surprise, type Entrant, type RaceRecord } from './odds';
+import { price, oddsText, surprise, incidentLine, type Entrant, type RaceRecord } from './odds';
 import { useIracing, type Sim } from '../iracing/iracing';
 import { STATE } from '../iracing/irsdk';
 import { useSession } from '../../session';
@@ -201,15 +201,17 @@ function priced(start?: number) {
     rivals.splice(Math.min(start, rivals.length + 1) - 1, 0, me);
     field = rivals.map((e, i) => ({ ...e, start: i + 1 }));
   }
+  // the incident line is set when bets open and kept for the race
+  const line = round?.line ?? incidentLine(races, config.incidentLine);
   const live = round?.green && round.key === sim.key ? { minutes: raceMinutes(round), incidents: sim.incidents } : undefined;
-  return price(field, races, config.incidentLine, config, live);
+  return { line, ...price(field, races, line, config, live) };
 }
 
 // ---- race rounds ----
 
 export function startRound(key = `manual:${Date.now()}`) {
   const p = priced();
-  if (!openRound(key, p.odds, p.info, p.dist)) return;
+  if (!openRound(key, p.line, p.odds, p.info, p.dist)) return;
   const { config } = useCRating.getState();
   announce(
     `Bets open for this race · ${gridLine()}`,

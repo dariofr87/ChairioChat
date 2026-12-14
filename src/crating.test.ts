@@ -2,8 +2,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/iracing/irsdk';
 import { classField } from './features/iracing/iracing';
-import { price, surprise, formOf } from './features/crating/odds';
-import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, finishOutcome, type Bet } from './features/crating/bets';
+import { price, surprise, formOf, halfLine, incidentLine } from './features/crating/odds';
+import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, finishOutcome, incidentOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
 import { handleCRating } from './features/crating/run';
 import { useSession } from './session';
@@ -138,18 +138,18 @@ describe('fixed odds', () => {
   });
   const field = (n: number, myIr: number, myStart: number, ir: number) =>
     Array.from({ length: n }, (_, i) => (i + 1 === myStart ? { ir: myIr, start: i + 1, me: true } : { ir, start: i + 1 }));
-  const cfg = { margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40 };
+  const cfg = { margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, incidentLine: 3.5 };
   it('grid slot matters: pole pays less for a win than last', () => {
-    const pole = price(field(20, 1500, 1, 1500), [], 4, cfg);
-    const last = price(field(20, 1500, 20, 1500), [], 4, cfg);
+    const pole = price(field(20, 1500, 1, 1500), [], 3.5, cfg);
+    const last = price(field(20, 1500, 20, 1500), [], 3.5, cfg);
     expect(pole.chance.win).toBeGreaterThan(0.1);
     expect(last.chance.win).toBeLessThan(0.02);
     expect(last.odds.win).toBe(10); // capped
     expect(last.odds.top20).toBeLessThan(pole.odds.top20);
   });
   it('starting last in a weak field still makes a good finish likely', () => {
-    const strong = price(field(20, 2500, 20, 1500), [], 4, cfg);
-    const equal = price(field(20, 1500, 20, 1500), [], 4, cfg);
+    const strong = price(field(20, 2500, 20, 1500), [], 3.5, cfg);
+    const equal = price(field(20, 1500, 20, 1500), [], 3.5, cfg);
     expect(strong.chance.top20).toBeLessThan(0.3);
     expect(strong.chance.win + strong.chance.top5).toBeGreaterThan(0.3);
     expect(strong.odds.top5).toBeLessThan(equal.odds.top5);
@@ -157,13 +157,13 @@ describe('fixed odds', () => {
     expect(Math.abs(strong.info.sof - 1541)).toBeLessThan(5);
   });
   it('house margin: every open pick pays less than fair; near-certain and impossible picks are closed', () => {
-    const p = price(field(20, 2000, 5, 1500), [], 4, cfg);
+    const p = price(field(20, 2000, 5, 1500), [], 3.5, cfg);
     for (const [k, o] of Object.entries(p.odds)) if (o) expect(o * p.chance[k]).toBeLessThanOrEqual(0.9001);
-    const sure = price(field(2, 5000, 1, 500), [], 4, cfg);
+    const sure = price(field(2, 5000, 1, 500), [], 3.5, cfg);
     expect(sure.odds.win).toBe(0);
   });
   it('topX needs at least X cars in the class', () => {
-    const p = (n: number) => price(field(n, 1500, Math.ceil(n / 2), 1500), [], 4, cfg).odds;
+    const p = (n: number) => price(field(n, 1500, Math.ceil(n / 2), 1500), [], 3.5, cfg).odds;
     expect(p(4)).toMatchObject({ top5: 0, top10: 0, top20: 0, top30: 0 });
     expect(p(4).win).toBeGreaterThan(0);
     expect(p(9).top5).toBeGreaterThan(0);
@@ -173,23 +173,41 @@ describe('fixed odds', () => {
     expect(p(25).top20).toBeGreaterThan(0);
     expect(p(25).top30).toBe(0);
   });
-  it('DNF and incident odds learn from your last races', () => {
-    const fresh = price(field(10, 1500, 5, 1500), [], 4, cfg);
-    expect(Math.abs(fresh.chance.over - 0.5)).toBeLessThan(0.08);
+  it('DNF odds learn from your last races', () => {
+    const fresh = price(field(10, 1500, 5, 1500), [], 3.5, cfg);
     const messy = Array.from({ length: 10 }, (_, i) => ({ at: i, pos: 5, field: 10, start: 5, inc: 8, dnf: i < 3 }));
-    const p = price(field(10, 1500, 5, 1500), messy, 4, cfg);
-    expect(p.chance.dnf).toBeGreaterThan(fresh.chance.dnf);
-    expect(p.odds.over).toBeLessThan(p.odds.under);
+    expect(price(field(10, 1500, 5, 1500), messy, 3.5, cfg).chance.dnf).toBeGreaterThan(fresh.chance.dnf);
+  });
+  it('incident line: a half point that splits your recent races about 50/50', () => {
+    const race = (inc: number, dnf = false) => ({ at: 0, pos: 5, field: 10, start: 5, inc, dnf });
+    expect(halfLine(4)).toBe(3.5); // old whole-number setting: under = fewer than 4
+    expect(halfLine(3.5)).toBe(3.5);
+    expect(incidentLine([], 3.5)).toBe(3.5);
+    const fresh = price(field(10, 1500, 5, 1500), [], 3.5, cfg);
+    expect(Math.abs(fresh.chance.over - 0.5)).toBeLessThan(0.06);
+    expect(fresh.odds.over).toBeCloseTo(fresh.odds.under, 0);
+    // a clean driver: line comes down; a messy one: it goes up. DNFs don't count.
+    const clean = [0, 0, 1, 2, 0, 1, 0, 2, 1, 0, 0, 4].map((x) => race(x));
+    const messy = [8, 6, 12, 9, 4, 10, 7, 8, 11, 6, 9, 14].map((x) => race(x));
+    expect(incidentLine(clean, 3.5)).toBeLessThan(2);
+    expect(incidentLine(messy, 3.5)).toBeGreaterThan(6);
+    expect(incidentLine([...clean, race(40, true)], 3.5)).toBe(incidentLine(clean, 3.5));
+    for (const h of [clean, messy]) {
+      const p = price(field(10, 1500, 5, 1500), h, incidentLine(h, 3.5), cfg);
+      expect(Math.abs(p.chance.over - 0.5)).toBeLessThan(0.15);
+    }
+    // settling: 3x is under a 3.5 line, 4x is over
+    expect([incidentOutcome(3, 3.5), incidentOutcome(4, 3.5)]).toEqual(['under', 'over']);
   });
   it('finish odds learn your form: beating the expected finish again and again shortens good picks', () => {
     const f = field(20, 1500, 10, 1500);
-    const base = price(f, [], 4, cfg);
+    const base = price(f, [], 3.5, cfg);
     expect(base.info.form + 0).toBe(0);
     const z = surprise(base.dist, 2)!; // P2 from P10 in an equal field: much better than expected
     expect(z).toBeLessThan(-1);
     expect(surprise(base.dist, 19)!).toBeGreaterThan(1);
     const good = Array.from({ length: 10 }, (_, i) => ({ at: i, pos: 2, field: 20, start: 10, inc: 2, dnf: false, z }));
-    const p = price(f, good, 4, cfg);
+    const p = price(f, good, 3.5, cfg);
     expect(p.info.form).toBeGreaterThan(0.5);
     expect(p.chance.win + p.chance.top5).toBeGreaterThan(2 * (base.chance.win + base.chance.top5));
     // one good race barely moves it
@@ -197,16 +215,16 @@ describe('fixed odds', () => {
   });
   it('in the race: odds follow the live position, count incidents so far, and drop with time', () => {
     const f = field(20, 1500, 15, 1500).map((e) => ({ ...e, now: e.me ? 3 : e.start < 3 ? e.start : e.start >= 15 ? e.start : e.start + 1 }));
-    const grid = price(f, [], 4, cfg);
-    const green = price(f, [], 4, cfg, { minutes: 0, incidents: 0 });
-    const late = price(f, [], 4, cfg, { minutes: 4, incidents: 0 });
+    const grid = price(f, [], 3.5, cfg);
+    const green = price(f, [], 3.5, cfg, { minutes: 0, incidents: 0 });
+    const late = price(f, [], 3.5, cfg, { minutes: 4, incidents: 0 });
     expect(green.info.pos).toBe(3);
     expect(green.chance.top5).toBeGreaterThan(grid.chance.top5); // up to P3 from P15
     expect(late.odds.top5).toBeLessThan(green.odds.top5);
     expect(late.odds.top5).toBeCloseTo(green.odds.top5 * (1 - 0.4 * 0.8), 0);
-    const crashy = price(f, [], 4, cfg, { minutes: 1, incidents: 4 });
+    const crashy = price(f, [], 3.5, cfg, { minutes: 1, incidents: 4 });
     expect(crashy.odds.over).toBe(0); // already over the line
-    expect(price(f, [], 4, cfg, { minutes: 1, incidents: 2 }).chance.over).toBeGreaterThan(green.chance.over);
+    expect(price(f, [], 3.5, cfg, { minutes: 1, incidents: 2 }).chance.over).toBeGreaterThan(green.chance.over);
   });
   it('position buckets', () => {
     expect([1, 2, 5, 6, 10, 11, 20, 21, 30, 31].map((p) => finishOutcome(p, false))).toEqual(['win', 'top5', 'top5', 'top10', 'top10', 'top20', 'top20', 'top30', 'top30', 'p31+']);
@@ -222,7 +240,7 @@ describe('cRating', () => {
   });
 
   it('new viewers start with the starting balance; bets are capped and need the cR', () => {
-    openRound('r1', ODDS);
+    openRound('r1', 3.5, ODDS);
     expect(placeBet('ann', 'Ann', 'p1', '50', 'demo').ok).toBe(true);
     expect(balance('ann')).toBe(50);
     expect(placeBet('ann', 'Ann', 'p1', '500', 'demo').text).toMatch(/only have 100/);
@@ -234,7 +252,7 @@ describe('cRating', () => {
   });
 
   it('a second bet in the same market replaces the first', () => {
-    openRound('r1', ODDS);
+    openRound('r1', 3.5, ODDS);
     placeBet('ann', 'Ann', 'win', '50', 'demo');
     const r = placeBet('ann', 'Ann', 'top5', '80', 'demo');
     expect(r.text).toMatch(/at ×3 \(pays 240\), replacing 50 on win/);
@@ -243,7 +261,7 @@ describe('cRating', () => {
   });
 
   it('locks, then pays winners; voiding refunds everyone', () => {
-    openRound('r1', ODDS);
+    openRound('r1', 3.5, ODDS);
     placeBet('ann', 'Ann', 'top5', '100', 'demo');
     placeBet('bob', 'Bob', 'p1', '50', 'demo'); // p1 = win
     placeBet('bob', 'Bob', 'under', '50', 'demo');
@@ -254,11 +272,11 @@ describe('cRating', () => {
     expect(s.burned).toBe(50); // Bob's p1 stake
     expect(balance('ann')).toBe(300);
     expect(balance('bob')).toBe(50); // incidents market refunded
-    openRound('r2', ODDS);
+    openRound('r2', 3.5, ODDS);
     placeBet('ann', 'Ann', 'p1', '200', 'demo');
     voidRound('test');
     expect(balance('ann')).toBe(300);
-    openRound('r3', ODDS);
+    openRound('r3', 3.5, ODDS);
     expect(placeBet('ann', 'Ann', 'top30', '50', 'demo').text).toMatch(/closed/);
   });
 
@@ -272,7 +290,7 @@ describe('cRating', () => {
     say('bob', '!redeem hydrate');
     expect(useCRating.getState().viewers.bob).toBeUndefined(); // cooldown: nothing charged
     expect(say('ann', '!lurk')).toBe(false);
-    openRound('r1', ODDS);
+    openRound('r1', 3.5, ODDS);
     say('ann', '!bet under 30');
     expect(useCRating.getState().round!.bets[0]).toMatchObject({ login: 'ann', market: 'incidents', outcome: 'under', amount: 30 });
     say('ModMarta', '!cr add ann 1000'); // not a mod: ignored as a balance check

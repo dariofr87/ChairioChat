@@ -1,7 +1,7 @@
 // Fixed race odds. Your finish is simulated against every rival in your class: pace from iRating (1200 more = beats
 // them 10 times out of 11), a head start per grid slot (in the race: per place of the live order), and your "form",
-// learned from how your past finishes compared with what this model expected. DNF from your last races, incidents as a
-// Poisson count from your average. Odds = (1 − margin) / chance, capped; once the race is on they are cut more the
+// learned from how your past finishes compared with what this model expected. DNF from your last races; incidents over/under a half-point line
+// that splits your recent races about 50/50. Odds = (1 − margin) / chance, capped; once the race is on they are cut more the
 // longer it has run (lateCut), so late bets with more information pay less. Picks that are near certain, impossible,
 // or need a bigger field are closed.
 export type Entrant = { ir: number; start: number; now?: number; me?: boolean }; // start/now 0 = unknown
@@ -83,19 +83,38 @@ export const formOf = (history: RaceRecord[]) => {
   return -z.reduce((a, b) => a + b, 0) / (z.length + FORM_PRIOR);
 };
 
-/** P(at least n) for a Poisson count with mean m. */
-const atLeast = (n: number, m: number) => {
-  if (n <= 0) return 1;
+/** A half-point incident line (3.5 = 3x or fewer is under, 4x or more is over). Whole numbers from older settings
+ * mean "under = fewer than", so 4 becomes 3.5. */
+export const halfLine = (v: number) => (Number.isInteger(v) ? Math.max(0.5, v - 0.5) : Math.max(0.5, Math.floor(v) + 0.5));
+
+const INC_PRIOR = 4; // races of weight for the starting guess
+const poissonCdf = (k: number, m: number) => {
   let term = Math.exp(-m);
-  let below = term;
-  for (let k = 1; k < n; k++) below += term *= m / k;
-  return Math.max(0, 1 - below);
+  let sum = term;
+  for (let i = 1; i <= k; i++) sum += term *= m / i;
+  return Math.min(1, sum);
 };
+
+/** P(incidents ≤ k) from your finished races (last 20), blended with a guess centred on `fallback` while there are few. */
+export function incidentCdf(history: RaceRecord[], fallback: number) {
+  const inc = history.slice(-20).filter((r) => !r.dnf).map((r) => r.inc);
+  const m = (inc.reduce((a, b) => a + b, 0) + INC_PRIOR * (halfLine(fallback) + 0.17)) / (inc.length + INC_PRIOR);
+  return (k: number) => (k < 0 ? 0 : (inc.filter((x) => x <= k).length + INC_PRIOR * poissonCdf(k, m)) / (inc.length + INC_PRIOR));
+}
+
+/** The half-point line that splits your recent races closest to 50/50 (set when bets open, fixed for the race). */
+export function incidentLine(history: RaceRecord[], fallback: number) {
+  const F = incidentCdf(history, fallback);
+  let best = 0;
+  for (let k = 1; k <= 60; k++) if (Math.abs(F(k) - 0.5) < Math.abs(F(best) - 0.5)) best = k;
+  return best + 0.5;
+}
 
 /** Rounds odds down: 0.05 steps under 2, 0.1 under 10, whole numbers above. */
 const tidy = (o: number) => (o < 2 ? Math.floor(o * 20) / 20 : o < 10 ? Math.floor(o * 10) / 10 : Math.floor(o));
 
-export function price(field: Entrant[], history: RaceRecord[], line: number, cfg: PriceConfig, live?: Live): Priced {
+/** `line` = the round's half-point incident line; `fallback` = the settings' line, for the guess with no history. */
+export function price(field: Entrant[], history: RaceRecord[], line: number, cfg: PriceConfig & { incidentLine: number }, live?: Live): Priced {
   const known = field.filter((e) => e.ir > 0);
   const avg = known.length ? known.reduce((a, e) => a + e.ir, 0) / known.length : 1500;
   const all = (field.length > 1 ? field : ([{ ir: avg, start: 0, me: true }, ...Array.from({ length: 15 }, () => ({ ir: avg, start: 0 }))] as Entrant[])).map((e) => ({
@@ -107,11 +126,10 @@ export function price(field: Entrant[], history: RaceRecord[], line: number, cfg
   const rivals = all.filter((e) => e !== me);
   const recent = history.slice(-20);
   const form = formOf(history);
-  // No history: 8% DNF, and an incident average that makes the line 50/50.
+  // No history: 8% DNF. Over = more than the line; in the race, counting the incidents you already have (and,
+  // conservatively, a whole race of them still to come).
   const dnf = (recent.filter((r) => r.dnf).length + 0.5) / (recent.length + 6);
-  const finished = recent.filter((r) => !r.dnf);
-  const mean = (finished.reduce((a, r) => a + r.inc, 0) + 2 * Math.max(0.5, line - 0.33)) / (finished.length + 2);
-  const over = atLeast(line - (live?.incidents ?? 0), mean);
+  const over = 1 - incidentCdf(history, cfg.incidentLine)(Math.floor(line) - (live?.incidents ?? 0));
   const dist = positions(me, rivals, form);
   const chance: Record<string, number> = { dnf, under: 1 - over, over };
   for (const [code, a, b] of BUCKETS) chance[code] = all.length >= Math.max(2, b === a ? 2 : b) ? (1 - dnf) * dist.slice(a - 1, Math.min(b, dist.length)).reduce((x, y) => x + y, 0) : 0;

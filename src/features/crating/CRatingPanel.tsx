@@ -5,7 +5,7 @@ import { Panel } from '../../Panel';
 import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
 import { markets, pools, finishOutcome, incidentOutcome, type Market } from './bets';
 import { startRound, lockNow, settleNow, voidNow, repriceNow, gridLine } from './run';
-import { oddsText, formOf } from './odds';
+import { oddsText, formOf, halfLine } from './odds';
 import { useIracing, iracingAvailable } from '../iracing/iracing';
 import { STATE_NAMES } from '../iracing/irsdk';
 import { useSession } from '../../session';
@@ -53,7 +53,7 @@ function RaceBets() {
   const [start, setStart] = useState('');
   const p = round ? pools(round) : {};
   // Settle picks default to what the sim says right now.
-  const guess = (m: Market['id']) => pick[m] ?? (sim.connected ? (m === 'finish' ? finishOutcome(sim.position, sim.out) : incidentOutcome(sim.incidents, round?.line ?? config.incidentLine)) : '');
+  const guess = (m: Market['id']) => pick[m] ?? (sim.connected ? (m === 'finish' ? finishOutcome(sim.position, sim.out) : incidentOutcome(sim.incidents, round?.line ?? halfLine(config.incidentLine))) : '');
   return (
     <fieldset>
       <legend>Race bets</legend>
@@ -210,7 +210,7 @@ const NUMS: [keyof Config, string][] = [
   ['maxOdds', 'Longest odds offered (×)'],
   ['closeAfter', 'Bets close (minutes after the green flag)'],
   ['lateCut', 'Odds cut by the time bets close (%)'],
-  ['incidentLine', 'Incident line (under = fewer than)'],
+  ['incidentLine', 'Incident line until you have race history (e.g. 3.5)'],
 ];
 
 function Settings() {
@@ -224,7 +224,7 @@ function Settings() {
         {NUMS.map(([k, l]) => (
           <label key={k}>
             {l}
-            <input type="number" min={0} value={config[k] as number} onChange={(e) => setConfig({ [k]: Math.max(0, Number(e.target.value)) })} />
+            <input type="number" min={0} step={k === 'incidentLine' ? 0.5 : 1} value={config[k] as number} onChange={(e) => setConfig({ [k]: Math.max(0, Number(e.target.value)) })} />
           </label>
         ))}
         <small className="muted">
