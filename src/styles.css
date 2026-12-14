@@ -202,6 +202,7 @@ button.link:hover { text-decoration: underline; }
 .ev-warn { --c: var(--ev-warn); }
 .ev-shoutout { --c: var(--ev-shoutout); }
 .ev-streak { --c: var(--ev-streak); }
+.ev-race { --c: var(--ev-prediction); }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }
 @keyframes evblink { 50% { background: color-mix(in srgb, var(--c) 42%, var(--panel)); box-shadow: 0 0 0 2px var(--c); } }
@@ -352,3 +353,14 @@ button.link:hover { text-decoration: underline; }
 .log-line.ev { color: var(--muted); }
 .load-earlier { width: 100%; margin-bottom: 6px; }
 .yt-thumb { display: block; width: 100%; max-width: 320px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; margin: 4px 0; }
+
+/* cRating panel */
+.switch-row { display: flex; align-items: center; gap: 6px; font-size: 0.929rem; }
+.bet-market { display: flex; flex-direction: column; gap: 4px; }
+.bet-market .chip { background: color-mix(in srgb, var(--muted) 40%, var(--panel)); }
+.bet-market .chip.on { background: color-mix(in srgb, var(--ev-prediction) 70%, #000); }
+.panel details { margin: 10px 0; }
+.panel details > summary { cursor: pointer; color: var(--muted); font-size: 0.857rem; text-transform: uppercase; letter-spacing: .05em; }
+.cr-log { list-style: none; padding: 0; margin: 6px 0; font-size: 0.857rem; display: flex; flex-direction: column; gap: 3px; }
+.cr-log .plus { color: var(--ev-unban); font-weight: 600; } .cr-log .minus { color: var(--ev-ban); font-weight: 600; }
+.cr-log button { margin-left: 6px; }

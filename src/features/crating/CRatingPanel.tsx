@@ -1,0 +1,268 @@
+// cRating panel: race bets (iRacing status, open/lock/settle/void), leaderboard + adjust, rewards, earning and betting
+// settings, chat command names, recent activity with undo, backup export/import.
+import { useEffect, useRef, useState } from 'react';
+import { Panel } from '../../Panel';
+import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
+import { markets, pools, finishOutcome, incidentOutcome, type Market } from './bets';
+import { startRound, lockNow, settleNow, voidNow } from './run';
+import { useIracing, iracingAvailable } from '../iracing/iracing';
+import { STATE_NAMES } from '../iracing/irsdk';
+import { useSession } from '../../session';
+
+const setConfig = (c: Partial<Config>) => useCRating.setState((s) => ({ config: { ...s.config, ...c } }));
+
+export function CRatingPanel() {
+  const config = useCRating((s) => s.config);
+  const demo = useSession((s) => s.demo);
+  return (
+    <Panel title="cRating & race bets">
+      {demo && <p className="muted">Demo: bets and balances here are pretend and are not saved.</p>}
+      <label className="switch-row">
+        <input type="checkbox" checked={config.enabled} onChange={(e) => setConfig({ enabled: e.target.checked })} /> cRating on (your channel only)
+      </label>
+      <RaceBets />
+      <Leaderboard />
+      <Rewards />
+      <Settings />
+      <Activity />
+      <Backup />
+    </Panel>
+  );
+}
+
+function SimStatus() {
+  const sim = useIracing();
+  const want = useCRating((s) => s.config.iracing);
+  if (!want) return <small className="muted">iRacing link is off (Settings below).</small>;
+  if (sim.source === 'none') return <small className="muted">{iracingAvailable() ? 'Starting iRacing link…' : 'iRacing link needs the desktop app on Windows, with iRacing on the same PC.'}</small>;
+  if (!sim.connected) return <small className="muted">iRacing not running (or not in a session).</small>;
+  return (
+    <small>
+      {sim.source === 'demo' ? 'Demo race' : `iRacing: ${sim.driver}`} · {sim.sessionType} · {STATE_NAMES[sim.state] ?? '—'}
+      {sim.position > 0 && ` · P${sim.position}/${sim.fieldSize}`} · {sim.incidents}x · lap {sim.lap}
+      {sim.finished && ' · finished'}{sim.out && ` · out (${sim.outReason})`}
+    </small>
+  );
+}
+
+function RaceBets() {
+  const { round, last, config } = useCRating();
+  const sim = useIracing();
+  const [pick, setPick] = useState<Partial<Record<Market['id'], string>>>({});
+  const p = round ? pools(round) : {};
+  // Settle picks default to what the sim says right now.
+  const guess = (m: Market['id']) => pick[m] ?? (sim.connected ? (m === 'finish' ? finishOutcome(sim.position, sim.out) : incidentOutcome(sim.incidents, round?.line ?? config.incidentLine)) : '');
+  return (
+    <fieldset>
+      <legend>Race bets</legend>
+      <SimStatus />
+      {!round ? (
+        <>
+          <p className="muted">{config.autoRounds ? 'No bets open. They open by themselves when you grid up for a race.' : 'No bets open.'}</p>
+          <button className="primary" onClick={() => startRound()}>Open bets now</button>
+        </>
+      ) : (
+        <>
+          <p>
+            <b>{round.state === 'open' ? 'Bets open' : 'Bets locked'}</b> · {fmt(round.bets.reduce((a, b) => a + b.amount, 0))} from{' '}
+            {new Set(round.bets.map((b) => b.login)).size} viewers
+          </p>
+          {markets(round.line).map((m) => (
+            <div key={m.id} className="bet-market">
+              <small className="muted">{m.title}</small>
+              <div className="chips">
+                {m.outcomes.map((o) => (
+                  <span key={o.code} className={`chip ${p[o.code] ? 'on' : ''}`} title={o.label}>
+                    {o.code} {p[o.code] ? `${fmt(p[o.code].cr)} · ${p[o.code].n}` : ''}
+                  </span>
+                ))}
+              </div>
+              {round.state === 'locked' && (
+                <select aria-label={`Result: ${m.title}`} value={guess(m.id)} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
+                  <option value="">Refund this market</option>
+                  {m.outcomes.map((o) => <option key={o.code} value={o.code}>{o.code}: {o.label}</option>)}
+                </select>
+              )}
+            </div>
+          ))}
+          <div className="row-buttons">
+            {round.state === 'open' && <button className="primary" onClick={lockNow}>Lock now</button>}
+            {round.state === 'locked' && (
+              <button className="primary" onClick={() => (settleNow({ finish: guess('finish') || undefined, incidents: guess('incidents') || undefined }, 'Settled by hand'), setPick({}))}>
+                Settle
+              </button>
+            )}
+            <button onClick={() => confirm('Refund every bet in this round?') && voidNow('cancelled')}>Void & refund</button>
+          </div>
+          {round.state === 'locked' && config.autoRounds && <small className="muted">Settles by itself when you take the flag or retire.</small>}
+        </>
+      )}
+      {last && (
+        <small className="muted">
+          Last: {last.voided ? `voided (${last.text})` : `${last.text} → ${Object.values(last.result).join(' + ') || 'refunded'} · ${new Set(last.winners.map((w) => w.login)).size} winners · paid ${fmt(last.winners.reduce((a, w) => a + w.payout, 0))}, removed ${fmt(last.burned)}`}
+        </small>
+      )}
+    </fieldset>
+  );
+}
+
+function Leaderboard() {
+  const viewers = useCRating((s) => s.viewers);
+  const [who, setWho] = useState('');
+  const [amount, setAmount] = useState(100);
+  const [find, setFind] = useState('');
+  const list = ranking();
+  const shown = (find ? list.filter((v) => v.login.includes(find.toLowerCase())) : list).slice(0, 10);
+  const total = list.reduce((a, v) => a + v.cr, 0);
+  const give = (sign: number) => who.trim() && change(who.trim().replace(/^@/, ''), viewers[who.trim().toLowerCase()]?.name ?? who.trim(), sign * Math.abs(amount), sign > 0 ? 'given by you' : 'taken by you');
+  return (
+    <fieldset>
+      <legend>Leaderboard</legend>
+      <small className="muted">{list.length} viewers · {fmt(total)} in circulation</small>
+      <input placeholder="Find a viewer" value={find} onChange={(e) => setFind(e.target.value)} />
+      <ol className="top">
+        {shown.map((v) => (
+          <li key={v.login}>
+            <button className="link" onClick={() => setWho(v.login)}>{v.name}</button> <span className="muted">{fmt(v.cr)} · {Math.round(v.mins / 60)}h watched</span>
+          </li>
+        ))}
+      </ol>
+      <div className="bot-row">
+        <label>Viewer<input value={who} onChange={(e) => setWho(e.target.value)} placeholder="login" /></label>
+        <label>cR<input type="number" min={1} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
+      </div>
+      <div className="row-buttons">
+        <button onClick={() => give(1)}>Give</button>
+        <button onClick={() => give(-1)}>Take</button>
+      </div>
+    </fieldset>
+  );
+}
+
+function Rewards() {
+  const rewards = useCRating((s) => s.rewards);
+  const cmd = useCRating((s) => s.config.cmd);
+  const set = (i: number, r: Partial<Reward>) => useCRating.setState((s) => ({ rewards: s.rewards.map((x, j) => (j === i ? { ...x, ...r } : x)) }));
+  return (
+    <details>
+      <summary>Rewards ({rewards.length})</summary>
+      <fieldset>
+        <small className="muted">
+          Viewers spend cR with !{cmd.redeem} &lt;name&gt; (list: !{cmd.rewards}). Each redeem shows in the events column and runs your Channel point redemption triggers (filter by reward name).
+        </small>
+        {rewards.map((r, i) => (
+          <div key={i} className="bot-item">
+            <div className="bot-row">
+              <label>Name<input value={r.name} onChange={(e) => set(i, { name: e.target.value })} /></label>
+              <label>Cost<input type="number" min={1} value={r.cost} onChange={(e) => set(i, { cost: Number(e.target.value) })} /></label>
+              <label>Cooldown s<input type="number" min={0} value={r.cooldown} onChange={(e) => set(i, { cooldown: Number(e.target.value) })} /></label>
+            </div>
+            <label>Reply (empty = "@user redeemed name!"; ${'{user}'} ${'{message}'})<input value={r.reply} onChange={(e) => set(i, { reply: e.target.value })} /></label>
+            <div className="row-buttons">
+              <label className="switch-row"><input type="checkbox" checked={r.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} /> On</label>
+              <button onClick={() => useCRating.setState((s) => ({ rewards: s.rewards.filter((_, j) => j !== i) }))}>Remove</button>
+            </div>
+          </div>
+        ))}
+        <button onClick={() => useCRating.setState((s) => ({ rewards: [...s.rewards, { name: 'Hydrate', cost: 500, cooldown: 60, enabled: true, reply: '' }] }))}>Add reward</button>
+      </fieldset>
+    </details>
+  );
+}
+
+const NUMS: [keyof Config, string][] = [
+  ['start', 'New viewers start with'],
+  ['watchEvery', 'Watch reward every (minutes, while live)'],
+  ['watchAmount', 'Watch reward'],
+  ['chatBonus', 'Extra if they chatted in that time'],
+  ['sub', 'Per sub (Tier 2 ×2, Tier 3 ×5)'],
+  ['gift', 'Per gifted sub (to the gifter)'],
+  ['minBet', 'Minimum bet'],
+  ['maxBet', 'Maximum bet per pick per race'],
+  ['winBonus', 'Winner bonus (% of stake, new cR)'],
+  ['maxWin', 'Max payout (× stake; above it is removed)'],
+  ['incidentLine', 'Incident line (under = fewer than)'],
+];
+
+function Settings() {
+  const config = useCRating((s) => s.config);
+  return (
+    <details>
+      <summary>Earning & betting settings</summary>
+      <fieldset>
+        {NUMS.map(([k, l]) => (
+          <label key={k}>
+            {l}
+            <input type="number" min={0} value={config[k] as number} onChange={(e) => setConfig({ [k]: Math.max(0, Number(e.target.value)) })} />
+          </label>
+        ))}
+        <label className="switch-row"><input type="checkbox" checked={config.iracing} onChange={(e) => setConfig({ iracing: e.target.checked })} /> Read iRacing (same PC)</label>
+        <label className="switch-row"><input type="checkbox" checked={config.autoRounds} onChange={(e) => setConfig({ autoRounds: e.target.checked })} /> Open at gridding, lock at green, settle at the flag</label>
+        <label className="switch-row"><input type="checkbox" checked={config.confirmBets} onChange={(e) => setConfig({ confirmBets: e.target.checked })} /> Reply to every bet in chat</label>
+        <label>Never earn (bots, comma separated)<input value={config.ignore} onChange={(e) => setConfig({ ignore: e.target.value })} /></label>
+        <small className="muted">Commands (without !)</small>
+        <div className="bot-row">
+          {(Object.keys(config.cmd) as (keyof Config['cmd'])[]).map((k) => (
+            <label key={k}>{k}<input value={config.cmd[k]} onChange={(e) => setConfig({ cmd: { ...config.cmd, [k]: e.target.value.replace(/^!/, '').toLowerCase() } })} /></label>
+          ))}
+        </div>
+        <small className="muted">Mods: !{config.cmd.balance} add|remove &lt;user&gt; &lt;amount&gt;. Everyone watching earns once you log in again (Twitch's viewer list); until then only chatters do.</small>
+      </fieldset>
+    </details>
+  );
+}
+
+function Activity() {
+  const log = useCRating((s) => s.log);
+  const recent = log.map((e, i) => ({ e, i })).slice(-40).reverse();
+  return (
+    <details>
+      <summary>Recent activity</summary>
+      <ul className="cr-log">
+        {recent.map(({ e, i }) => (
+          <li key={i}>
+            <span className={e.delta >= 0 ? 'plus' : 'minus'}>{e.delta >= 0 ? '+' : ''}{e.delta}</span> {e.name} · {e.why}
+            {!e.why.startsWith('undo') && <button className="link" onClick={() => undo(i)}>Undo</button>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Backup() {
+  const [msg, setMsg] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  const [url, setUrl] = useState('');
+  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
+  const save = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([exportData()], { type: 'application/json' }));
+    a.download = `crating-${useSession.getState().channel || 'backup'}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setUrl(a.href);
+  };
+  const load = async (f?: File) => {
+    if (!f || !confirm('Replace all cRating balances, rewards and settings with this backup?')) return;
+    try {
+      importData(await f.text());
+      setMsg('Backup loaded.');
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+  return (
+    <details>
+      <summary>Backup</summary>
+      <fieldset>
+        <div className="row-buttons">
+          <button onClick={save}>Export</button>
+          <button onClick={() => file.current?.click()}>Import…</button>
+        </div>
+        <input ref={file} type="file" accept="application/json" hidden onChange={(e) => load(e.target.files?.[0])} />
+        {msg && <small>{msg}</small>}
+        <small className="muted">Balances live in this app on this PC. Export now and then to keep a copy.</small>
+      </fieldset>
+    </details>
+  );
+}

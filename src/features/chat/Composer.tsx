@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useSession } from '../../session';
 import { run, HELP } from './commands';
 import { handle as botHandle, markSent } from '../bot/bot';
+import { handleCRating } from '../crating/run';
 import { fire } from '../triggers/triggers';
 
 export function Composer() {
@@ -19,7 +20,7 @@ export function Composer() {
     if (!cmd) return;
     // Your own !commands are handled here, once.
     const me = useSession.getState().auth?.login ?? 'you';
-    botHandle({ login: me, name: me, text: s, self: true });
+    if (!handleCRating({ login: me, name: me, text: s, self: true })) botHandle({ login: me, name: me, text: s, self: true });
     fire('command', { user: me, command: s.slice(1).split(/\s+/)[0], message: s.split(/\s+/).slice(1).join(' '), badges: 'broadcaster/1' });
   };
 

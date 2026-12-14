@@ -26,6 +26,10 @@ import { startKick } from './features/kick/kick';
 import { startYouTube } from './features/youtube/youtube';
 import { startStreamElements, startStreamlabs } from './features/donations/donations';
 import { useConnection } from './useConnection';
+import { CRatingPanel } from './features/crating/CRatingPanel';
+import { startCRating } from './features/crating/run';
+import { useCRating } from './features/crating/crating';
+import { startIracing, iracingAvailable } from './features/iracing/iracing';
 import { obsConnect, obsDisconnect } from './features/obs/obs';
 import { StatusBar } from './features/stream/StatusBar';
 import { GreetBox } from './features/greet/GreetBox';
@@ -104,6 +108,12 @@ export function App() {
   useEffect(() => void (window as any).chairiochat?.setAutostart(autostart), [autostart]); // desktop app only; re-applied each start
   const gpu = useSettings((s) => s.gpu);
   useEffect(() => void (window as any).chairiochat?.setGpu?.(gpu), [gpu]); // saved for the shell, used at its next start
+  // cRating + iRacing: your own channel (or demo) only.
+  const cr = useCRating((s) => s.config.enabled);
+  const ir = useCRating((s) => s.config.iracing);
+  const own = broadcaster || demo;
+  useConnection(cr && own ? startCRating : null, [cr, own]);
+  useConnection(cr && ir && own && (demo || iracingAvailable()) ? () => startIracing(demo) : null, [cr, ir, own, demo]);
   useConnection(kickChannel ? () => startKick(kickChannel) : null, [kickChannel]);
   useConnection(youtubeKey && youtubeSource ? () => startYouTube(youtubeKey, youtubeSource) : null, [youtubeKey, youtubeSource]);
   useConnection(seToken ? () => startStreamElements(seToken) : null, [seToken]);
@@ -172,6 +182,7 @@ export function App() {
         {panel === 'overlays' && <OverlaysPanel />}
         {panel === 'obs' && <ObsPanel />}
         {panel === 'logs' && <LogsPanel />}
+        {panel === 'crating' && (broadcaster || demo) && <CRatingPanel />}
       </main>
       <Composer />
       <StatusBar />

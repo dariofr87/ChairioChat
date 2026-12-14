@@ -42,6 +42,7 @@ export const SCOPES = [
   'user:read:follows',
   'channel:manage:raids',
   'moderator:read:suspicious_users',
+  'moderator:read:chatters', // cRating: everyone watching earns, not only chatters
 ].join(' ');
 
 const ID = 'https://id.twitch.tv/oauth2';

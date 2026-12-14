@@ -11,6 +11,7 @@ import { predictionOf } from '../polls/polls';
 import { clearchatEvent } from './modlog';
 import { applyRoom } from '../modes/modes';
 import { handle as botHandle, isEcho } from '../bot/bot';
+import { handleCRating, seen } from '../crating/run';
 import { botLogin } from '../bot/account';
 import { fire } from '../triggers/triggers';
 
@@ -56,7 +57,9 @@ export function ingest(m: IrcMsg) {
       });
       if (!source && !fromBot && !isEcho(login, text)) {
         const name = t['display-name'] || login;
-        botHandle({ id: t.id, login, name, text, badges: t.badges });
+        seen(login, name);
+        const msg = { id: t.id, login, name, text, badges: t.badges };
+        if (!handleCRating(msg)) botHandle(msg);
         if (t['first-msg'] === '1') fire('first', { user: name, login, message: text, badges: t.badges });
         if (text[0] === '!') fire('command', { user: name, login, command: text.slice(1).split(/\s+/)[0], message: text.split(/\s+/).slice(1).join(' '), badges: t.badges });
       }

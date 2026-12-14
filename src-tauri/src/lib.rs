@@ -1,5 +1,6 @@
 // Desktop shell (Tauri 2): one window, overlay server, chat logs, start with Windows, Raid Now window, app icon,
-// links open in your browser, data copied over from the Electron version on first start.
+// links open in your browser, data copied over from the Electron version on first start, iRacing telemetry bytes.
+mod irsdk;
 mod legacy;
 mod logs;
 mod server;
@@ -204,6 +205,7 @@ pub fn run() {
             raid_window,
             raid_window_close,
             legacy_storage,
+            irsdk::irsdk_read,
             logs::log_append,
             logs::log_list,
             logs::log_read,

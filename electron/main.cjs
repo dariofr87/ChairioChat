@@ -27,6 +27,10 @@ if (!perf.gpu) app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
 ipcMain.handle('gpu', (_e, on) => { try { fs.writeFileSync(perfFile, JSON.stringify({ gpu: !!on })); } catch {} });
 
+// iRacing telemetry for cRating bets: raw shared-memory bytes, decoded by the page.
+const irsdk = require('./irsdk.cjs');
+ipcMain.handle('irsdk', (_e, offset, len) => irsdk.read(offset, len));
+
 // App icon: a 7TV emote, downloaded once into the data folder (build/icon.png wins if it exists).
 const EMOTE = '01K6Z6407NE5FXN5D7YHY748S3';
 async function icon(win) {

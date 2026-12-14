@@ -4,6 +4,7 @@ import { donation } from '../donations/donations';
 import { forget } from './hello';
 import { useStats, demoAd } from '../stream/stats';
 import { usePolls } from '../polls/polls';
+import { useCRating } from '../crating/crating';
 const USERS = [
   ['pixel_wren', '#FF7F50', 'subscriber/12'],
   ['ModMarta', '#1E90FF', 'moderator/1,subscriber/24'],
@@ -56,6 +57,11 @@ export function startDemo(onLine: (line: string) => void) {
     if (ads && ads.next <= Date.now()) demoAd(90, true);
     const [login, color, badges] = USERS[n % USERS.length];
     if (n % 5 === 0 && n / 5 <= 4) return emit(...EVENTS()[n / 5 - 1]);
+    // A demo race runs (iracing.ts): chatters bet while bets are open, and check their cRating now and then.
+    if (useCRating.getState().round?.state === 'open' && n % 3 === 1) {
+      const [who, c, b] = USERS[(n / 3) % USERS.length | 0];
+      return onLine(`@badges=${b};color=${c};display-name=${who};id=demo-${n};tmi-sent-ts=${Date.now()} :${who.toLowerCase()}!${who.toLowerCase()}@tmi.twitch.tv PRIVMSG #demo :!bet ${pick(['p1', 'p2-3', 'p4-5', 'p6-10', 'podium', 'under', 'over'])} ${pick(['25', '40', '60', 'all'])}`);
+    }
     if (n % 37 === 0)
       return emit('automod.message.hold', {
         user_name: 'sp1cy_tom', user_login: 'sp1cy_tom', message_id: `demo-held-${n}`, reason: 'automod',

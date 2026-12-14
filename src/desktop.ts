@@ -20,6 +20,10 @@ if (inTauri) {
     setGpu: (on: boolean) => invoke('set_gpu', { on: !!on }),
     raidWindow: (channel: string) => invoke('raid_window', { channel: String(channel) }),
     raidWindowClose: () => invoke('raid_window_close'),
+    irsdk: async (offset: number, len: number) => {
+      const b = new Uint8Array(await invoke<ArrayBuffer>('irsdk_read', { offset, len }));
+      return b.length ? b : null;
+    },
     logs: {
       append: (batch: unknown[]) => void invoke('log_append', { batch }).catch(() => {}),
       list: () => invoke('log_list'),

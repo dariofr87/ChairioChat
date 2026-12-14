@@ -1,0 +1,126 @@
+// cRating (ChairioRating): the channel's own points. Earned by watching (while live), chatting, subbing, gifting and
+// winning bets; spent on bets and rewards. Saved on this computer (localStorage) with an export/import in the panel.
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { useSession } from '../../session';
+import type { Round, Settled } from './bets';
+
+export type Viewer = { name: string; cr: number; mins: number; seen: number };
+export type Reward = { name: string; cost: number; cooldown: number; enabled: boolean; reply: string };
+export type Entry = { ts: number; login: string; name: string; delta: number; why: string };
+export type Config = {
+  enabled: boolean;
+  start: number; // balance a new viewer starts with
+  watchEvery: number; // minutes
+  watchAmount: number;
+  chatBonus: number; // extra per watch tick for viewers who chatted in it
+  sub: number; // per sub (Tier 2 ×2, Tier 3 ×5, Prime ×1)
+  gift: number; // per gifted sub, to the gifter
+  minBet: number;
+  maxBet: number; // per market per race: caps how much one viewer can move
+  winBonus: number; // % of a winning stake added on top (the only cRating bets create)
+  maxWin: number; // max payout as a multiple of the stake; anything above is removed (keeps lucky long shots from flooding)
+  incidentLine: number; // incidents "under" = fewer than this
+  autoRounds: boolean; // open at gridding, lock at green, settle at the flag
+  iracing: boolean;
+  confirmBets: boolean;
+  ignore: string; // bots that never earn
+  cmd: { balance: string; top: string; bet: string; rewards: string; redeem: string };
+};
+
+export const DEFAULT_CONFIG: Config = {
+  enabled: true, start: 100, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 300, gift: 150,
+  minBet: 10, maxBet: 500, winBonus: 10, maxWin: 5, incidentLine: 4, autoRounds: true, iracing: true, confirmBets: true,
+  ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
+  cmd: { balance: 'cr', top: 'crtop', bet: 'bet', rewards: 'rewards', redeem: 'redeem' },
+};
+
+type State = { config: Config; viewers: Record<string, Viewer>; log: Entry[]; rewards: Reward[]; round: Round | null; last: Settled | null };
+export const useCRating = create<State>()(
+  persist((): State => ({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null }), {
+    name: 'crating',
+    // Demo mode plays with the real balances in memory but never saves; leaving demo reloads the saved ones.
+    storage: createJSONStorage(() => ({
+      getItem: (k) => globalThis.localStorage?.getItem(k) ?? null,
+      setItem: (k, v) => void (!useSession.getState().demo && globalThis.localStorage?.setItem(k, v)),
+      removeItem: (k) => globalThis.localStorage?.removeItem(k),
+    })),
+    merge: (saved: any, cur) => ({ ...cur, ...saved, config: { ...DEFAULT_CONFIG, ...saved?.config, cmd: { ...DEFAULT_CONFIG.cmd, ...saved?.config?.cmd } } }),
+  }),
+);
+
+useSession.subscribe((s, p) => void (p.demo && !s.demo && useCRating.persist.rehydrate()));
+
+export const fmt = (n: number) => `${Math.round(n).toLocaleString('en-US')} cR`;
+export const LOG_MAX = 500;
+
+export const ignored = (login: string, also: string[] = []) =>
+  [...useCRating.getState().config.ignore.split(','), ...also].some((x) => x.trim().toLowerCase() === login.toLowerCase());
+
+/** The viewer's record, created with the starting balance the first time they show up. */
+export function viewer(login: string, name = login): Viewer {
+  const key = login.toLowerCase();
+  const s = useCRating.getState();
+  const v = s.viewers[key];
+  if (v) return v;
+  const fresh = { name, cr: s.config.start, mins: 0, seen: Date.now() };
+  useCRating.setState({ viewers: { ...s.viewers, [key]: fresh } });
+  return fresh;
+}
+
+/** Changes a balance (never below 0) and logs why. `quiet` skips the log (watch time, ticks every few minutes). */
+export function change(login: string, name: string, delta: number, why: string, quiet = false): number {
+  const key = login.toLowerCase();
+  const v = viewer(key, name);
+  const cr = Math.max(0, Math.round(v.cr + delta));
+  useCRating.setState((s) => ({
+    viewers: { ...s.viewers, [key]: { ...s.viewers[key], name, cr } },
+    log: quiet || !delta ? s.log : [...s.log, { ts: Date.now(), login: key, name, delta: cr - v.cr, why }].slice(-LOG_MAX),
+  }));
+  return cr;
+}
+
+/** Many changes at once (watch ticks, payouts): one store update. */
+export function changeMany(list: { login: string; name: string; delta: number; why: string; mins?: number }[], quiet = false) {
+  if (!list.length) return;
+  const s = useCRating.getState();
+  const viewers = { ...s.viewers };
+  const log = [...s.log];
+  const now = Date.now();
+  for (const c of list) {
+    const key = c.login.toLowerCase();
+    const v = viewers[key] ?? { name: c.name, cr: s.config.start, mins: 0, seen: now };
+    const cr = Math.max(0, Math.round(v.cr + c.delta));
+    viewers[key] = { ...v, name: c.name, cr, mins: v.mins + (c.mins ?? 0), seen: now };
+    if (!quiet && cr !== v.cr) log.push({ ts: now, login: key, name: c.name, delta: cr - v.cr, why: c.why });
+  }
+  useCRating.setState({ viewers, log: log.slice(-LOG_MAX) });
+}
+
+export const balance = (login: string) => useCRating.getState().viewers[login.toLowerCase()]?.cr ?? 0;
+
+/** Leaderboard, highest first. */
+export const ranking = () =>
+  Object.entries(useCRating.getState().viewers)
+    .map(([login, v]) => ({ login, ...v }))
+    .sort((a, b) => b.cr - a.cr);
+
+export const rankOf = (login: string) => ranking().findIndex((v) => v.login === login.toLowerCase()) + 1;
+
+/** Reverses one log entry (e.g. a redeem you refunded). */
+export function undo(i: number) {
+  const e = useCRating.getState().log[i];
+  if (!e) return;
+  change(e.login, e.name, -e.delta, `undo: ${e.why}`);
+}
+
+/** Backup as JSON (viewers, rewards, settings, log). Import replaces everything. */
+export const exportData = () => {
+  const { config, viewers, rewards, log } = useCRating.getState();
+  return JSON.stringify({ app: 'ChairioChat cRating', version: 1, saved: new Date().toISOString(), config, viewers, rewards, log });
+};
+export function importData(json: string) {
+  const d = JSON.parse(json);
+  if (!d || typeof d.viewers !== 'object') throw new Error('That is not a cRating backup.');
+  useCRating.setState({ config: { ...DEFAULT_CONFIG, ...d.config }, viewers: d.viewers, rewards: d.rewards ?? [], log: d.log ?? [] });
+}

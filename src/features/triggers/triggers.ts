@@ -199,8 +199,13 @@ const mine = () => {
 };
 
 /** Features call this when something happens. */
+/** Other features that react to the same events (cRating: subs/gifts). Called before triggers, own channel only. */
+const listeners: ((type: EventType, v: Vars) => void)[] = [];
+export const onFire = (f: (type: EventType, v: Vars) => void) => void listeners.push(f);
+
 export function fire(type: EventType, v: Vars) {
   if (!mine()) return;
+  for (const f of listeners) f(type, v);
   // Prime subs use your Sub triggers until you make a Prime one.
   if (type === 'prime' && !useTriggers.getState().triggers.some((t) => t.enabled && t.on === 'prime')) type = 'sub';
   for (const t of useTriggers.getState().triggers) {

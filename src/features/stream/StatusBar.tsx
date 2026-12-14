@@ -17,6 +17,7 @@ const PANELS: [PanelId, string, string, string, boolean?][] = [
   ['polls', 'M9 6h11M9 12h11M9 18h11M4.5 6h0M4.5 12h0M4.5 18h0', '#a78bfa', 'Polls & predictions', true],
   ['raid', 'M3 11a9 7 0 0 1 18 0M3 11l7 7M21 11l-7 7M12 11v7M10 18h4v3h-4z', '#fb7185', 'Raid', true],
   ['bot', 'M5 8h14v11H5zM12 4v4M9.5 12.5h0M14.5 12.5h0M9 16h6M2 13v2M22 13v2', '#c084fc', 'Bot commands & timers'],
+  ['crating', 'M5 21V4M5 4h14l-3 4.5 3 4.5H5M9 4v9M13 4v9M5 8.5h14', '#a78bfa', 'cRating & race bets', true],
   ['triggers', 'M13 2 4 14h7l-1 8 9-12h-7z', '#f97316', 'Triggers'],
   ['timers', 'M12 5.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 1 0 0-15zM12 9.5V13l2.5 1.5M10 2.5h4', '#facc15', 'Timers'],
   ['logs', 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', '#94a3b8', 'Chat logs'],
@@ -110,7 +111,7 @@ export function StatusBar() {
     if (id === 'ads') return broadcaster || demo ? <AdTimer roomId={roomId ?? 'demo'} /> : null;
     const p = PANELS.find((x) => x[0] === id)!;
     const [, d, color, title, own] = p;
-    if (own && !broadcaster && !(demo && (id === 'raid' || id === 'polls'))) return null;
+    if (own && !broadcaster && !(demo && (id === 'raid' || id === 'polls' || id === 'crating'))) return null;
     return (
       <button aria-label={title} title={title} className={`panel-btn ${panel === id ? 'on' : ''}`} style={{ '--c': color } as React.CSSProperties}
         onClick={() => useSession.setState({ panel: panel === id ? null : (id as PanelId) })}>
