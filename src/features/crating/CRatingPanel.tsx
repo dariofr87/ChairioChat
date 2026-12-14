@@ -71,7 +71,8 @@ function RaceBets() {
             {gridLine() && <><br /><small className="muted">{gridLine()}</small></>}
             <br />
             <small className="muted">
-              Incident line {round.line}x from {round.info?.seriesRaces ? `${round.info.seriesRaces} race${round.info.seriesRaces > 1 ? 's' : ''} in this series${round.info.seriesRaces < 10 ? ' + your others' : ''}` : round.info?.series ? 'your races (none in this series yet)' : 'your races'}
+              {round.info?.seriesRaces ? `${round.info.seriesRaces} race${round.info.seriesRaces > 1 ? 's' : ''} in this series${round.info.seriesRaces < 10 ? ' + your others' : ''}` : round.info?.series ? 'Your races (none in this series yet)' : 'Your races'}
+              : form {(round.info?.form ?? 0) >= 0 ? '+' : ''}{(round.info?.form ?? 0).toFixed(2)} · DNF {Math.round((round.info?.dnf ?? 0) * 100)}% · incident line {round.line}x
             </small>
           </p>
           {round.state === 'open' && round.green && <CloseCountdown green={round.green} />}
@@ -232,7 +233,7 @@ function Settings() {
           </label>
         ))}
         <small className="muted">
-          Odds: your grid slot (live position once the race is on) and iRating against your class, plus your form, learned from how your finishes compared with the odds. DNF and incident chances from your last 20 races ({races} saved{races ? `; form ${form >= 0 ? '+' : ''}${form.toFixed(2)}` : ''}). After the green they are cut a little more every second until bets close. Each pick pays its fair price minus the margin, so on average bets remove cR.{' '}
+          Odds: your grid slot (live position once the race is on) and iRating against your class, plus your form, learned from how your finishes compared with the odds. DNF and incident chances from your last 20 races ({races} saved{races ? `; overall form ${form >= 0 ? '+' : ''}${form.toFixed(2)}` : ''}). After the green they are cut a little more every second until bets close. Each pick pays its fair price minus the margin, so on average bets remove cR.{' '}
           {races > 0 && <button className="link" onClick={() => confirm('Forget your saved race results?') && useCRating.setState({ races: [] })}>Forget</button>}
         </small>
         <label className="switch-row"><input type="checkbox" checked={config.iracing} onChange={(e) => setConfig({ iracing: e.target.checked })} /> Read iRacing (same PC)</label>

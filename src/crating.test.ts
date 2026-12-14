@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/iracing/irsdk';
 import { classField } from './features/iracing/iracing';
-import { price, surprise, formOf, halfLine, incidentLine } from './features/crating/odds';
+import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
 import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, finishOutcome, incidentOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
 import { handleCRating } from './features/crating/run';
@@ -221,6 +221,18 @@ describe('fixed odds', () => {
     const p = price(f, good, 3.5, cfg);
     expect(p.info.form).toBeGreaterThan(0.5);
     expect(p.chance.win + p.chance.top5).toBeGreaterThan(2 * (base.chance.win + base.chance.top5));
+    // in a series: those races first, your overall form fills in while there are few
+    const bad = surprise(base.dist, 18)!;
+    const tough = [...good, ...Array.from({ length: 8 }, (_, i) => ({ at: i, pos: 18, field: 20, start: 10, inc: 2, dnf: false, z: bad, series: 7 }))];
+    expect(formOf(tough, 7)).toBeLessThan(0);
+    expect(formOf(tough, 7)).toBeGreaterThan(formOf(tough.slice(-8), 7)); // the good overall form softens it
+    expect(formOf(tough)).toBeGreaterThan(formOf(tough, 7));
+    expect(formOf(tough, 99)).toBe(formOf(tough)); // no races in that series
+    const fSeries = price(f, tough, 3.5, cfg, undefined, 7);
+    expect(fSeries.chance.win + fSeries.chance.top5).toBeLessThan(base.chance.win + base.chance.top5);
+    // DNFs too
+    const crashy = Array.from({ length: 6 }, (_, i) => ({ at: i, pos: 0, field: 20, start: 10, inc: 9, dnf: i < 4, series: 7 }));
+    expect(dnfOf([...good, ...crashy], 7)).toBeGreaterThan(2 * dnfOf([...good, ...crashy]));
     // one good race barely moves it
     expect(formOf(good.slice(0, 1))).toBeLessThan(0.4);
   });

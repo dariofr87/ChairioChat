@@ -55,9 +55,10 @@ cRating (ChairioRating) is your channel's own points, run by ChairioChat in your
   - **Fixed odds**, posted in chat when bets open (`!odds` shows the current ones), e.g. `Start P14/20 · SOF 1,450 · you 2,100 · win ×10 · top5 ×2.9 …`. A bet pays stake × the odds it was placed at; losing stakes are removed.
     - Finish odds come from a simulation of the race against every car in your class: your grid slot and your iRating against each rival's. Starting last in a field far below your iRating still makes a top 5 likely, so those picks pay little.
     - **Your form:** after each race the app checks how your finish compared with what it expected and adjusts your pace for the next races. It moves slowly: one great race barely changes it, a run of them does.
+    - **Per series:** your form and your DNF chance come from your last 20 races in the same iRacing series first; your other races fill in while you have only a few there. Hosted and test sessions use all your races.
     - **After the green:** the odds follow your live position and incidents so far, and are cut a bit more every second, up to 40% less by the time bets close. Late bettors know more, so they get paid less.
     - The incident line is set when bets open, at the half point that splits your races closest to 50/50 (a clean run brings it down, a messy one up). It uses your last 20 finished races **in the same iRacing series** first; your other races fill in while you have only a few in that series. Hosted and test sessions use all your races. With no history it starts at 3.5x (changeable in the panel).
-    - DNF odds learn from your last 20 races (no history: 8%).
+    - DNF odds learn from your races (no history: 8%).
     - Grid comes from iRacing's qualifying results. If it's wrong or missing, type your slot in the panel and press **Update odds** before the green (bets already placed keep their odds).
   - **Caps against inflation:** every pick pays 10% under its fair price (house margin), odds go up to ×10, picks that are near certain or impossible are closed, and a viewer can bet at most 500 cR per pick per race. On average, bets remove cR.
   - If you leave the race before the green, everyone is refunded. If you leave mid-race, it counts as `dnf`.

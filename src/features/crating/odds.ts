@@ -1,6 +1,7 @@
 // Fixed race odds. Your finish is simulated against every rival in your class: pace from iRating (1200 more = beats
 // them 10 times out of 11), a head start per grid slot (in the race: per place of the live order), and your "form",
-// learned from how your past finishes compared with what this model expected. DNF from your last races; incidents over/under a half-point line
+// learned from how your past finishes compared with what this model expected. Form and DNF use your races in the
+// same iRacing series first, backed by your others while there are few. DNF from your last races; incidents over/under a half-point line
 // that splits your recent races (in this series when there are some) about 50/50. Odds = (1 − margin) / chance, capped; once the race is on they are cut more the
 // longer it has run (lateCut), so late bets with more information pay less. Picks that are near certain, impossible,
 // or need a bigger field are closed.
@@ -77,10 +78,27 @@ export function surprise(dist: number[], pos: number): number | undefined {
   return probit(Math.min(0.98, Math.max(0.02, q)));
 }
 
-/** Learned pace adjustment: positive = you beat the model's expectations. Starts at 0 and needs a few races to move. */
-export const formOf = (history: RaceRecord[]) => {
-  const z = history.slice(-20).filter((r) => !r.dnf && r.z !== undefined).map((r) => r.z!);
-  return -z.reduce((a, b) => a + b, 0) / (z.length + FORM_PRIOR);
+const SERIES_PRIOR = 4; // races in a series before they count as much as your others
+
+/** Your last 20 races in this iRacing series, DNFs included (0/undefined = hosted or unknown: none). */
+const inSeries = (history: RaceRecord[], series?: number) => (series ? history.filter((r) => r.series === series).slice(-20) : []);
+
+/** Learned pace adjustment: positive = you beat the model's expectations. Starts at 0 and needs a few races to move.
+ * With a series: your races in it, backed by your overall form while there are few. */
+export const formOf = (history: RaceRecord[], series?: number) => {
+  const zs = (list: RaceRecord[]) => list.filter((r) => !r.dnf && r.z !== undefined).map((r) => -r.z!);
+  const all = zs(history.slice(-20));
+  const overall = all.reduce((a, b) => a + b, 0) / (all.length + FORM_PRIOR);
+  const same = zs(inSeries(history, series));
+  return same.length ? (same.reduce((a, b) => a + b, 0) + SERIES_PRIOR * overall) / (same.length + SERIES_PRIOR) : overall;
+};
+
+/** DNF chance: last 20 races (no history: 8%), then your races in this series, backed by that while there are few. */
+export const dnfOf = (history: RaceRecord[], series?: number) => {
+  const recent = history.slice(-20);
+  const overall = (recent.filter((r) => r.dnf).length + 0.5) / (recent.length + 6);
+  const same = inSeries(history, series);
+  return same.length ? (same.filter((r) => r.dnf).length + SERIES_PRIOR * overall) / (same.length + SERIES_PRIOR) : overall;
 };
 
 /** A half-point incident line (3.5 = 3x or fewer is under, 4x or more is over). Whole numbers from older settings
@@ -96,7 +114,7 @@ const poissonCdf = (k: number, m: number) => {
 };
 
 /** Your last 20 finished races in this iRacing series (0/undefined = hosted or unknown: none). */
-export const seriesRaces = (history: RaceRecord[], series?: number) => (series ? history.filter((r) => r.series === series && !r.dnf).slice(-20) : []);
+export const seriesRaces = (history: RaceRecord[], series?: number) => inSeries(history, series).filter((r) => !r.dnf);
 
 /** P(incidents ≤ k): your finished races in this series, backed by your last 20 finished races overall while there are
  * few in the series, and those by a guess centred on `fallback` while there are few at all. */
@@ -130,11 +148,10 @@ export function price(field: Entrant[], history: RaceRecord[], line: number, cfg
   }));
   const me = all.find((e) => e.me) ?? all[0];
   const rivals = all.filter((e) => e !== me);
-  const recent = history.slice(-20);
-  const form = formOf(history);
+  const form = formOf(history, series);
   // No history: 8% DNF. Over = more than the line; in the race, counting the incidents you already have (and,
   // conservatively, a whole race of them still to come).
-  const dnf = (recent.filter((r) => r.dnf).length + 0.5) / (recent.length + 6);
+  const dnf = dnfOf(history, series);
   const over = 1 - incidentCdf(history, cfg.incidentLine, series)(Math.floor(line) - (live?.incidents ?? 0));
   const dist = positions(me, rivals, form);
   const chance: Record<string, number> = { dnf, under: 1 - over, over };
@@ -149,7 +166,7 @@ export function price(field: Entrant[], history: RaceRecord[], line: number, cfg
     odds,
     chance,
     dist,
-    info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, over, form, series, seriesRaces: seriesRaces(history, series).length, ...(live && { pos: me.now || undefined, minutes: live.minutes }) },
+    info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, over, form, series, seriesRaces: inSeries(history, series).length, ...(live && { pos: me.now || undefined, minutes: live.minutes }) },
   };
 }
 
