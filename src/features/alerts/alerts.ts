@@ -7,6 +7,7 @@ import { credit, useStats } from '../stream/stats';
 import { colorOf, knownColor } from '../chat/colors';
 import { isFirstToday } from '../chat/hello';
 import { fire } from '../triggers/triggers';
+import { giftReceived } from '../crating/run';
 import { helix } from '../../twitch/helix';
 import { useSession } from '../../session';
 
@@ -57,6 +58,8 @@ function fireUsernotice(m: IrcMsg) {
   const tier = plan === 'Prime' ? 'Prime' : plan ? `Tier ${Number(plan) / 1000}` : undefined;
   const login = t.login ?? '';
   const num = (k: string) => Number(t[k]) || 0;
+  // cRating for the recipient: every subgift, including each sub of a gift bomb
+  if (id === 'subgift') giftReceived(t['msg-param-recipient-user-name'] ?? '', t['msg-param-recipient-display-name'] ?? '', tier);
   if (id === 'sub' || id === 'resub') {
     const months = num('msg-param-cumulative-months') || 1;
     fire(plan === 'Prime' ? 'prime' : 'sub', {

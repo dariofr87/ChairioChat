@@ -43,7 +43,7 @@ Hover a message for reply, delete, timeout (10 min) and ban buttons. The mod log
 
 cRating (ChairioRating) is your channel's own points, run by ChairioChat in your channel (footer flag button → **cRating & race bets**).
 
-- **Earning:** new viewers start with 100 cR. While you're live, everyone watching gets 5 cR every 5 minutes, plus 5 if they chatted. A sub earns 300 (Tier 2 ×2, Tier 3 ×5) and each gifted sub earns 150 for the gifter. Winning bets also earn. All amounts can be changed in the panel.
+- **Earning:** new viewers start with 200 cR. While you're live, everyone watching gets 5 cR every 5 minutes, plus 5 once if they chatted in those 5 minutes (not per message). A sub earns 500 (Tier 2 ×2, Tier 3 ×5), and each gifted sub earns 250 for the gifter and 250 for whoever got it. Winning bets also earn. All amounts can be changed in the panel.
   - Counting viewers who never chat needs Twitch's viewer list: log out and back in once. Until then only chatters earn.
   - Bots in the "Never earn" list, you and your bot account never earn.
 - **Spending:** add rewards in the panel. Viewers type `!rewards` and `!redeem <name> [message]`. A redeem shows in the events column and runs your Channel point redemption triggers (set the trigger's filter to the reward name), so it can play sounds or switch OBS scenes.

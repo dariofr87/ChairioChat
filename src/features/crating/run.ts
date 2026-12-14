@@ -88,6 +88,13 @@ onFire((type, v) => {
   if (type === 'gift') change(String(v.login), String(v.user), config.gift * mult * (Number(v.gifts) || 1), `gifted ${v.gifts} sub${Number(v.gifts) > 1 ? 's' : ''}`);
 });
 
+/** Someone got a gifted sub (every one of a gift bomb too), called from alerts.ts. */
+export function giftReceived(login: string, name: string, tier = 'Tier 1') {
+  if (!on() || !login || ignored(login, [me(), botLogin() ?? ''])) return;
+  const { config } = useCRating.getState();
+  change(login, name || login, config.giftee * (TIER[tier] ?? 1), `got a gifted sub (${tier})`);
+}
+
 // ---- chat commands ----
 
 const lastRedeem = new Map<string, number>();

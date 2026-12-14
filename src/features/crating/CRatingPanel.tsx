@@ -233,6 +233,7 @@ const NUMS: [keyof Config, string][] = [
   ['chatBonus', 'Extra if they chatted in that time'],
   ['sub', 'Per sub (Tier 2 ×2, Tier 3 ×5)'],
   ['gift', 'Per gifted sub (to the gifter)'],
+  ['giftee', 'Per gifted sub (to whoever got it)'],
   ['minBet', 'Minimum bet'],
   ['maxBet', 'Maximum bet per pick per race'],
   ['margin', 'House margin (%; odds pay this much under fair)'],

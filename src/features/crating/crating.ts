@@ -17,6 +17,7 @@ export type Config = {
   chatBonus: number; // extra per watch tick for viewers who chatted in it
   sub: number; // per sub (Tier 2 ×2, Tier 3 ×5, Prime ×1)
   gift: number; // per gifted sub, to the gifter
+  giftee: number; // to whoever got a gifted sub
   minBet: number;
   maxBet: number; // per market per race: caps how much one viewer can move
   margin: number; // house edge in %: odds pay (100 − margin)% of the fair price, so on average bets remove cR
@@ -35,7 +36,7 @@ export type Config = {
 };
 
 export const DEFAULT_CONFIG: Config = {
-  enabled: true, start: 100, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 300, gift: 150,
+  enabled: true, start: 200, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 500, gift: 250, giftee: 250,
   minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, earlyMinutes: 4, incidentLine: 3.5, bets: true, autoRounds: true, iracing: true, confirmBets: true,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
   cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
@@ -45,10 +46,14 @@ type State = { config: Config; viewers: Record<string, Viewer>; log: Entry[]; re
 export const useCRating = create<State>()(
   persist((): State => ({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }), {
     name: 'crating',
-    // v1: the early-odds bonus default went from +1 to +0.5 (a saved +1 was the old default)
-    version: 1,
+    // Saved values that were the old defaults move to the new ones (values you changed stay).
+    // v1: early-odds bonus +1 -> +0.5. v2: start 100 -> 200, sub 300 -> 500, gift 150 -> 250.
+    version: 2,
     migrate: (saved: any, v) => {
-      if (v < 1 && saved?.config?.earlyBonus === 1) saved.config.earlyBonus = 0.5;
+      const c = saved?.config;
+      if (!c) return saved;
+      if (v < 1 && c.earlyBonus === 1) c.earlyBonus = 0.5;
+      if (v < 2) for (const [k, old] of [['start', 100], ['sub', 300], ['gift', 150]] as const) if (c[k] === old) c[k] = DEFAULT_CONFIG[k];
       return saved;
     },
     // Demo mode plays with the real balances in memory but never saves; leaving demo reloads the saved ones.

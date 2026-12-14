@@ -6,7 +6,7 @@ import { betsView } from './features/crating/betsOverlay';
 import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
 import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, undoResult, redoResult, finishOutcome, incidentOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
-import { handleCRating, startCRating } from './features/crating/run';
+import { handleCRating, startCRating, giftReceived } from './features/crating/run';
 import { useSession } from './session';
 import { useChat } from './features/chat/store';
 
@@ -264,7 +264,7 @@ describe('fixed odds', () => {
 
 describe('cRating', () => {
   beforeEach(() => {
-    useCRating.setState({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] });
+    useCRating.setState({ config: { ...DEFAULT_CONFIG, start: 100 }, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }); // tests count from a 100 start
     useSession.setState({ demo: true, channel: 'demo' });
     useChat.setState({ messages: [] });
   });
@@ -388,6 +388,10 @@ describe('cRating', () => {
     localStorage.setItem('crating', JSON.stringify({ state: { config: { earlyBonus: 1 } }, version: 1 }));
     await useCRating.persist.rehydrate();
     expect(useCRating.getState().config.earlyBonus).toBe(1);
+    // v2: earning values that were the old defaults move to the new ones, changed ones stay
+    localStorage.setItem('crating', JSON.stringify({ state: { config: { start: 100, sub: 300, gift: 400 } }, version: 1 }));
+    await useCRating.persist.rehydrate();
+    expect(useCRating.getState().config).toMatchObject({ start: 200, sub: 500, gift: 400, giftee: 250 });
     localStorage.removeItem('crating');
   });
 
@@ -474,6 +478,15 @@ describe('cRating', () => {
     }
     expect(handleCRating({ login: 'ann', name: 'Ann', text: '!bet win 10' } as any)).toBe(false);
     expect(handleCRating({ login: 'ann', name: 'Ann', text: '!odds' } as any)).toBe(false);
+  });
+
+  it('gift recipients get cRating (tier multiplier), not the broadcaster', () => {
+    giftReceived('otter', 'Otter');
+    expect(balance('otter')).toBe(100 + 250);
+    giftReceived('fox', 'Fox', 'Tier 3');
+    expect(balance('fox')).toBe(100 + 250 * 5);
+    giftReceived('demo', 'Demo');
+    expect(useCRating.getState().viewers.demo).toBeUndefined();
   });
 
   it('chat: balance, bets, rewards with cooldown and cost', () => {
