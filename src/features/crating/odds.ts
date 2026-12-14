@@ -1,12 +1,12 @@
 // Fixed race odds. Your finish is simulated against every rival in your class: pace from iRating (1200 more = beats
 // them 10 times out of 11), a head start per grid slot (in the race: per place of the live order), and your "form",
 // learned from how your past finishes compared with what this model expected. DNF from your last races; incidents over/under a half-point line
-// that splits your recent races about 50/50. Odds = (1 − margin) / chance, capped; once the race is on they are cut more the
+// that splits your recent races (in this series when there are some) about 50/50. Odds = (1 − margin) / chance, capped; once the race is on they are cut more the
 // longer it has run (lateCut), so late bets with more information pay less. Picks that are near certain, impossible,
 // or need a bigger field are closed.
 export type Entrant = { ir: number; start: number; now?: number; me?: boolean }; // start/now 0 = unknown
-export type RaceRecord = { at: number; pos: number; field: number; start: number; inc: number; dnf: boolean; z?: number };
-export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; over: number; form: number; pos?: number; minutes?: number };
+export type RaceRecord = { at: number; pos: number; field: number; start: number; inc: number; dnf: boolean; z?: number; series?: number };
+export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; over: number; form: number; pos?: number; minutes?: number; series?: number; seriesRaces?: number };
 export type Priced = { odds: Record<string, number>; chance: Record<string, number>; info: OddsInfo; dist: number[] };
 export type Live = { minutes: number; incidents: number }; // since the green flag
 export type PriceConfig = { margin: number; maxOdds: number; lateCut: number; closeAfter: number };
@@ -95,16 +95,22 @@ const poissonCdf = (k: number, m: number) => {
   return Math.min(1, sum);
 };
 
-/** P(incidents ≤ k) from your finished races (last 20), blended with a guess centred on `fallback` while there are few. */
-export function incidentCdf(history: RaceRecord[], fallback: number) {
+/** Your last 20 finished races in this iRacing series (0/undefined = hosted or unknown: none). */
+export const seriesRaces = (history: RaceRecord[], series?: number) => (series ? history.filter((r) => r.series === series && !r.dnf).slice(-20) : []);
+
+/** P(incidents ≤ k): your finished races in this series, backed by your last 20 finished races overall while there are
+ * few in the series, and those by a guess centred on `fallback` while there are few at all. */
+export function incidentCdf(history: RaceRecord[], fallback: number, series?: number) {
   const inc = history.slice(-20).filter((r) => !r.dnf).map((r) => r.inc);
   const m = (inc.reduce((a, b) => a + b, 0) + INC_PRIOR * (halfLine(fallback) + 0.17)) / (inc.length + INC_PRIOR);
-  return (k: number) => (k < 0 ? 0 : (inc.filter((x) => x <= k).length + INC_PRIOR * poissonCdf(k, m)) / (inc.length + INC_PRIOR));
+  const all = (k: number) => (k < 0 ? 0 : (inc.filter((x) => x <= k).length + INC_PRIOR * poissonCdf(k, m)) / (inc.length + INC_PRIOR));
+  const same = seriesRaces(history, series).map((r) => r.inc);
+  return same.length ? (k: number) => (k < 0 ? 0 : (same.filter((x) => x <= k).length + INC_PRIOR * all(k)) / (same.length + INC_PRIOR)) : all;
 }
 
-/** The half-point line that splits your recent races closest to 50/50 (set when bets open, fixed for the race). */
-export function incidentLine(history: RaceRecord[], fallback: number) {
-  const F = incidentCdf(history, fallback);
+/** The half-point line that splits your recent races (this series first) closest to 50/50; set when bets open. */
+export function incidentLine(history: RaceRecord[], fallback: number, series?: number) {
+  const F = incidentCdf(history, fallback, series);
   let best = 0;
   for (let k = 1; k <= 60; k++) if (Math.abs(F(k) - 0.5) < Math.abs(F(best) - 0.5)) best = k;
   return best + 0.5;
@@ -114,7 +120,7 @@ export function incidentLine(history: RaceRecord[], fallback: number) {
 const tidy = (o: number) => (o < 2 ? Math.floor(o * 20) / 20 : o < 10 ? Math.floor(o * 10) / 10 : Math.floor(o));
 
 /** `line` = the round's half-point incident line; `fallback` = the settings' line, for the guess with no history. */
-export function price(field: Entrant[], history: RaceRecord[], line: number, cfg: PriceConfig & { incidentLine: number }, live?: Live): Priced {
+export function price(field: Entrant[], history: RaceRecord[], line: number, cfg: PriceConfig & { incidentLine: number }, live?: Live, series?: number): Priced {
   const known = field.filter((e) => e.ir > 0);
   const avg = known.length ? known.reduce((a, e) => a + e.ir, 0) / known.length : 1500;
   const all = (field.length > 1 ? field : ([{ ir: avg, start: 0, me: true }, ...Array.from({ length: 15 }, () => ({ ir: avg, start: 0 }))] as Entrant[])).map((e) => ({
@@ -129,7 +135,7 @@ export function price(field: Entrant[], history: RaceRecord[], line: number, cfg
   // No history: 8% DNF. Over = more than the line; in the race, counting the incidents you already have (and,
   // conservatively, a whole race of them still to come).
   const dnf = (recent.filter((r) => r.dnf).length + 0.5) / (recent.length + 6);
-  const over = 1 - incidentCdf(history, cfg.incidentLine)(Math.floor(line) - (live?.incidents ?? 0));
+  const over = 1 - incidentCdf(history, cfg.incidentLine, series)(Math.floor(line) - (live?.incidents ?? 0));
   const dist = positions(me, rivals, form);
   const chance: Record<string, number> = { dnf, under: 1 - over, over };
   for (const [code, a, b] of BUCKETS) chance[code] = all.length >= Math.max(2, b === a ? 2 : b) ? (1 - dnf) * dist.slice(a - 1, Math.min(b, dist.length)).reduce((x, y) => x + y, 0) : 0;
@@ -143,7 +149,7 @@ export function price(field: Entrant[], history: RaceRecord[], line: number, cfg
     odds,
     chance,
     dist,
-    info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, over, form, ...(live && { pos: me.now || undefined, minutes: live.minutes }) },
+    info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, over, form, series, seriesRaces: seriesRaces(history, series).length, ...(live && { pos: me.now || undefined, minutes: live.minutes }) },
   };
 }
 

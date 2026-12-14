@@ -15,6 +15,7 @@ function image() {
 WeekendInfo:
  TrackName: spa
  SubSessionID: 777
+ SeriesID: 228
 SessionInfo:
  Sessions:
  - SessionNum: 0
@@ -110,6 +111,7 @@ describe('iRacing memory', () => {
     expect(readVar(buf, vars.get('Nope'))).toBeUndefined();
     const s = parseSession(new TextDecoder('latin1').decode(b.subarray(h.sessionInfoOffset, h.sessionInfoOffset + h.sessionInfoLen)));
     expect(s.subSession).toBe('777');
+    expect(s.series).toBe(228);
     expect(s.playerIdx).toBe(1);
     expect(s.drivers.map((x) => [x.idx, x.name, x.number, x.irating])).toEqual([[1, 'Chairio', '7', 2500], [4, 'Rival Racer', '12', 3100], [5, 'Fast Prototype', '1', 4000]]);
     expect(s.qualify).toEqual([5, 4, 1]);
@@ -196,6 +198,15 @@ describe('fixed odds', () => {
       const p = price(field(10, 1500, 5, 1500), h, incidentLine(h, 3.5), cfg);
       expect(Math.abs(p.chance.over - 0.5)).toBeLessThan(0.15);
     }
+    // races in this series count first: a clean driver overall who is messy in this series gets a high line
+    const inSeries = [7, 9, 8, 10, 6, 9, 8, 11].map((x) => ({ ...race(x), series: 228 }));
+    const mixed = [...clean, ...inSeries.slice(0, 2), ...clean, ...inSeries.slice(2)];
+    expect(incidentLine(mixed, 3.5)).toBeLessThan(incidentLine(mixed, 3.5, 228));
+    expect(incidentLine(mixed, 3.5, 228)).toBeGreaterThan(5);
+    expect(incidentLine(mixed, 3.5, 999)).toBe(incidentLine(mixed, 3.5)); // no races in that series: all races
+    const p228 = price(field(10, 1500, 5, 1500), mixed, incidentLine(mixed, 3.5, 228), cfg, undefined, 228);
+    expect(p228.info).toMatchObject({ series: 228, seriesRaces: 8 });
+    expect(Math.abs(p228.chance.over - 0.5)).toBeLessThan(0.15);
     // settling: 3x is under a 3.5 line, 4x is over
     expect([incidentOutcome(3, 3.5), incidentOutcome(4, 3.5)]).toEqual(['under', 'over']);
   });

@@ -202,9 +202,10 @@ function priced(start?: number) {
     field = rivals.map((e, i) => ({ ...e, start: i + 1 }));
   }
   // the incident line is set when bets open and kept for the race
-  const line = round?.line ?? incidentLine(races, config.incidentLine);
+  const series = round ? round.info?.series : sim.series;
+  const line = round?.line ?? incidentLine(races, config.incidentLine, series);
   const live = round?.green && round.key === sim.key ? { minutes: raceMinutes(round), incidents: sim.incidents } : undefined;
-  return { line, ...price(field, races, line, config, live) };
+  return { line, ...price(field, races, line, config, live, series) };
 }
 
 // ---- race rounds ----
@@ -228,10 +229,12 @@ export function repriceNow(start?: number, quiet = false) {
 }
 
 /** Your race, for the DNF, incident and form learning next time. */
-function record(r: { dist?: number[]; info?: { start: number } }, s: Sim, dnf: boolean) {
+function record(r: { dist?: number[]; info?: { start: number; series?: number } }, s: Sim, dnf: boolean) {
   const z = dnf ? undefined : surprise(r.dist ?? [], s.position);
-  const rec: RaceRecord = { at: Date.now(), pos: s.position, field: s.field.length || s.fieldSize, start: r.info?.start ?? 0, inc: s.incidents, dnf, ...(z !== undefined && { z }) };
-  useCRating.setState((st) => ({ races: [...st.races, rec].slice(-50) }));
+  const series = r.info?.series || s.series;
+  const rec: RaceRecord = { at: Date.now(), pos: s.position, field: s.field.length || s.fieldSize, start: r.info?.start ?? 0, inc: s.incidents, dnf, ...(z !== undefined && { z }), ...(series && { series }) };
+  // kept long enough to have a few races per series
+  useCRating.setState((st) => ({ races: [...st.races, rec].slice(-300) }));
 }
 
 export function lockNow() {

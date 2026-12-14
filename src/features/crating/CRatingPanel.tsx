@@ -69,6 +69,10 @@ function RaceBets() {
             <b>{round.state === 'open' ? 'Bets open' : 'Bets locked'}</b> · {fmt(round.bets.reduce((a, b) => a + b.amount, 0))} from{' '}
             {new Set(round.bets.map((b) => b.login)).size} viewers
             {gridLine() && <><br /><small className="muted">{gridLine()}</small></>}
+            <br />
+            <small className="muted">
+              Incident line {round.line}x from {round.info?.seriesRaces ? `${round.info.seriesRaces} race${round.info.seriesRaces > 1 ? 's' : ''} in this series${round.info.seriesRaces < 10 ? ' + your others' : ''}` : round.info?.series ? 'your races (none in this series yet)' : 'your races'}
+            </small>
           </p>
           {round.state === 'open' && round.green && <CloseCountdown green={round.green} />}
           {round.state === 'open' && !round.green && (

@@ -9,6 +9,7 @@ export type Sim = {
   source: 'none' | 'iracing' | 'demo';
   connected: boolean;
   key: string; // `${subsession}:${session}`: one race
+  series: number; // iRacing SeriesID (0 = hosted/test)
   sessionType: string;
   state: number;
   driver: string;
@@ -22,7 +23,7 @@ export type Sim = {
   field: Entrant[]; // your class: iRating, grid slot, live class position (0 = unknown), for bet odds
 };
 
-const EMPTY: Sim = { source: 'none', connected: false, key: '', sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, field: [] };
+const EMPTY: Sim = { source: 'none', connected: false, key: '', series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, field: [] };
 export const useIracing = create<Sim>(() => EMPTY);
 
 type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
@@ -96,6 +97,7 @@ export function startIracing(demo: boolean): () => void {
         source: 'iracing',
         connected: true,
         key,
+        series: info.series,
         sessionType: session?.type ?? '',
         state,
         driver: info.drivers.find((d) => d.idx === me)?.name ?? '',
@@ -155,7 +157,7 @@ function demoRace() {
     if (state === STATE.racing && t % 5 === 0) pos = Math.min(12, Math.max(1, pos + (Math.random() < 0.6 ? -1 : 1)));
     if (state === STATE.racing && Math.random() < 0.04) inc += 2;
     useIracing.setState({
-      source: 'demo', connected: true, key: `demo:${race}`, sessionType: 'Race', state: state === STATE.cooldown && t < 110 ? STATE.checkered : state,
+      source: 'demo', connected: true, key: `demo:${race}`, series: 4242, sessionType: 'Race', state: state === STATE.cooldown && t < 110 ? STATE.checkered : state,
       driver: 'You', position: pos, fieldSize: 16, incidents: inc, lap: Math.min(lap, 6), out: false, outReason: '', finished: lap >= 6, field: liveOrder(field, state >= STATE.racing ? pos : 0),
     });
     t++;
