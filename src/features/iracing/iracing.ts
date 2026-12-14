@@ -30,13 +30,15 @@ type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
 const shellRead = (): Read | undefined => (globalThis as any).window?.chairiochat?.irsdk;
 export const iracingAvailable = () => !!shellRead();
 
-/** Your class with grid slots (qualifying order, else the live class position) and the live class position (`now`). */
+/** Your class with grid slots and the live class position (`now`). Grid = qualifying order; cars without a
+ * qualifying time (or every car, when there was no qualifying) line up behind in iRating order. */
 export function classField(info: SessionInfo, me: number, live: number[]): Entrant[] {
   const mine = info.drivers.find((d) => d.idx === me);
   const cls = info.drivers.filter((d) => !mine || d.classId === mine.classId);
   const q = info.qualify.filter((i) => cls.some((d) => d.idx === i));
-  const slot = (idx: number) => (q.length ? (q.indexOf(idx) + 1 || q.length + 1) : live[idx] || 0);
-  return cls.map((d) => ({ ir: d.irating, start: slot(d.idx), now: live[d.idx] || 0, ...(d.idx === me && { me: true }) }));
+  const rest = cls.filter((d) => !q.includes(d.idx)).sort((a, b) => b.irating - a.irating || a.idx - b.idx).map((d) => d.idx);
+  const grid = [...q, ...rest];
+  return cls.map((d) => ({ ir: d.irating, start: grid.indexOf(d.idx) + 1, now: live[d.idx] || 0, ...(d.idx === me && { me: true }) }));
 }
 
 /** Leader's and our lap count when the flag first came out, per race. */

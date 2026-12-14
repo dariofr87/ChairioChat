@@ -117,6 +117,12 @@ describe('iRacing memory', () => {
     expect(s.qualify).toEqual([5, 4, 1]);
     // your class only, grid slots within it
     expect(classField(s, 1, [0, 4, 0, 0, 3])).toEqual([{ ir: 2500, start: 2, now: 4, me: true }, { ir: 3100, start: 1, now: 3 }]);
+    // no qualifying: iRating order (here you, 2500, start behind the 3100)
+    const noQ = { ...s, qualify: [] };
+    expect(classField(noQ, 1, []).map((e) => [e.ir, e.start])).toEqual([[2500, 2], [3100, 1]]);
+    // cars that didn't qualify go behind the qualified ones, by iRating
+    const extra = { ...s, qualify: [1], drivers: [...s.drivers, { idx: 6, name: 'Late', number: '9', irating: 5000, classId: 74 }] };
+    expect(classField(extra, 1, []).map((e) => [e.ir, e.start])).toEqual([[2500, 1], [3100, 3], [5000, 2]]);
     const race = s.sessions.find((x) => x.type === 'Race')!;
     expect(race.num).toBe(2);
     expect(race.results.find((r) => r.carIdx === 1)).toMatchObject({ position: 2, incidents: 4, out: true, outReason: 'Disconnected' });

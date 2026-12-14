@@ -59,7 +59,7 @@ cRating (ChairioRating) is your channel's own points, run by ChairioChat in your
     - **After the green:** the odds follow your live position and incidents so far, and are cut a bit more every second, up to 40% less by the time bets close. Late bettors know more, so they get paid less.
     - The incident line is set when bets open, at the half point that splits your races closest to 50/50 (a clean run brings it down, a messy one up). It uses your last 20 finished races **in the same iRacing series** first; your other races fill in while you have only a few in that series. Hosted and test sessions use all your races. With no history it starts at 3.5x (changeable in the panel).
     - DNF odds learn from your races (no history: 8%).
-    - Grid comes from iRacing's qualifying results. If it's wrong or missing, type your slot in the panel and press **Update odds** before the green (bets already placed keep their odds).
+    - Grid comes from iRacing's qualifying results; with no qualifying (or for cars without a time) it's iRating order. If it's wrong, type your slot in the panel and press **Update odds** before the green (bets already placed keep their odds).
   - **Caps against inflation:** every pick pays 10% under its fair price (house margin), odds go up to ×10, picks that are near certain or impossible are closed, and a viewer can bet at most 500 cR per pick per race. On average, bets remove cR.
   - If you leave the race before the green, everyone is refunded. If you leave mid-race, it counts as `dnf`.
   - You can also open, lock, settle or void bets by hand in the panel, for example for other sims.
