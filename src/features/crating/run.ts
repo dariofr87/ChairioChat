@@ -12,6 +12,8 @@ import { helix } from '../../twitch/helix';
 import { say, rank } from '../bot/bot';
 import { botLogin } from '../bot/account';
 import { fire, onFire } from '../triggers/triggers';
+import { overlaySend } from '../overlays/bridge';
+import { betsView, RESULT_MS } from './betsOverlay';
 
 const mine = () => {
   const { auth, roomId, demo } = useSession.getState();
@@ -342,12 +344,25 @@ function onSim(s: Sim) {
   }
 }
 
-/** Starts watch ticks and the iRacing link. Returns stop. */
+// ---- OBS "bets" overlay ----
+
+let hideResult: ReturnType<typeof setTimeout> | undefined;
+function sendBets() {
+  const { round, last, config } = useCRating.getState();
+  const closesAt = round?.green ? round.green + config.closeAfter * minute() : null;
+  overlaySend('bets', betsView(round, last, { grid: gridLine(), closesAt, command: `!${config.cmd.bet}` }), true);
+  clearTimeout(hideResult);
+  if (!round && last && Date.now() - last.at < RESULT_MS) hideResult = setTimeout(sendBets, last.at + RESULT_MS - Date.now() + 100);
+}
+
+/** Starts watch ticks, the iRacing link and the bets overlay. Returns stop. */
 export function startCRating(): () => void {
   lastTick = Date.now();
   const id = setInterval(watchTick, 30_000);
   const unsub = useIracing.subscribe((s) => onSim(s));
-  return () => (clearInterval(id), unsub());
+  const unsubBets = useCRating.subscribe((s, p) => void ((s.round !== p.round || s.last !== p.last) && sendBets()));
+  sendBets();
+  return () => (clearInterval(id), unsub(), unsubBets(), clearTimeout(hideResult), overlaySend('bets', { state: 'none' }, true));
 }
 
 /** Pools as "p1 300 (2) · p2-3 1,200 (5)" for the panel. */

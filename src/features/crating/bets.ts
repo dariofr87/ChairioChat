@@ -76,6 +76,16 @@ export function lockRound() {
   return r;
 }
 
+/** Why a pick has no odds, for the chat reply. */
+export function closedWhy(round: Round, code: string) {
+  const field = round.info?.field ?? 0;
+  const top = /^top(\d+)$/.exec(code);
+  if (top && field && field < Number(top[1])) return `${code} needs at least ${top[1]} cars in the class; this race has ${field}.`;
+  const inc = round.info?.incidents ?? 0;
+  if ((code === 'under' || code === 'over') && inc > round.line) return `incidents are already at ${inc}x, over the ${round.line}x line.`;
+  return `${code} is closed: it's too close to certain (or too unlikely) to offer odds.`;
+}
+
 /** Places (or replaces) a viewer's bet in a market. Returns an error message, or the confirmation. */
 export function placeBet(login: string, name: string, code: string, amountArg: string, broadcaster: string): { ok: boolean; text: string } {
   const { round, config } = st();
@@ -85,7 +95,7 @@ export function placeBet(login: string, name: string, code: string, amountArg: s
   if (!market) return { ok: false, text: `unknown pick "${code}". Finish: ${FINISH.map((o) => o.code).join(' ')} · Incidents: under over` };
   if (login.toLowerCase() === broadcaster.toLowerCase()) return { ok: false, text: "the driver can't bet on their own race." };
   const odds = round.odds?.[c] ?? 0;
-  if (!odds) return { ok: false, text: `${c} is closed for this race (field too small, or near certain or impossible).` };
+  if (!odds) return { ok: false, text: closedWhy(round, c) };
   viewer(login, name);
   const prev = round.bets.find((b) => b.login === login.toLowerCase() && b.market === market);
   const available = balance(login) + (prev?.amount ?? 0);

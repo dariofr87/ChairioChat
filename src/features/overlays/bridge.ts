@@ -11,7 +11,7 @@ import { useStats } from '../stream/stats';
 import { isDesktop } from '../../desktop';
 
 export const OVERLAY_PORT = 3737; // shortcut: fixed port, must match src-tauri/src/lib.rs
-export const OVERLAY_TYPES = ['alerts', 'chat', 'pin', 'timer', 'wheel', 'credits', 'ads'] as const;
+export const OVERLAY_TYPES = ['alerts', 'chat', 'pin', 'timer', 'wheel', 'credits', 'ads', 'bets'] as const;
 
 export const useBridge = create<{ connected: boolean; pinned: ChatMsg | null }>(() => ({ connected: false, pinned: null }));
 

@@ -1,4 +1,4 @@
-// OBS browser-source overlays: one page, ?type=alerts|chat|pin|timer|wheel|credits|ads. Data comes from the app via the local relay.
+// OBS browser-source overlays: one page, ?type=alerts|chat|pin|timer|wheel|credits|ads|bets. Data comes from the app via the local relay.
 import './overlay.css';
 import { clock } from '../clock';
 import { fontStack, loadFont } from '../fonts';
@@ -66,6 +66,32 @@ setInterval(() => {
   }
 }, 250);
 
+// ---- bets (cRating race bets): odds + cR per pick, countdown after the green, latest bets, then the result
+type Pick = { code: string; label: string; odds: number; cr: number; n: number };
+let bets: any = null;
+const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cR`;
+function drawBets() {
+  const b = bets;
+  if (!b || b.state === 'none' || (b.state === 'result' && Date.now() > b.until)) return void (root.innerHTML = '');
+  if (b.state === 'result') {
+    root.innerHTML = `<div class="bets result"><h3>🏆 ${esc(b.text)}</h3><p class="wins">${esc(b.wins)}</p>${
+      b.winners.length ? `<ol>${b.winners.map((w: any) => `<li><b>${esc(w.name)}</b> <span>+${cr(w.profit)}</span></li>`).join('')}</ol>` : '<p class="muted">Nobody called it</p>'
+    }</div>`;
+    return;
+  }
+  const left = b.closesAt ? Math.max(0, b.closesAt - Date.now()) : 0;
+  const status = b.state === 'closed' ? '🔒 Bets closed' : b.closesAt ? `Bets close in <span class="cd">${clock(left)}</span>` : 'Bets open';
+  const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b><i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
+  root.innerHTML = `<div class="bets ${b.state}">
+    <h3>🏁 ${status}</h3>
+    ${b.grid ? `<p class="grid">${esc(b.grid)}</p>` : ''}
+    ${b.markets.map((m: { title: string; picks: Pick[] }) => `<h4>${esc(m.title)}</h4><div class="picks">${m.picks.map(pick).join('')}</div>`).join('')}
+    <p class="total">${cr(b.total)} from ${b.people} viewer${b.people === 1 ? '' : 's'}${b.state === 'open' ? ` · <b>${esc(b.command)} &lt;pick&gt; &lt;cR&gt;</b>` : ''}</p>
+    ${b.recent.length ? `<ul class="recent">${b.recent.map((r: any) => `<li><b>${esc(r.name)}</b> ${cr(r.amount)} on ${esc(r.code)} ×${r.odds}</li>`).join('')}</ul>` : ''}
+  </div>`;
+}
+setInterval(() => type === 'bets' && bets && (bets.closesAt || bets.state === 'result') && drawBets(), 1000);
+
 // ---- wheel: the app picks the winner, the overlay animates to it
 function spin(entries: string[], winner: number) {
   root.innerHTML = '<canvas width="600" height="640"></canvas><div class="winner"></div>';
@@ -131,6 +157,7 @@ const handlers: Record<string, (d: any) => void> = {
   wheel: (d) => spin(d.entries, d.winner),
   credits: (d) => credits(d.sections),
   ads: (d) => (ads = d),
+  bets: (d) => ((bets = d), drawBets()),
 };
 
 function applyStyle(d: { size: number; padding: number; bg: number; font: string; weight: string; vars?: Record<string, string> }) {

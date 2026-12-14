@@ -7,7 +7,7 @@ import { LineIcon, ICONS } from '../../LineIcon';
 import { useBridge, overlaySend, pin, testAds, OVERLAY_PORT, OVERLAY_TYPES } from './bridge';
 
 const base = import.meta.env.DEV ? 'http://localhost:5173' : `http://127.0.0.1:${OVERLAY_PORT}`;
-const SIZES: Record<string, string> = { alerts: '1920×1080', chat: '500×800', pin: '800×200', timer: '400×250', wheel: '600×640', credits: '1920×1080', ads: '1920×1080' };
+const SIZES: Record<string, string> = { alerts: '1920×1080', chat: '500×800', pin: '800×200', timer: '400×250', wheel: '600×640', credits: '1920×1080', ads: '1920×1080', bets: '460×600' };
 
 function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);

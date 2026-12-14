@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/iracing/irsdk';
 import { classField } from './features/iracing/iracing';
+import { betsView } from './features/crating/betsOverlay';
 import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
 import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, finishOutcome, incidentOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
@@ -307,6 +308,30 @@ describe('cRating', () => {
     expect(balance('ann')).toBe(300);
     openRound('r3', 3.5, ODDS);
     expect(placeBet('ann', 'Ann', 'top30', '50', 'demo').text).toMatch(/closed/);
+    voidRound('test');
+    openRound('r4', 3.5, ODDS, { start: 3, field: 16, sof: 1500, ir: 1500, dnf: 0.08, over: 1, form: 0, incidents: 4 });
+    expect(placeBet('ann', 'Ann', 'top30', '50', 'demo').text).toBe('top30 needs at least 30 cars in the class; this race has 16.');
+    useCRating.setState((s) => ({ round: s.round && { ...s.round, odds: { ...s.round.odds, under: 0 } } }));
+    expect(placeBet('ann', 'Ann', 'under', '50', 'demo').text).toBe('incidents are already at 4x, over the 3.5x line.');
+  });
+
+  it('bets overlay: picks with odds and cR, latest bets, then the result for a minute', () => {
+    openRound('r1', 3.5, ODDS);
+    placeBet('ann', 'Ann', 'win', '50', 'demo');
+    placeBet('bob', 'Bob', 'top5', '40', 'demo');
+    placeBet('cat', 'Cat', 'top5', '30', 'demo');
+    const v = betsView(useCRating.getState().round, null, { grid: 'Start P4/20', closesAt: 123, command: '!bet' }) as any;
+    expect(v).toMatchObject({ state: 'open', closesAt: 123, total: 120, people: 3, grid: 'Start P4/20' });
+    expect(v.markets[0].picks.find((p: any) => p.code === 'top5')).toMatchObject({ odds: 3, cr: 70, n: 2 });
+    expect(v.markets[0].picks.find((p: any) => p.code === 'top30').odds).toBe(0);
+    expect(v.markets[1].title).toBe('Incidents 3.5x');
+    expect(v.recent.map((r: any) => r.name)).toEqual(['Cat', 'Bob', 'Ann']);
+    lockRound();
+    expect(betsView(useCRating.getState().round, null, { grid: '', closesAt: 123, command: '!bet' })).toMatchObject({ state: 'closed', closesAt: null });
+    const s = settleRound({ finish: 'top5', incidents: 'under' }, 'Finished P3 with 2x')!;
+    const r = betsView(null, s, { grid: '', closesAt: null, command: '!bet', now: s.at + 1000 }) as any;
+    expect(r).toMatchObject({ state: 'result', wins: 'top5 + under', winners: [{ name: 'Bob', profit: 80 }, { name: 'Cat', profit: 60 }] });
+    expect(betsView(null, s, { grid: '', closesAt: null, command: '!bet', now: s.at + 61_000 })).toEqual({ state: 'none' });
   });
 
   it('chat: balance, bets, rewards with cooldown and cost', () => {

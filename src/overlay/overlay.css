@@ -64,3 +64,26 @@ small { opacity: .7; font-size: .6em; }
 .chip[class*='hl-'] { background: var(--c); }
 .ov .name { color: #c9b8ff; }
 .ov [style*='background-clip'] { text-shadow: none; } /* 7TV paints: a text shadow would cover the gradient */
+
+/* cRating race bets */
+.bets #root { padding: 12px; font-size: 20px; }
+.bets .bets { background: rgb(14 10 30 / .82); border: 2px solid #8f6cff; border-radius: 14px; padding: 12px 16px; animation: pop .3s ease-out; }
+.bets h3 { margin: 0 0 2px; font-size: 1.15em; }
+.bets h4 { margin: 10px 0 4px; font-size: .7em; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.bets .grid, .bets .total { margin: 2px 0; font-size: .75em; opacity: .85; }
+.bets .total { margin-top: 10px; }
+.bets .cd { font-variant-numeric: tabular-nums; color: #fbbf24; }
+.bets .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.bets .pick { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 8px; background: rgb(255 255 255 / .08); }
+.bets .pick i { font-style: normal; font-weight: 800; color: #c9b8ff; font-variant-numeric: tabular-nums; }
+.bets .pick small { grid-column: 1 / -1; font-size: .6em; opacity: .75; }
+.bets .pick.on { background: rgb(143 108 255 / .35); }
+.bets .pick.shut { opacity: .35; }
+.bets .pick.shut i { color: inherit; font-weight: 600; font-size: .75em; }
+.bets .recent { list-style: none; margin: 6px 0 0; padding: 0; font-size: .7em; }
+.bets .recent li { padding: 1px 0; animation: pop .25s ease-out; }
+.bets .closed { border-color: #6b7280; }
+.bets .result .wins { margin: 4px 0 8px; font-size: 1.1em; color: #fbbf24; }
+.bets .result ol { margin: 0; padding-left: 1.3em; }
+.bets .result li span { color: #4ade80; }
+.bets .muted { opacity: .7; }

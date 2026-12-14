@@ -68,7 +68,7 @@ cRating (ChairioRating) is your channel's own points, run by ChairioChat in your
 ## OBS overlays
 1. Open 🖼 Overlays, click **Copy** next to an overlay.
 2. In OBS: Sources → + → Browser → paste the URL, set the width and height shown next to it.
-3. Overlays: `alerts`, `chat`, `pin` (hover a message → 📌), `timer`, `wheel`, `credits`. They update live while ChairioChat is open.
+3. Overlays: `alerts`, `chat`, `pin` (hover a message → 📌), `timer`, `wheel`, `credits`, `ads`, `bets` (cRating race bets: odds and cR per pick, countdown after the green, latest bets, then the result for a minute; 460×600). They update live while ChairioChat is open.
 Restyle them with OBS's "Custom CSS" box, or edit `src/overlay/overlay.css`.
 
 ## OBS control
