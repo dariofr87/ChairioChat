@@ -7,7 +7,7 @@
 // or need a bigger field are closed.
 export type Entrant = { ir: number; start: number; now?: number; me?: boolean }; // start/now 0 = unknown
 export type RaceRecord = { at: number; pos: number; field: number; start: number; inc: number; dnf: boolean; z?: number; series?: number };
-export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; over: number; form: number; pos?: number; minutes?: number; incidents?: number; series?: number; seriesRaces?: number };
+export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; over: number; form: number; pos?: number; minutes?: number; incidents?: number; qualy?: boolean; practice?: boolean; series?: number; seriesRaces?: number };
 export type Priced = { odds: Record<string, number>; chance: Record<string, number>; info: OddsInfo; dist: number[] };
 export type Live = { minutes: number; incidents: number }; // since the green flag
 export type PriceConfig = { margin: number; maxOdds: number; lateCut: number; closeAfter: number };

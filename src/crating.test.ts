@@ -1,12 +1,12 @@
 // cRating + iRacing: memory decoding (synthetic image), payout math and caps, bets/redeems from chat.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/iracing/irsdk';
-import { classField } from './features/iracing/iracing';
+import { classField, useIracing } from './features/iracing/iracing';
 import { betsView } from './features/crating/betsOverlay';
 import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
 import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, finishOutcome, incidentOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
-import { handleCRating } from './features/crating/run';
+import { handleCRating, startCRating } from './features/crating/run';
 import { useSession } from './session';
 import { useChat } from './features/chat/store';
 
@@ -332,6 +332,83 @@ describe('cRating', () => {
     const r = betsView(null, s, { grid: '', closesAt: null, command: '!bet', now: s.at + 1000 }) as any;
     expect(r).toMatchObject({ state: 'result', wins: 'top5 + under', winners: [{ name: 'Bob', profit: 80 }, { name: 'Cat', profit: 60 }] });
     expect(betsView(null, s, { grid: '', closesAt: null, command: '!bet', now: s.at + 61_000 })).toEqual({ state: 'none' });
+  });
+
+  it('opens at qualifying with early odds, reprices when the grid is set, never reopens a voided event', () => {
+    const field = (me: number) => Array.from({ length: 16 }, (_, i) => ({ ir: 1800, start: i + 1, ...(i + 1 === me && { me: true }) }));
+    const sim = { source: 'demo', connected: true, raceKey: 'e:2', series: 7, state: 4, driver: 'Me', position: 0, fieldSize: 16, incidents: 0, lap: 0, out: false, outReason: '', finished: false };
+    const stop = startCRating();
+    try {
+      // qualifying, 1 minute in: open, +1 on every pick until 3 more minutes have passed
+      useIracing.setState({ ...sim, key: 'e:1', sessionType: 'Lone Qualify', sessionTime: 60, field: field(8) } as any);
+      const r = useCRating.getState().round!;
+      expect(r).toMatchObject({ key: 'e:2', state: 'open', info: { qualy: true } });
+      expect(r.early! - Date.now()).toBeGreaterThan(2.9 * 6000); // demo minute = 6 s
+      expect(r.early! - Date.now()).toBeLessThanOrEqual(3 * 6000);
+      const plain = price(field(8), [], r.line, { ...DEFAULT_CONFIG, incidentLine: r.line }, undefined, 7).odds;
+      for (const k in plain) expect(r.odds[k]).toBeCloseTo(plain[k] ? plain[k] + 1 : 0, 5);
+      expect(useChat.getState().messages.some((m: any) => /Early odds: \+1 on every pick for the first 3 min/.test(m.text))).toBe(true);
+      expect(betsView(r, null, { grid: '', closesAt: null, command: '!bet', bonus: 1 })).toMatchObject({ qualy: true, early: { until: r.early, bonus: 1 } });
+      // a bet placed now keeps the early odds
+      change('ann', 'Ann', 1000, 'test');
+      expect(placeBet('ann', 'Ann', 'win', '100', 'demo').text).toContain(`at ×${r.odds.win}`);
+      // the race session: grid set, odds without the bonus once it ran out
+      useCRating.setState((st) => ({ round: { ...st.round!, early: Date.now() - 1 } }));
+      useIracing.setState({ key: 'e:2', sessionType: 'Race', state: 1, sessionTime: 0, field: field(3) } as any);
+      const g = useCRating.getState().round!;
+      expect(g.info?.qualy).toBeFalsy();
+      expect(g.info?.start).toBe(3);
+      expect(g.odds.win).toBe(price(field(3), [], g.line, { ...DEFAULT_CONFIG, incidentLine: g.line }, undefined, 7).odds.win);
+      expect(g.bets[0].odds).toBe(r.odds.win);
+      // leave before the green: refunded, and the same event doesn't open again
+      useIracing.setState({ key: '', raceKey: '', connected: false } as any);
+      const t0 = Date.now();
+      const real = Date.now;
+      Date.now = () => t0 + 11_000;
+      try {
+        useIracing.setState({ sessionTime: 1 } as any);
+        expect(useCRating.getState().round).toBeNull();
+        expect(balance('ann')).toBe(1100);
+        useIracing.setState({ ...sim, key: 'e:1', sessionType: 'Lone Qualify', sessionTime: 60, field: field(8) } as any);
+        expect(useCRating.getState().round).toBeNull();
+      } finally {
+        Date.now = real;
+      }
+    } finally {
+      stop();
+    }
+  });
+
+  it('without qualifying, opens as soon as you are loaded in (practice or the race session), with no early bonus', () => {
+    const field = Array.from({ length: 12 }, (_, i) => ({ ir: 2000 - i * 50, start: i + 1, ...(i === 5 && { me: true }) }));
+    const sim = { source: 'demo', connected: true, raceKey: 'h:2', series: 0, state: 4, driver: 'Me', position: 0, fieldSize: 12, incidents: 0, lap: 0, out: false, outReason: '', finished: false, sessionTime: 30, field };
+    const stop = startCRating();
+    try {
+      // practice with a qualifying session still to come: wait for it
+      useIracing.setState({ ...sim, key: 'h:0', sessionType: 'Practice', qualyAhead: true } as any);
+      expect(useCRating.getState().round).toBeNull();
+      // still loading (no driver yet): wait
+      useIracing.setState({ ...sim, key: 'h:0', sessionType: 'Practice', qualyAhead: false, driver: '' } as any);
+      expect(useCRating.getState().round).toBeNull();
+      useIracing.setState({ driver: 'Me' } as any);
+      const r = useCRating.getState().round!;
+      expect(r).toMatchObject({ key: 'h:2', state: 'open', info: { practice: true, start: 6 } });
+      expect(r.early).toBeUndefined();
+      expect(r.odds.win).toBe(price(field, [], r.line, { ...DEFAULT_CONFIG, incidentLine: r.line }).odds.win);
+      expect(useChat.getState().messages.some((m: any) => /No qualifying, so the grid goes by iRating/.test(m.text))).toBe(true);
+    } finally {
+      stop();
+    }
+    // loading straight into the race session (e.g. qualifying was a separate session)
+    useCRating.setState({ round: null });
+    const stop2 = startCRating();
+    try {
+      useIracing.setState({ ...sim, key: 'r:1', raceKey: 'r:1', sessionType: 'Race', state: 0, qualyAhead: false } as any);
+      expect(useCRating.getState().round).toMatchObject({ key: 'r:1', state: 'open' });
+      expect(useCRating.getState().round!.info?.practice).toBeFalsy();
+    } finally {
+      stop2();
+    }
   });
 
   it('chat: balance, bets, rewards with cooldown and cost', () => {

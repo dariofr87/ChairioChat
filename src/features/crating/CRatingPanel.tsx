@@ -112,6 +112,7 @@ function RaceBets() {
             )}
             <button onClick={() => confirm('Refund every bet in this round?') && voidNow('cancelled')}>Void & refund</button>
           </div>
+          {round.state === 'open' && round.early && round.early > Date.now() && <small>Early odds: +{config.earlyBonus} on every pick until {new Date(round.early).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</small>}
           {round.state === 'open' && !round.green && config.autoRounds && <small className="muted">Stays open until {config.closeAfter} min after the green flag; odds follow your live position meanwhile.</small>}
           {round.state === 'locked' && config.autoRounds && <small className="muted">Settles by itself when you take the flag or retire.</small>}
         </>
@@ -215,6 +216,8 @@ const NUMS: [keyof Config, string][] = [
   ['maxOdds', 'Longest odds offered (×)'],
   ['closeAfter', 'Bets close (minutes after the green flag)'],
   ['lateCut', 'Odds cut by the time bets close (%)'],
+  ['earlyBonus', 'Early odds: added to every pick (×)'],
+  ['earlyMinutes', 'Early odds last (minutes from the start of qualifying)'],
   ['incidentLine', 'Incident line until you have race history (e.g. 3.5)'],
 ];
 
@@ -229,7 +232,7 @@ function Settings() {
         {NUMS.map(([k, l]) => (
           <label key={k}>
             {l}
-            <input type="number" min={0} step={k === 'incidentLine' ? 0.5 : 1} value={config[k] as number} onChange={(e) => setConfig({ [k]: Math.max(0, Number(e.target.value)) })} />
+            <input type="number" min={0} step={k === 'incidentLine' ? 0.5 : k === 'earlyBonus' ? 0.1 : 1} value={config[k] as number} onChange={(e) => setConfig({ [k]: Math.max(0, Number(e.target.value)) })} />
           </label>
         ))}
         <small className="muted">
@@ -237,7 +240,7 @@ function Settings() {
           {races > 0 && <button className="link" onClick={() => confirm('Forget your saved race results?') && useCRating.setState({ races: [] })}>Forget</button>}
         </small>
         <label className="switch-row"><input type="checkbox" checked={config.iracing} onChange={(e) => setConfig({ iracing: e.target.checked })} /> Read iRacing (same PC)</label>
-        <label className="switch-row"><input type="checkbox" checked={config.autoRounds} onChange={(e) => setConfig({ autoRounds: e.target.checked })} /> Open at gridding, close after the green, settle at the flag</label>
+        <label className="switch-row"><input type="checkbox" checked={config.autoRounds} onChange={(e) => setConfig({ autoRounds: e.target.checked })} /> Open when qualifying starts (no qualifying: as soon as you've loaded in), close after the green, settle at the flag</label>
         <label className="switch-row"><input type="checkbox" checked={config.confirmBets} onChange={(e) => setConfig({ confirmBets: e.target.checked })} /> Reply to every bet in chat</label>
         <label>Never earn (bots, comma separated)<input value={config.ignore} onChange={(e) => setConfig({ ignore: e.target.value })} /></label>
         <small className="muted">Commands (without !)</small>

@@ -80,17 +80,19 @@ function drawBets() {
     return;
   }
   const left = b.closesAt ? Math.max(0, b.closesAt - Date.now()) : 0;
-  const status = b.state === 'closed' ? '🔒 Bets closed' : b.closesAt ? `Bets close in <span class="cd">${clock(left)}</span>` : 'Bets open';
+  const status = b.state === 'closed' ? '🔒 Bets closed' : b.closesAt ? `Bets close in <span class="cd">${clock(left)}</span>` : b.qualy ? 'Bets open · qualifying' : 'Bets open';
+  const early = b.early && b.early.until > Date.now() ? `<p class="early">⭐ Early odds +${b.early.bonus} for <span class="cd">${clock(b.early.until - Date.now())}</span></p>` : '';
   const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b><i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
   root.innerHTML = `<div class="bets ${b.state}">
     <h3>🏁 ${status}</h3>
+    ${early}
     ${b.grid ? `<p class="grid">${esc(b.grid)}</p>` : ''}
     ${b.markets.map((m: { title: string; picks: Pick[] }) => `<h4>${esc(m.title)}</h4><div class="picks">${m.picks.map(pick).join('')}</div>`).join('')}
     <p class="total">${cr(b.total)} from ${b.people} viewer${b.people === 1 ? '' : 's'}${b.state === 'open' ? ` · <b>${esc(b.command)} &lt;pick&gt; &lt;cR&gt;</b>` : ''}</p>
     ${b.recent.length ? `<ul class="recent">${b.recent.map((r: any) => `<li><b>${esc(r.name)}</b> ${cr(r.amount)} on ${esc(r.code)} ×${r.odds}</li>`).join('')}</ul>` : ''}
   </div>`;
 }
-setInterval(() => type === 'bets' && bets && (bets.closesAt || bets.state === 'result') && drawBets(), 1000);
+setInterval(() => type === 'bets' && bets && (bets.closesAt || bets.early || bets.state === 'result') && drawBets(), 1000);
 
 // ---- wheel: the app picks the winner, the overlay animates to it
 function spin(entries: string[], winner: number) {

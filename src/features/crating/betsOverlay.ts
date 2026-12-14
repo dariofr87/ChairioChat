@@ -8,6 +8,8 @@ export type BetsView =
       state: 'open' | 'closed';
       grid: string;
       closesAt: number | null; // epoch ms; the overlay counts down
+      early: { until: number; bonus: number } | null; // early odds during qualifying
+      qualy: boolean;
       markets: { title: string; picks: { code: string; label: string; odds: number; cr: number; n: number }[] }[];
       total: number;
       people: number;
@@ -18,7 +20,7 @@ export type BetsView =
 
 export const RESULT_MS = 60_000;
 
-export function betsView(round: Round | null, last: Settled | null, opts: { grid: string; closesAt: number | null; command: string; now?: number }): BetsView {
+export function betsView(round: Round | null, last: Settled | null, opts: { grid: string; closesAt: number | null; command: string; bonus?: number; now?: number }): BetsView {
   const now = opts.now ?? Date.now();
   if (round) {
     const p = pools(round);
@@ -26,6 +28,8 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
       state: round.state === 'open' ? 'open' : 'closed',
       grid: opts.grid,
       closesAt: round.state === 'open' ? opts.closesAt : null,
+      early: round.state === 'open' && round.early && round.early > now ? { until: round.early, bonus: opts.bonus ?? 1 } : null,
+      qualy: !!round.info?.qualy,
       markets: markets(round.line).map((m) => ({
         title: m.id === 'finish' ? 'Finish' : `Incidents ${round.line}x`,
         picks: m.outcomes.map((o) => ({ code: o.code, label: o.label, odds: round.odds?.[o.code] ?? 0, cr: p[o.code]?.cr ?? 0, n: p[o.code]?.n ?? 0 })),

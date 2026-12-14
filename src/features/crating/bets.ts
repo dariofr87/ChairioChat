@@ -11,6 +11,7 @@ export type Round = {
   key: string; state: 'open' | 'locked'; opened: number; locked?: number; line: number; bets: Bet[]; odds: Record<string, number>; info?: OddsInfo;
   green?: number; // when the race went green (bets stay open closeAfter minutes past it)
   dist?: number[]; // expected finish spread when bets opened, to learn your form from the result
+  early?: number; // early odds (+earlyBonus) until then: the first minutes of qualifying
 };
 export type Winner = { login: string; name: string; market: Market['id']; amount: number; payout: number };
 export type Settled = { at: number; result: Partial<Record<Market['id'], string>>; text: string; winners: Winner[]; burned: number; minted: number; voided?: boolean };
@@ -51,10 +52,10 @@ export function payouts(bets: Bet[], winning: string | undefined) {
 
 const st = () => useCRating.getState();
 
-export function openRound(key: string, line: number, odds: Record<string, number>, info?: OddsInfo, dist?: number[]) {
+export function openRound(key: string, line: number, odds: Record<string, number>, info?: OddsInfo, dist?: number[], extra: Partial<Round> = {}) {
   const { round } = st();
   if (round) return null;
-  const r: Round = { key, state: 'open', opened: Date.now(), line, bets: [], odds, info, dist };
+  const r: Round = { key, state: 'open', opened: Date.now(), line, bets: [], odds, info, dist, ...extra };
   useCRating.setState({ round: r });
   return r;
 }

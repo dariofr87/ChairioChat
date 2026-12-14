@@ -1,5 +1,5 @@
 // Live iRacing state for cRating bets: polls the sim's shared memory once a second (desktop app on Windows, iRacing on
-// the same PC). Demo mode runs a fake 6-lap race instead. Finished = took the checkered flag (leader's lap count at the
+// the same PC). Demo mode runs a fake qualifying + 6-lap race instead. Finished = took the checkered flag (leader's lap count at the
 // flag reached, or one more lap completed after it).
 import { create } from 'zustand';
 import { parseHeader, parseSession, parseVarHeaders, readVar, STATE, type SessionInfo, type VarHeader } from './irsdk';
@@ -8,7 +8,10 @@ import type { Entrant } from '../crating/odds';
 export type Sim = {
   source: 'none' | 'iracing' | 'demo';
   connected: boolean;
-  key: string; // `${subsession}:${session}`: one race
+  key: string; // `${subsession}:${session}`: this session
+  raceKey: string; // the key of this event's race session (same as key once racing): qualifying and the race share it
+  sessionTime: number; // seconds since this session started
+  qualyAhead: boolean; // this event still has a qualifying session before its race
   series: number; // iRacing SeriesID (0 = hosted/test)
   sessionType: string;
   state: number;
@@ -23,7 +26,7 @@ export type Sim = {
   field: Entrant[]; // your class: iRating, grid slot, live class position (0 = unknown), for bet odds
 };
 
-const EMPTY: Sim = { source: 'none', connected: false, key: '', series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, field: [] };
+const EMPTY: Sim = { source: 'none', connected: false, key: '', raceKey: '', sessionTime: 0, qualyAhead: false, series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, field: [] };
 export const useIracing = create<Sim>(() => EMPTY);
 
 type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
@@ -95,10 +98,14 @@ export function startIracing(demo: boolean): () => void {
       const session = info.sessions.find((s) => s.num === sessionNum);
       const result = session?.results.find((r) => r.carIdx === me);
       const key = `${info.subSession}:${sessionNum}`;
+      const race = info.sessions.find((x) => x.type === 'Race' && x.num >= sessionNum);
       useIracing.setState({
         source: 'iracing',
         connected: true,
         key,
+        raceKey: race ? `${info.subSession}:${race.num}` : key,
+        sessionTime: (v('SessionTime') as number) ?? 0,
+        qualyAhead: !!race && info.sessions.some((x) => /qualify/i.test(x.type) && x.num > sessionNum && x.num < race.num),
         series: info.series,
         sessionType: session?.type ?? '',
         state,
@@ -145,22 +152,26 @@ function liveOrder(field: Entrant[], pos: number): Entrant[] {
   });
 }
 
-/** Demo: gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down 30s, next race. */
+/** Demo (10× fast): qualifying 30s, gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down, next race. */
 function demoRace() {
+  const Q = 30;
   let race = 0;
   let t = 0;
   let field = demoField();
   let pos = field.find((e) => e.me)!.start;
   let inc = 0;
   const id = setInterval(() => {
-    const lap = Math.max(0, Math.floor((t - 45) / 10));
-    const state = t < 25 ? STATE.getInCar : t < 45 ? STATE.parade : lap < 6 ? STATE.racing : t < 140 ? STATE.cooldown : -1;
+    const qualy = t < Q;
+    const rt = t - Q; // race session time
+    const lap = Math.max(0, Math.floor((rt - 45) / 10));
+    const state = qualy ? STATE.racing : rt < 25 ? STATE.getInCar : rt < 45 ? STATE.parade : lap < 6 ? STATE.racing : rt < 140 ? STATE.cooldown : -1;
     if (state === -1) return void ((t = 0), race++, (field = demoField()), (pos = field.find((e) => e.me)!.start), (inc = 0));
-    if (state === STATE.racing && t % 5 === 0) pos = Math.min(12, Math.max(1, pos + (Math.random() < 0.6 ? -1 : 1)));
-    if (state === STATE.racing && Math.random() < 0.04) inc += 2;
+    if (!qualy && state === STATE.racing && t % 5 === 0) pos = Math.min(12, Math.max(1, pos + (Math.random() < 0.6 ? -1 : 1)));
+    if (!qualy && state === STATE.racing && Math.random() < 0.04) inc += 2;
     useIracing.setState({
-      source: 'demo', connected: true, key: `demo:${race}`, series: 4242, sessionType: 'Race', state: state === STATE.cooldown && t < 110 ? STATE.checkered : state,
-      driver: 'You', position: pos, fieldSize: 16, incidents: inc, lap: Math.min(lap, 6), out: false, outReason: '', finished: lap >= 6, field: liveOrder(field, state >= STATE.racing ? pos : 0),
+      source: 'demo', connected: true, key: `demo:${race}:${qualy ? 1 : 2}`, raceKey: `demo:${race}:2`, sessionTime: (qualy ? t : rt) * 10, qualyAhead: false, series: 4242,
+      sessionType: qualy ? 'Lone Qualify' : 'Race', state: state === STATE.cooldown && rt < 110 ? STATE.checkered : state,
+      driver: 'You', position: qualy ? 0 : pos, fieldSize: 16, incidents: qualy ? 0 : inc, lap: qualy ? 0 : Math.min(lap, 6), out: false, outReason: '', finished: !qualy && lap >= 6, field: liveOrder(field, !qualy && state >= STATE.racing ? pos : 0),
     });
     t++;
   }, 1000);

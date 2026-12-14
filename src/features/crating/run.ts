@@ -1,5 +1,5 @@
 // cRating in action (your own channel only): watch-time ticks, sub/gift rewards, chat commands, and race rounds
-// driven by iRacing (open at gridding, close 5 min after the green with live odds meanwhile, settle when you take the flag or retire).
+// driven by iRacing (open when qualifying starts, with early odds, or at gridding; close 5 min after the green with live odds meanwhile, settle when you take the flag or retire).
 import { useCRating, viewer, change, changeMany, fmt, ranking, rankOf, balance, ignored } from './crating';
 import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, finishOutcome, incidentOutcome, markets, pools, FINISH, type Settled } from './bets';
 import { price, oddsText, surprise, incidentLine, type Entrant, type RaceRecord } from './odds';
@@ -177,7 +177,7 @@ export const gridLine = () => {
   const r = useCRating.getState().round;
   const i = r?.info;
   if (!i) return '';
-  const where = i.pos ? `P${i.pos}/${i.field} at ${clockText(i.minutes ?? 0)}` : i.start ? `Start P${i.start}/${i.field}` : `${i.field} cars`;
+  const where = i.pos ? `P${i.pos}/${i.field} at ${clockText(i.minutes ?? 0)}` : i.qualy && i.start ? `Qualifying: P${i.start}/${i.field} so far` : i.start ? `Start P${i.start}/${i.field}` : `${i.field} cars`;
   return [where, `SOF ${i.sof.toLocaleString('en-US')}`, `you ${i.ir.toLocaleString('en-US')}`].join(' · ');
 };
 
@@ -191,7 +191,7 @@ export const oddsLine = () => {
 
 /** Odds from the sim's field (or a guessed one), your race history and the settings. Before the green: grid slots
  * (`start` overrides yours). After it: the live order, your incidents so far and the late cut. */
-function priced(start?: number) {
+function priced(start?: number, early?: number) {
   const { config, races, round } = useCRating.getState();
   const sim = useIracing.getState();
   let field: Entrant[] = sim.field;
@@ -207,18 +207,32 @@ function priced(start?: number) {
   const series = round ? round.info?.series : sim.series;
   const line = round?.line ?? incidentLine(races, config.incidentLine, series);
   const live = round?.green && round.key === sim.key ? { minutes: raceMinutes(round), incidents: sim.incidents } : undefined;
-  return { line, ...price(field, races, line, config, live, series) };
+  const p = price(field, races, line, config, live, series);
+  // early odds: +earlyBonus on every open pick for the first minutes of qualifying
+  if (Date.now() < (early ?? round?.early ?? 0)) for (const k in p.odds) if (p.odds[k]) p.odds[k] = Math.round((p.odds[k] + config.earlyBonus) * 100) / 100;
+  if (sim.key !== sim.raceKey) {
+    // opened before the race session: qualifying (early odds) or practice (no qualifying in this event)
+    if (/qualify/i.test(sim.sessionType)) p.info.qualy = true;
+    else p.info.practice = true;
+  }
+  return { line, ...p };
 }
 
 // ---- race rounds ----
 
-export function startRound(key = `manual:${Date.now()}`) {
-  const p = priced();
-  if (!openRound(key, p.line, p.odds, p.info, p.dist)) return;
+/** Opens bets. `early` = when the early-odds bonus ends (opened at the start of qualifying). */
+export function startRound(key = `manual:${Date.now()}`, early?: number) {
+  const p = priced(undefined, early);
+  if (!openRound(key, p.line, p.odds, p.info, p.dist, early ? { early } : {})) return;
   const { config } = useCRating.getState();
+  const left = early ? Math.round((early - Date.now()) / minute()) : 0;
   announce(
-    `Bets open for this race · ${gridLine()}`,
-    `🏁 Bets are open! ${gridLine()} · ${oddsLine()} · !${config.cmd.bet} <pick> <amount> · open until ${config.closeAfter} min into the race, odds drop as it goes.`,
+    `Bets open for this race${p.info.qualy ? ' (qualifying)' : p.info.practice ? ' (no qualifying)' : ''} · ${gridLine()}`,
+    p.info.qualy
+      ? `🏁 Bets are open for the race! ${left > 0 ? `Early odds: +${config.earlyBonus} on every pick for the first ${left} min of qualifying. ` : ''}${gridLine()} · ${oddsLine()} · !${config.cmd.bet} <pick> <amount> · open until ${config.closeAfter} min into the race.`
+      : p.info.practice
+        ? `🏁 Bets are open for the race! No qualifying, so the grid goes by iRating: ${gridLine()} · ${oddsLine()} · !${config.cmd.bet} <pick> <amount> · open until ${config.closeAfter} min into the race.`
+        : `🏁 Bets are open! ${gridLine()} · ${oddsLine()} · !${config.cmd.bet} <pick> <amount> · open until ${config.closeAfter} min into the race, odds drop as it goes.`,
   );
 }
 
@@ -246,12 +260,16 @@ export function lockNow() {
   announce(`Bets closed: ${fmt(total)} from ${new Set(r.bets.map((b) => b.login)).size} viewers`, r.bets.length ? `🔒 Bets closed: ${fmt(total)} on the line. Good luck!` : undefined);
 }
 
+let closedKey = ''; // the event whose bets were settled or voided: never reopened
+
 export function settleNow(result: Parameters<typeof settleRound>[0], text: string) {
+  closedKey = useCRating.getState().round?.key ?? closedKey;
   const s = settleRound(result, text);
   if (s) report(s);
 }
 
 export function voidNow(why: string) {
+  closedKey = useCRating.getState().round?.key ?? closedKey;
   const s = voidRound(why);
   if (s) announce(`Bets voided (${why}): everyone refunded`, `↩️ Bets voided (${why}). Everyone got their cR back.`);
 }
@@ -277,14 +295,18 @@ let goneSince = 0; // the round's race has been missing since (ignores a dropped
 let priceAt = 0; // last live reprice
 let pricedOn = ''; // position:incidents it was for
 let warned = ''; // round key the "closing in 1 minute" message went out for
+let earlyOver = ''; // round key the "early odds are over" message went out for
+let gridSet = ''; // round key the "grid is set" message went out for
+let startSeen = 0; // your grid slot the odds were last made for (qualifying results move it)
 
 function onSim(s: Sim) {
   const { config, round } = useCRating.getState();
   if (!on() || !config.iracing) return;
-  if (round && s.key === round.key) (lastOfRound = s), (goneSince = 0);
-  // The round's race is gone for 10s (left, or the sim closed). Before green: refund. After: settle from the last
-  // reading (after the flag = finished where you were, before it = did not finish).
-  if (round && !round.key.startsWith('manual') && s.key !== round.key) {
+  if (round && s.key === round.key) lastOfRound = s;
+  if (round && s.raceKey === round.key) goneSince = 0;
+  // The round's event is gone for 10s (left, or the sim closed). Before green: refund. After: settle from the last
+  // reading (after the flag = finished where you were, before it = did not finish). Qualifying belongs to the race.
+  if (round && !round.key.startsWith('manual') && s.raceKey !== round.key) {
     goneSince ||= Date.now();
     const last = lastOfRound;
     if (Date.now() - goneSince < 10_000 || settling) return;
@@ -298,7 +320,37 @@ function onSim(s: Sim) {
     );
   }
   if (!config.autoRounds) return;
-  if (!round && s.connected && s.sessionType === 'Race' && s.state >= STATE.getInCar && s.state <= STATE.parade) return startRound(s.key);
+  const qualy = /qualify/i.test(s.sessionType) && s.key !== s.raceKey;
+  // Open when qualifying starts (early odds for its first minutes). An event without qualifying opens as soon as
+  // you're loaded in (driver and field known): in practice before the race, or in the race session before the green.
+  const loaded = !!s.driver && s.field.length > 0;
+  const noQualy = !qualy && !s.qualyAhead && loaded && (s.key !== s.raceKey || (s.sessionType === 'Race' && s.state <= STATE.parade));
+  if (!round && s.connected && s.raceKey !== closedKey && (qualy || noQualy)) {
+    const early = qualy ? Date.now() - (s.sessionTime / 60) * minute() + config.earlyMinutes * minute() : 0;
+    startSeen = s.field.find((e) => e.me)?.start ?? 0;
+    return startRound(s.raceKey, early > Date.now() ? early : undefined);
+  }
+  // Before the green: early odds end, qualifying results move your slot, the race grid is set.
+  if (round?.state === 'open' && !round.green && s.raceKey === round.key) {
+    const slot = s.field.find((e) => e.me)?.start ?? 0;
+    if (round.early && Date.now() >= round.early && earlyOver !== round.key) {
+      earlyOver = round.key;
+      startSeen = slot;
+      repriceNow(undefined, true);
+      return announce('Early odds are over', `⏱ Early odds are over. Odds now: ${gridLine()} · ${oddsLine()}`);
+    }
+    if (s.key === round.key && (round.info?.qualy || round.info?.practice) && gridSet !== round.key) {
+      gridSet = round.key;
+      startSeen = slot;
+      repriceNow(undefined, true);
+      return announce(`Grid set · ${gridLine()}`, `📋 Grid set: ${gridLine()} · ${oddsLine()}`);
+    }
+    if (slot !== startSeen && Date.now() - priceAt > 10_000) {
+      startSeen = slot;
+      priceAt = Date.now();
+      repriceNow(undefined, true);
+    }
+  }
   if (round?.state === 'open' && round.key === s.key && s.state >= STATE.racing) {
     // The clock starts at the green flag: gridding and pace laps don't count.
     if (!round.green) {
@@ -350,7 +402,7 @@ let hideResult: ReturnType<typeof setTimeout> | undefined;
 function sendBets() {
   const { round, last, config } = useCRating.getState();
   const closesAt = round?.green ? round.green + config.closeAfter * minute() : null;
-  overlaySend('bets', betsView(round, last, { grid: gridLine(), closesAt, command: `!${config.cmd.bet}` }), true);
+  overlaySend('bets', betsView(round, last, { grid: gridLine(), closesAt, command: `!${config.cmd.bet}`, bonus: config.earlyBonus }), true);
   clearTimeout(hideResult);
   if (!round && last && Date.now() - last.at < RESULT_MS) hideResult = setTimeout(sendBets, last.at + RESULT_MS - Date.now() + 100);
 }
