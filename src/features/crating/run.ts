@@ -1,7 +1,8 @@
 // cRating in action (your own channel only): watch-time ticks, sub/gift rewards, chat commands, and race rounds
 // driven by iRacing (open at gridding, lock at green, settle when you take the flag or retire).
 import { useCRating, viewer, change, changeMany, fmt, ranking, rankOf, balance, ignored } from './crating';
-import { openRound, lockRound, placeBet, settleRound, voidRound, finishOutcome, incidentOutcome, markets, pools, FINISH, type Settled } from './bets';
+import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, finishOutcome, incidentOutcome, markets, pools, FINISH, type Settled } from './bets';
+import { price, oddsText, type Entrant, type RaceRecord } from './odds';
 import { useIracing, type Sim } from '../iracing/iracing';
 import { STATE } from '../iracing/irsdk';
 import { useSession } from '../../session';
@@ -129,6 +130,11 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
     if (!r.ok || config.confirmBets) reply(r.text);
     return true;
   }
+  if (t === c.odds) {
+    const round = useCRating.getState().round;
+    reply(round ? oddsLine() : 'no bets are open right now.');
+    return true;
+  }
   if (t === c.rewards) {
     const list = rewards.filter((r) => r.enabled);
     reply(list.length ? `spend cRating with !${c.redeem} <name>: ${list.map((r) => `${r.name} (${r.cost})`).join(' · ')}` : 'no rewards yet.');
@@ -154,20 +160,59 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
 }
 
 const betHelp = () => {
-  const { config, round } = useCRating.getState();
-  return `bets: !${config.cmd.bet} <pick> <amount|all> · finish: ${FINISH.map((o) => o.code).join(' ')} · incidents: under/over ${round?.line ?? config.incidentLine}x · ${config.minBet}-${config.maxBet} cR per pick.`;
+  const { config } = useCRating.getState();
+  return `!${config.cmd.bet} <pick> <amount|all> · ${oddsLine()} · ${config.minBet}-${config.maxBet} cR per pick.`;
 };
+
+/** "Start P14/20 · SOF 1,450 · you 2,100" */
+export const gridLine = () => {
+  const i = useCRating.getState().round?.info;
+  if (!i) return '';
+  return [i.start ? `Start P${i.start}/${i.field}` : `${i.field} cars`, `SOF ${i.sof.toLocaleString('en-US')}`, `you ${i.ir.toLocaleString('en-US')}`].join(' · ');
+};
+
+/** "p1 ×6.5 · p2-3 ×3.1 … · under 4x ×1.8 · over ×1.8" */
+export const oddsLine = () => {
+  const r = useCRating.getState().round;
+  if (!r) return '';
+  const o = (code: string) => `${code} ${oddsText(r.odds?.[code] ?? 0)}`;
+  return [...FINISH.map((x) => o(x.code)), `under ${r.line}x ${oddsText(r.odds?.under ?? 0)}`, o('over')].join(' · ');
+};
+
+/** Odds from the sim's field (or a guessed one), your race history and the settings. `start` overrides your grid slot. */
+function priced(start?: number) {
+  const { config, races } = useCRating.getState();
+  let field: Entrant[] = useIracing.getState().field;
+  if (start) {
+    // put you in that slot; rivals keep their order (unknown slots: by iRating) around you
+    const me = field.find((e) => e.me) ?? { ir: 0, start: 0, me: true };
+    const rivals = (field.length ? field.filter((e) => !e.me) : Array.from({ length: 15 }, () => ({ ir: 0, start: 0 })))
+      .sort((a, b) => (a.start || 999) - (b.start || 999) || b.ir - a.ir);
+    rivals.splice(Math.min(start, rivals.length + 1) - 1, 0, me);
+    field = rivals.map((e, i) => ({ ...e, start: i + 1 }));
+  }
+  return price(field, races, config.incidentLine, { margin: config.margin, maxOdds: config.maxOdds });
+}
 
 // ---- race rounds ----
 
-export function startRound(key?: string) {
-  const r = openRound(key);
-  if (!r) return;
+export function startRound(key = `manual:${Date.now()}`) {
+  const p = priced();
+  if (!openRound(key, p.odds, p.info)) return;
   const { config } = useCRating.getState();
-  announce(
-    'Bets open for this race',
-    `🏁 Bets are open! !${config.cmd.bet} <pick> <amount> · Finish: ${FINISH.map((o) => o.code).join(' ')} · Incidents: under/over ${r.line}x · ${config.minBet}-${config.maxBet} cR per pick. Locks at the green flag.`,
-  );
+  announce(`Bets open for this race · ${gridLine()}`, `🏁 Bets are open! ${gridLine()} · ${oddsLine()} · !${config.cmd.bet} <pick> <amount> · locks at green.`);
+}
+
+/** Recalculates the odds (e.g. you fixed the grid slot). Bets already placed keep theirs. */
+export function repriceNow(start?: number) {
+  const p = priced(start);
+  if (!repriceRound(p.odds, p.info)) return;
+  announce(`New odds · ${gridLine()}`, `📊 New odds: ${gridLine()} · ${oddsLine()}`);
+}
+
+/** Your race, for the DNF and incident odds next time. */
+function record(r: Omit<RaceRecord, 'at'>) {
+  useCRating.setState((s) => ({ races: [...s.races, { at: Date.now(), ...r }].slice(-50) }));
 }
 
 export function lockNow() {
@@ -219,6 +264,7 @@ function onSim(s: Sim) {
     goneSince = 0;
     if (round.state === 'open' || !last) return voidNow('left the race before the start');
     const done = last.finished || last.state >= STATE.checkered;
+    record({ pos: last.position, field: last.field.length || last.fieldSize, start: round.info?.start ?? 0, inc: last.incidents, dnf: !done || last.out });
     return settleNow(
       { finish: finishOutcome(last.position, !done || last.out), incidents: incidentOutcome(last.incidents, round.line) },
       done ? `Finished P${last.position} with ${last.incidents}x` : `Left the race on lap ${last.lap} (${last.incidents}x)`,
@@ -235,6 +281,7 @@ function onSim(s: Sim) {
       const r = useCRating.getState().round;
       if (!r || r.key !== now.key) return;
       const out = now.out && !now.finished;
+      record({ pos: now.position, field: now.field.length || now.fieldSize, start: r.info?.start ?? 0, inc: now.incidents, dnf: out });
       settleNow(
         { finish: finishOutcome(now.position, out), incidents: incidentOutcome(now.incidents, r.line) },
         out ? `Retired (${now.outReason || 'out'}) with ${now.incidents}x` : `Finished P${now.position} with ${now.incidents}x`,

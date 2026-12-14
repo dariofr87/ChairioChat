@@ -55,9 +55,9 @@ export function readVar(buf: Uint8Array, v: VarHeader | undefined): number | num
   return v.count === 1 ? one(v.offset) : Array.from({ length: v.count }, (_, k) => one(v.offset + k * size));
 }
 
-export type Driver = { idx: number; name: string; number: string; irating: number };
+export type Driver = { idx: number; name: string; number: string; irating: number; classId: number };
 export type Result = { carIdx: number; position: number; incidents: number; out: boolean; outReason: string };
-export type SessionInfo = { subSession: string; playerIdx: number; sessions: { num: number; type: string; official: boolean; results: Result[] }[]; drivers: Driver[] };
+export type SessionInfo = { subSession: string; playerIdx: number; sessions: { num: number; type: string; official: boolean; results: Result[] }[]; drivers: Driver[]; qualify: number[] };
 
 // iRacing's YAML is machine-written and flat enough for line-based reading: top-level sections, "- Key:" list items, "Key: value" fields.
 function sections(y: string) {
@@ -78,24 +78,30 @@ const field = (block: string, key: string) => {
 
 export function parseSession(yaml: string): SessionInfo {
   const s = sections(yaml);
+  const sessions = items(s.SessionInfo, 'SessionNum').map((b) => ({
+    num: Number(field(b, 'SessionNum')),
+    type: field(b, 'SessionType'),
+    official: field(b, 'ResultsOfficial') === '1',
+    results: items(b, 'Position').map((r) => ({
+      carIdx: Number(field(r, 'CarIdx')),
+      position: Number(field(r, 'Position')),
+      incidents: Number(field(r, 'Incidents')),
+      out: Number(field(r, 'ReasonOutId') || 0) !== 0,
+      outReason: field(r, 'ReasonOutStr'),
+    })),
+  }));
+  // Starting order: QualifyResultsInfo (iRacing's grid source), else the last qualifying session's results.
+  const order = (list: { carIdx: number; position: number }[]) => [...list].sort((a, b) => a.position - b.position).map((r) => r.carIdx);
+  const qual = items(s.QualifyResultsInfo, 'Position').map((r) => ({ carIdx: Number(field(r, 'CarIdx')), position: Number(field(r, 'Position')) }));
+  const qs = [...sessions].reverse().find((x) => /qualify/i.test(x.type) && x.results.length);
   return {
+    qualify: qual.length ? order(qual) : qs ? order(qs.results) : [],
     subSession: field(s.WeekendInfo ?? '', 'SubSessionID'),
     playerIdx: Number(field(s.DriverInfo ?? '', 'DriverCarIdx') || -1),
-    sessions: items(s.SessionInfo, 'SessionNum').map((b) => ({
-      num: Number(field(b, 'SessionNum')),
-      type: field(b, 'SessionType'),
-      official: field(b, 'ResultsOfficial') === '1',
-      results: items(b, 'Position').map((r) => ({
-        carIdx: Number(field(r, 'CarIdx')),
-        position: Number(field(r, 'Position')),
-        incidents: Number(field(r, 'Incidents')),
-        out: Number(field(r, 'ReasonOutId') || 0) !== 0,
-        outReason: field(r, 'ReasonOutStr'),
-      })),
-    })),
+    sessions,
     drivers: items(s.DriverInfo, 'CarIdx')
       .filter((b) => field(b, 'CarIsPaceCar') !== '1' && field(b, 'IsSpectator') !== '1')
-      .map((b) => ({ idx: Number(field(b, 'CarIdx')), name: field(b, 'UserName'), number: field(b, 'CarNumber'), irating: Number(field(b, 'IRating') || 0) })),
+      .map((b) => ({ idx: Number(field(b, 'CarIdx')), name: field(b, 'UserName'), number: field(b, 'CarNumber'), irating: Number(field(b, 'IRating') || 0), classId: Number(field(b, 'CarClassID') || 0) })),
   };
 }
 

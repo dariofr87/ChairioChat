@@ -1,6 +1,8 @@
 // cRating + iRacing: memory decoding (synthetic image), payout math and caps, bets/redeems from chat.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/iracing/irsdk';
+import { classField } from './features/iracing/iracing';
+import { price } from './features/crating/odds';
 import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, finishOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
 import { handleCRating } from './features/crating/run';
@@ -33,6 +35,17 @@ SessionInfo:
      ReasonOutId: 32
      ReasonOutStr: Disconnected
    ResultsOfficial: 0
+QualifyResultsInfo:
+ Results:
+ - Position: 0
+   ClassPosition: 0
+   CarIdx: 5
+ - Position: 1
+   ClassPosition: 0
+   CarIdx: 4
+ - Position: 2
+   ClassPosition: 1
+   CarIdx: 1
 DriverInfo:
  DriverCarIdx: 1
  Drivers:
@@ -43,10 +56,17 @@ DriverInfo:
    UserName: Chairio
    CarNumber: "7"
    IRating: 2500
+   CarClassID: 74
  - CarIdx: 4
    UserName: Rival Racer
    CarNumber: "12"
    IRating: 3100
+   CarClassID: 74
+ - CarIdx: 5
+   UserName: Fast Prototype
+   CarNumber: "1"
+   IRating: 4000
+   CarClassID: 99
 ...
 `;
   const b = new Uint8Array(4096);
@@ -91,32 +111,67 @@ describe('iRacing memory', () => {
     const s = parseSession(new TextDecoder('latin1').decode(b.subarray(h.sessionInfoOffset, h.sessionInfoOffset + h.sessionInfoLen)));
     expect(s.subSession).toBe('777');
     expect(s.playerIdx).toBe(1);
-    expect(s.drivers.map((x) => [x.idx, x.name, x.number, x.irating])).toEqual([[1, 'Chairio', '7', 2500], [4, 'Rival Racer', '12', 3100]]);
+    expect(s.drivers.map((x) => [x.idx, x.name, x.number, x.irating])).toEqual([[1, 'Chairio', '7', 2500], [4, 'Rival Racer', '12', 3100], [5, 'Fast Prototype', '1', 4000]]);
+    expect(s.qualify).toEqual([5, 4, 1]);
+    // your class only, grid slots within it
+    expect(classField(s, 1, [])).toEqual([{ ir: 2500, start: 2, me: true }, { ir: 3100, start: 1 }]);
     const race = s.sessions.find((x) => x.type === 'Race')!;
     expect(race.num).toBe(2);
     expect(race.results.find((r) => r.carIdx === 1)).toMatchObject({ position: 2, incidents: 4, out: true, outReason: 'Disconnected' });
   });
 });
 
-const bet = (login: string, outcome: string, amount: number): Bet => ({ login, name: login, market: 'finish', outcome, amount });
+const bet = (login: string, outcome: string, amount: number, odds = 2): Bet => ({ login, name: login, market: 'finish', outcome, amount, odds });
+const ODDS = { p1: 6, 'p2-3': 3, 'p4-5': 3.5, 'p6-10': 2.2, 'p11+': 4, dnf: 10, under: 1.8, over: 1.8 };
 
-describe('payouts', () => {
-  const cfg = { winBonus: 10, maxWin: 5 };
-  it('splits the losing pool by stake, adds the bonus, and removes what is left over', () => {
-    const p = payouts([bet('a', 'p1', 100), bet('b', 'p1', 300), bet('c', 'p4-5', 400)], 'p1', cfg);
-    expect(p.winners.map((w) => w.payout)).toEqual([100 + 100 + 10, 300 + 300 + 30]);
-    expect(p.minted).toBe(40);
-    expect(p.burned).toBe(0);
+describe('fixed odds', () => {
+  it('winners get stake × the odds they bet at; losing stakes are removed', () => {
+    const p = payouts([bet('a', 'p1', 100, 6), bet('b', 'p1', 30, 5.5), bet('c', 'p4-5', 400)], 'p1');
+    expect(p.winners.map((w) => w.payout)).toEqual([600, 165]);
+    expect(p.minted).toBe(500 + 135);
+    expect(p.burned).toBe(400);
   });
-  it('caps a long shot at maxWin × stake and removes the rest', () => {
-    const p = payouts([bet('a', 'p1', 10), bet('b', 'p4-5', 500)], 'p1', cfg);
-    expect(p.winners[0].payout).toBe(10 * 5 + 1); // 4× profit cap + stake + 10% bonus
-    expect(p.burned).toBe(500 - 40);
-  });
-  it('nobody right: the whole pool is removed', () => {
-    const p = payouts([bet('a', 'p1', 100)], 'dnf', cfg);
+  it('nobody right: every stake is removed', () => {
+    const p = payouts([bet('a', 'p1', 100)], 'dnf');
     expect(p.winners).toEqual([]);
     expect(p.burned).toBe(100);
+  });
+  const field = (n: number, myIr: number, myStart: number, ir: number) =>
+    Array.from({ length: n }, (_, i) => (i + 1 === myStart ? { ir: myIr, start: i + 1, me: true } : { ir, start: i + 1 }));
+  const cfg = { margin: 10, maxOdds: 10 };
+  it('grid slot matters: pole pays less for a win than last', () => {
+    const pole = price(field(20, 1500, 1, 1500), [], 4, cfg);
+    const last = price(field(20, 1500, 20, 1500), [], 4, cfg);
+    expect(pole.chance.p1).toBeGreaterThan(0.1);
+    expect(last.chance.p1).toBeLessThan(0.02);
+    expect(last.odds.p1).toBe(10); // capped
+    expect(last.odds['p11+']).toBeLessThan(pole.odds['p11+']);
+  });
+  it('starting last in a weak field still makes a good finish likely', () => {
+    const strong = price(field(20, 2500, 20, 1500), [], 4, cfg);
+    const equal = price(field(20, 1500, 20, 1500), [], 4, cfg);
+    expect(strong.chance['p11+']).toBeLessThan(0.3);
+    expect(strong.chance.p1 + strong.chance['p2-3']).toBeGreaterThan(0.15);
+    expect(strong.odds['p2-3']).toBeLessThan(equal.odds['p2-3']);
+    expect(strong.info).toMatchObject({ start: 20, field: 20, ir: 2500 });
+    expect(Math.abs(strong.info.sof - 1541)).toBeLessThan(5);
+  });
+  it('house margin: every open pick pays less than fair; near-certain and impossible picks are closed', () => {
+    const p = price(field(20, 2000, 5, 1500), [], 4, cfg);
+    for (const [k, o] of Object.entries(p.odds)) if (o) expect(o * p.chance[k]).toBeLessThanOrEqual(0.9001);
+    const tiny = price(field(3, 1500, 1, 1500), [], 4, cfg);
+    expect(tiny.odds['p4-5']).toBe(0);
+    expect(tiny.odds['p11+']).toBe(0);
+    const sure = price(field(2, 5000, 1, 500), [], 4, cfg);
+    expect(sure.odds.p1).toBe(0);
+  });
+  it('DNF and incident odds learn from your last races', () => {
+    const fresh = price(field(10, 1500, 5, 1500), [], 4, cfg);
+    expect(fresh.odds.under).toBe(fresh.odds.over);
+    const messy = Array.from({ length: 10 }, (_, i) => ({ at: i, pos: 5, field: 10, start: 5, inc: 8, dnf: i < 3 }));
+    const p = price(field(10, 1500, 5, 1500), messy, 4, cfg);
+    expect(p.chance.dnf).toBeGreaterThan(fresh.chance.dnf);
+    expect(p.odds.over).toBeLessThan(p.odds.under);
   });
   it('position buckets', () => {
     expect([1, 2, 3, 5, 8, 15].map((p) => finishOutcome(p, false))).toEqual(['p1', 'p2-3', 'p2-3', 'p4-5', 'p6-10', 'p11+']);
@@ -126,13 +181,13 @@ describe('payouts', () => {
 
 describe('cRating', () => {
   beforeEach(() => {
-    useCRating.setState({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null });
+    useCRating.setState({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] });
     useSession.setState({ demo: true, channel: 'demo' });
     useChat.setState({ messages: [] });
   });
 
   it('new viewers start with the starting balance; bets are capped and need the cR', () => {
-    openRound('r1');
+    openRound('r1', ODDS);
     expect(placeBet('ann', 'Ann', 'p1', '50', 'demo').ok).toBe(true);
     expect(balance('ann')).toBe(50);
     expect(placeBet('ann', 'Ann', 'p1', '500', 'demo').text).toMatch(/only have 100/);
@@ -144,29 +199,32 @@ describe('cRating', () => {
   });
 
   it('a second bet in the same market replaces the first', () => {
-    openRound('r1');
+    openRound('r1', ODDS);
     placeBet('ann', 'Ann', 'p1', '50', 'demo');
     const r = placeBet('ann', 'Ann', 'podium', '80', 'demo');
-    expect(r.text).toMatch(/changed from 50 on p1/);
+    expect(r.text).toMatch(/at ×3 \(pays 240\), replacing 50 on p1/);
     expect(balance('ann')).toBe(20);
     expect(useCRating.getState().round!.bets).toHaveLength(1);
   });
 
   it('locks, then pays winners; voiding refunds everyone', () => {
-    openRound('r1');
+    openRound('r1', ODDS);
     placeBet('ann', 'Ann', 'p2-3', '100', 'demo');
     placeBet('bob', 'Bob', 'p1', '50', 'demo');
     placeBet('bob', 'Bob', 'under', '50', 'demo');
     lockRound();
     expect(placeBet('cat', 'Cat', 'p1', '10', 'demo').text).toMatch(/locked/);
     const s = settleRound({ finish: 'p2-3' }, 'Finished P3')!; // no incidents result: that market is refunded
-    expect(s.winners.map((w) => [w.login, w.payout])).toEqual([['ann', 160]]); // 100 stake + Bob's 50 + 10% bonus
-    expect(balance('ann')).toBe(160);
+    expect(s.winners.map((w) => [w.login, w.payout])).toEqual([['ann', 300]]); // 100 × 3
+    expect(s.burned).toBe(50); // Bob's p1 stake
+    expect(balance('ann')).toBe(300);
     expect(balance('bob')).toBe(50); // incidents market refunded
-    openRound('r2');
+    openRound('r2', ODDS);
     placeBet('ann', 'Ann', 'p1', '200', 'demo');
     voidRound('test');
-    expect(balance('ann')).toBe(160);
+    expect(balance('ann')).toBe(300);
+    openRound('r3', { ...ODDS, 'p11+': 0 });
+    expect(placeBet('ann', 'Ann', 'p11+', '50', 'demo').text).toMatch(/closed/);
   });
 
   it('chat: balance, bets, rewards with cooldown and cost', () => {
@@ -179,7 +237,7 @@ describe('cRating', () => {
     say('bob', '!redeem hydrate');
     expect(useCRating.getState().viewers.bob).toBeUndefined(); // cooldown: nothing charged
     expect(say('ann', '!lurk')).toBe(false);
-    openRound('r1');
+    openRound('r1', ODDS);
     say('ann', '!bet under 30');
     expect(useCRating.getState().round!.bets[0]).toMatchObject({ login: 'ann', market: 'incidents', outcome: 'under', amount: 30 });
     say('ModMarta', '!cr add ann 1000'); // not a mod: ignored as a balance check

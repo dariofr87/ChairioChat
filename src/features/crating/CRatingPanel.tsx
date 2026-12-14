@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Panel } from '../../Panel';
 import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
 import { markets, pools, finishOutcome, incidentOutcome, type Market } from './bets';
-import { startRound, lockNow, settleNow, voidNow } from './run';
+import { startRound, lockNow, settleNow, voidNow, repriceNow, gridLine } from './run';
+import { oddsText } from './odds';
 import { useIracing, iracingAvailable } from '../iracing/iracing';
 import { STATE_NAMES } from '../iracing/irsdk';
 import { useSession } from '../../session';
@@ -49,6 +50,7 @@ function RaceBets() {
   const { round, last, config } = useCRating();
   const sim = useIracing();
   const [pick, setPick] = useState<Partial<Record<Market['id'], string>>>({});
+  const [start, setStart] = useState('');
   const p = round ? pools(round) : {};
   // Settle picks default to what the sim says right now.
   const guess = (m: Market['id']) => pick[m] ?? (sim.connected ? (m === 'finish' ? finishOutcome(sim.position, sim.out) : incidentOutcome(sim.incidents, round?.line ?? config.incidentLine)) : '');
@@ -66,14 +68,24 @@ function RaceBets() {
           <p>
             <b>{round.state === 'open' ? 'Bets open' : 'Bets locked'}</b> · {fmt(round.bets.reduce((a, b) => a + b.amount, 0))} from{' '}
             {new Set(round.bets.map((b) => b.login)).size} viewers
+            {gridLine() && <><br /><small className="muted">{gridLine()}</small></>}
           </p>
+          {round.state === 'open' && (
+            <div className="row-buttons">
+              <label>
+                Your grid slot
+                <input type="number" min={1} max={99} value={start} placeholder={String(round.info?.start || '')} onChange={(e) => setStart(e.target.value)} />
+              </label>
+              <button onClick={() => (repriceNow(Number(start) || undefined), setStart(''))}>Update odds</button>
+            </div>
+          )}
           {markets(round.line).map((m) => (
             <div key={m.id} className="bet-market">
               <small className="muted">{m.title}</small>
               <div className="chips">
                 {m.outcomes.map((o) => (
                   <span key={o.code} className={`chip ${p[o.code] ? 'on' : ''}`} title={o.label}>
-                    {o.code} {p[o.code] ? `${fmt(p[o.code].cr)} · ${p[o.code].n}` : ''}
+                    {o.code} <b>{oddsText(round.odds?.[o.code] ?? 0)}</b> {p[o.code] ? `· ${fmt(p[o.code].cr)} · ${p[o.code].n}` : ''}
                   </span>
                 ))}
               </div>
@@ -99,7 +111,7 @@ function RaceBets() {
       )}
       {last && (
         <small className="muted">
-          Last: {last.voided ? `voided (${last.text})` : `${last.text} → ${Object.values(last.result).join(' + ') || 'refunded'} · ${new Set(last.winners.map((w) => w.login)).size} winners · paid ${fmt(last.winners.reduce((a, w) => a + w.payout, 0))}, removed ${fmt(last.burned)}`}
+          Last: {last.voided ? `voided (${last.text})` : `${last.text} → ${Object.values(last.result).join(' + ') || 'refunded'} · ${new Set(last.winners.map((w) => w.login)).size} winners · paid ${fmt(last.winners.reduce((a, w) => a + w.payout, 0))} (${fmt(last.minted)} new), lost stakes removed ${fmt(last.burned)}`}
         </small>
       )}
     </fieldset>
@@ -179,13 +191,14 @@ const NUMS: [keyof Config, string][] = [
   ['gift', 'Per gifted sub (to the gifter)'],
   ['minBet', 'Minimum bet'],
   ['maxBet', 'Maximum bet per pick per race'],
-  ['winBonus', 'Winner bonus (% of stake, new cR)'],
-  ['maxWin', 'Max payout (× stake; above it is removed)'],
+  ['margin', 'House margin (%; odds pay this much under fair)'],
+  ['maxOdds', 'Longest odds offered (×)'],
   ['incidentLine', 'Incident line (under = fewer than)'],
 ];
 
 function Settings() {
   const config = useCRating((s) => s.config);
+  const races = useCRating((s) => s.races.length);
   return (
     <details>
       <summary>Earning & betting settings</summary>
@@ -196,6 +209,10 @@ function Settings() {
             <input type="number" min={0} value={config[k] as number} onChange={(e) => setConfig({ [k]: Math.max(0, Number(e.target.value)) })} />
           </label>
         ))}
+        <small className="muted">
+          Odds are fixed when bets open: your grid slot and iRating against your class, DNF and incident chances from your last 20 races ({races} saved). Each pick pays its fair price minus the margin, so on average bets remove cR.{' '}
+          {races > 0 && <button className="link" onClick={() => confirm('Forget your saved race results?') && useCRating.setState({ races: [] })}>Forget</button>}
+        </small>
         <label className="switch-row"><input type="checkbox" checked={config.iracing} onChange={(e) => setConfig({ iracing: e.target.checked })} /> Read iRacing (same PC)</label>
         <label className="switch-row"><input type="checkbox" checked={config.autoRounds} onChange={(e) => setConfig({ autoRounds: e.target.checked })} /> Open at gridding, lock at green, settle at the flag</label>
         <label className="switch-row"><input type="checkbox" checked={config.confirmBets} onChange={(e) => setConfig({ confirmBets: e.target.checked })} /> Reply to every bet in chat</label>

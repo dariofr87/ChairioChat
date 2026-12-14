@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useSession } from '../../session';
 import type { Round, Settled } from './bets';
+import type { RaceRecord } from './odds';
 
 export type Viewer = { name: string; cr: number; mins: number; seen: number };
 export type Reward = { name: string; cost: number; cooldown: number; enabled: boolean; reply: string };
@@ -18,26 +19,26 @@ export type Config = {
   gift: number; // per gifted sub, to the gifter
   minBet: number;
   maxBet: number; // per market per race: caps how much one viewer can move
-  winBonus: number; // % of a winning stake added on top (the only cRating bets create)
-  maxWin: number; // max payout as a multiple of the stake; anything above is removed (keeps lucky long shots from flooding)
+  margin: number; // house edge in %: odds pay (100 − margin)% of the fair price, so on average bets remove cR
+  maxOdds: number; // longest odds offered
   incidentLine: number; // incidents "under" = fewer than this
   autoRounds: boolean; // open at gridding, lock at green, settle at the flag
   iracing: boolean;
   confirmBets: boolean;
   ignore: string; // bots that never earn
-  cmd: { balance: string; top: string; bet: string; rewards: string; redeem: string };
+  cmd: { balance: string; top: string; bet: string; odds: string; rewards: string; redeem: string };
 };
 
 export const DEFAULT_CONFIG: Config = {
   enabled: true, start: 100, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 300, gift: 150,
-  minBet: 10, maxBet: 500, winBonus: 10, maxWin: 5, incidentLine: 4, autoRounds: true, iracing: true, confirmBets: true,
+  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, incidentLine: 4, autoRounds: true, iracing: true, confirmBets: true,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
-  cmd: { balance: 'cr', top: 'crtop', bet: 'bet', rewards: 'rewards', redeem: 'redeem' },
+  cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
 };
 
-type State = { config: Config; viewers: Record<string, Viewer>; log: Entry[]; rewards: Reward[]; round: Round | null; last: Settled | null };
+type State = { config: Config; viewers: Record<string, Viewer>; log: Entry[]; rewards: Reward[]; round: Round | null; last: Settled | null; races: RaceRecord[] };
 export const useCRating = create<State>()(
-  persist((): State => ({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null }), {
+  persist((): State => ({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }), {
     name: 'crating',
     // Demo mode plays with the real balances in memory but never saves; leaving demo reloads the saved ones.
     storage: createJSONStorage(() => ({
@@ -45,7 +46,7 @@ export const useCRating = create<State>()(
       setItem: (k, v) => void (!useSession.getState().demo && globalThis.localStorage?.setItem(k, v)),
       removeItem: (k) => globalThis.localStorage?.removeItem(k),
     })),
-    merge: (saved: any, cur) => ({ ...cur, ...saved, config: { ...DEFAULT_CONFIG, ...saved?.config, cmd: { ...DEFAULT_CONFIG.cmd, ...saved?.config?.cmd } } }),
+    merge: (saved: any, cur) => ({ ...cur, ...saved, races: saved?.races ?? [], config: { ...DEFAULT_CONFIG, ...saved?.config, cmd: { ...DEFAULT_CONFIG.cmd, ...saved?.config?.cmd } } }),
   }),
 );
 
@@ -116,11 +117,11 @@ export function undo(i: number) {
 
 /** Backup as JSON (viewers, rewards, settings, log). Import replaces everything. */
 export const exportData = () => {
-  const { config, viewers, rewards, log } = useCRating.getState();
-  return JSON.stringify({ app: 'ChairioChat cRating', version: 1, saved: new Date().toISOString(), config, viewers, rewards, log });
+  const { config, viewers, rewards, log, races } = useCRating.getState();
+  return JSON.stringify({ app: 'ChairioChat cRating', version: 1, saved: new Date().toISOString(), config, viewers, rewards, log, races });
 };
 export function importData(json: string) {
   const d = JSON.parse(json);
   if (!d || typeof d.viewers !== 'object') throw new Error('That is not a cRating backup.');
-  useCRating.setState({ config: { ...DEFAULT_CONFIG, ...d.config }, viewers: d.viewers, rewards: d.rewards ?? [], log: d.log ?? [] });
+  useCRating.setState({ config: { ...DEFAULT_CONFIG, ...d.config, cmd: { ...DEFAULT_CONFIG.cmd, ...d.config?.cmd } }, viewers: d.viewers, rewards: d.rewards ?? [], log: d.log ?? [], races: d.races ?? [] });
 }

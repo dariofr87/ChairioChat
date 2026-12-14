@@ -3,6 +3,7 @@
 // flag reached, or one more lap completed after it).
 import { create } from 'zustand';
 import { parseHeader, parseSession, parseVarHeaders, readVar, STATE, type SessionInfo, type VarHeader } from './irsdk';
+import type { Entrant } from '../crating/odds';
 
 export type Sim = {
   source: 'none' | 'iracing' | 'demo';
@@ -18,14 +19,24 @@ export type Sim = {
   out: boolean; // retired / disconnected per iRacing's results
   outReason: string;
   finished: boolean;
+  field: Entrant[]; // your class: iRating + grid slot (0 = unknown), for bet odds
 };
 
-const EMPTY: Sim = { source: 'none', connected: false, key: '', sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false };
+const EMPTY: Sim = { source: 'none', connected: false, key: '', sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, field: [] };
 export const useIracing = create<Sim>(() => EMPTY);
 
 type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
 const shellRead = (): Read | undefined => (globalThis as any).window?.chairiochat?.irsdk;
 export const iracingAvailable = () => !!shellRead();
+
+/** Your class with grid slots: qualifying order, else the live class position (filled once cars are placed). */
+export function classField(info: SessionInfo, me: number, live: number[]): Entrant[] {
+  const mine = info.drivers.find((d) => d.idx === me);
+  const cls = info.drivers.filter((d) => !mine || d.classId === mine.classId);
+  const q = info.qualify.filter((i) => cls.some((d) => d.idx === i));
+  const slot = (idx: number) => (q.length ? (q.indexOf(idx) + 1 || q.length + 1) : live[idx] || 0);
+  return cls.map((d) => ({ ir: d.irating, start: slot(d.idx), ...(d.idx === me && { me: true }) }));
+}
 
 /** Leader's and our lap count when the flag first came out, per race. */
 function finishWatcher() {
@@ -90,6 +101,7 @@ export function startIracing(demo: boolean): () => void {
         driver: info.drivers.find((d) => d.idx === me)?.name ?? '',
         position: cls[me] || pos[me] || result?.position || 0,
         fieldSize: info.drivers.length,
+        field: classField(info, me, cls),
         incidents: (v('PlayerCarMyIncidentCount') as number) ?? result?.incidents ?? 0,
         lap: laps[me] ?? 0,
         out: !!result?.out,
@@ -110,21 +122,30 @@ export function startIracing(demo: boolean): () => void {
   };
 }
 
+/** Demo field: 16 cars, you at 2100 iRating from a random slot, grid roughly by iRating. */
+function demoField(): Entrant[] {
+  const irs = Array.from({ length: 15 }, () => Math.round(900 + Math.random() * 1800)).sort((a, b) => b - a);
+  const start = 1 + Math.floor(Math.random() * 16);
+  irs.splice(start - 1, 0, 2100);
+  return irs.map((ir, i) => ({ ir, start: i + 1, ...(i === start - 1 && { me: true }) }));
+}
+
 /** Demo: gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down 30s, next race. */
 function demoRace() {
   let race = 0;
   let t = 0;
-  let pos = 6;
+  let field = demoField();
+  let pos = field.find((e) => e.me)!.start;
   let inc = 0;
   const id = setInterval(() => {
     const lap = Math.max(0, Math.floor((t - 45) / 10));
     const state = t < 25 ? STATE.getInCar : t < 45 ? STATE.parade : lap < 6 ? STATE.racing : t < 140 ? STATE.cooldown : -1;
-    if (state === -1) return void ((t = 0), race++, (pos = 6), (inc = 0));
+    if (state === -1) return void ((t = 0), race++, (field = demoField()), (pos = field.find((e) => e.me)!.start), (inc = 0));
     if (state === STATE.racing && t % 5 === 0) pos = Math.min(12, Math.max(1, pos + (Math.random() < 0.6 ? -1 : 1)));
     if (state === STATE.racing && Math.random() < 0.04) inc += 2;
     useIracing.setState({
       source: 'demo', connected: true, key: `demo:${race}`, sessionType: 'Race', state: state === STATE.cooldown && t < 110 ? STATE.checkered : state,
-      driver: 'You', position: pos, fieldSize: 16, incidents: inc, lap: Math.min(lap, 6), out: false, outReason: '', finished: lap >= 6,
+      driver: 'You', position: pos, fieldSize: 16, incidents: inc, lap: Math.min(lap, 6), out: false, outReason: '', finished: lap >= 6, field,
     });
     t++;
   }, 1000);
