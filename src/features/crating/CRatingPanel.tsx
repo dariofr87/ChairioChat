@@ -198,11 +198,15 @@ function Leaderboard() {
 function Rewards() {
   const rewards = useCRating((s) => s.rewards);
   const cmd = useCRating((s) => s.config.cmd);
+  const redeemOn = useCRating((s) => s.config.redeemOn);
   const set = (i: number, r: Partial<Reward>) => useCRating.setState((s) => ({ rewards: s.rewards.map((x, j) => (j === i ? { ...x, ...r } : x)) }));
   return (
     <details>
       <summary>Rewards ({rewards.length})</summary>
       <fieldset>
+        <label className="switch-row">
+          <input type="checkbox" checked={redeemOn} onChange={(e) => setConfig({ redeemOn: e.target.checked })} /> Rewards on (off: !{cmd.rewards} and !{cmd.redeem} are left to other bots)
+        </label>
         <small className="muted">
           Viewers spend cR with !{cmd.redeem} &lt;name&gt; (list: !{cmd.rewards}). Each redeem shows in the events column and runs your Channel point redemption triggers (filter by reward name).
         </small>
@@ -273,7 +277,7 @@ function Settings() {
             <label key={k}>{k}<input value={config.cmd[k]} onChange={(e) => setConfig({ cmd: { ...config.cmd, [k]: e.target.value.replace(/^!/, '').toLowerCase() } })} /></label>
           ))}
         </div>
-        <small className="muted">Mods: !{config.cmd.balance} add|remove &lt;user&gt; &lt;amount&gt;. Everyone watching earns once you log in again (Twitch's viewer list); until then only chatters do.</small>
+        <small className="muted">!{config.cmd.balance} [name] and !{config.cmd.odds} answer in a whisper (from the bot account if it's logged in, else from yours; Twitch needs a verified phone number on that account). !{config.cmd.top} answers once every 2 minutes. Change balances by hand in the leaderboard. Everyone watching earns once you log in again (Twitch's viewer list); until then only chatters do.</small>
       </fieldset>
     </details>
   );

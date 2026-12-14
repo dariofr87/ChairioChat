@@ -1,12 +1,12 @@
 // Optional second Twitch account the bot speaks as (replies, timed messages, trigger chat actions).
-// Saved on this computer; only needs permission to send chat. Without it the bot uses your account.
+// Saved on this computer; needs permission to send chat and whispers. Without it the bot uses your account.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { startLogin, pollToken, whoIs, refreshWith, type DeviceCode } from '../../twitch/auth';
 import type { Auth } from '../../session';
 import { useSettings } from '../../settings';
 
-export const BOT_SCOPES = 'user:write:chat';
+export const BOT_SCOPES = 'user:write:chat user:manage:whispers';
 export const useBotAccount = create<{ account: Auth | null }>()(persist(() => ({ account: null as Auth | null }), { name: 'bot-account' }));
 
 export const botLoginStart = () => startLogin(BOT_SCOPES);
@@ -27,21 +27,36 @@ const refresh = () =>
     return !!t;
   })().finally(() => (refreshing = null)));
 
-/** Sends a chat message in channel `roomId` as the bot account. */
-export async function sendAsBot(roomId: string, message: string, replyTo?: string, retry = true): Promise<void> {
+/** POST to Helix as the bot account (token refreshed once on 401). */
+async function botPost(path: string, body: unknown, retry = true): Promise<any> {
   const a = useBotAccount.getState().account!;
-  const r = await fetch('https://api.twitch.tv/helix/chat/messages', {
+  const r = await fetch(`https://api.twitch.tv/helix${path}`, {
     method: 'POST',
     headers: { 'Client-Id': useSettings.getState().clientId.trim(), Authorization: `Bearer ${a.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ broadcaster_id: roomId, sender_id: a.userId, message, reply_parent_message_id: replyTo }),
+    body: JSON.stringify(body),
   });
   if (r.status === 401 && retry) {
-    if (await refresh()) return sendAsBot(roomId, message, replyTo, false);
+    if (await refresh()) return botPost(path, body, false);
     throw new Error('the bot account was logged out. Log it in again in the Bot panel.');
   }
   const j = await r.json().catch(() => null);
   if (!r.ok) throw new Error(j?.message ?? `Twitch error ${r.status}`);
+  return j;
+}
+
+/** Sends a chat message in channel `roomId` as the bot account. */
+export async function sendAsBot(roomId: string, message: string, replyTo?: string): Promise<void> {
+  const a = useBotAccount.getState().account!;
+  const j = await botPost('/chat/messages', { broadcaster_id: roomId, sender_id: a.userId, message, reply_parent_message_id: replyTo });
   if (j?.data?.[0] && !j.data[0].is_sent) throw new Error(j.data[0].drop_reason?.message ?? 'Twitch did not send it.');
+}
+
+/** True when the bot account was logged in with permission to whisper. */
+export const botWhispers = () => !!useBotAccount.getState().account?.scopes?.includes('user:manage:whispers');
+
+/** Whispers user id `to` as the bot account. */
+export async function whisperAsBot(to: string, message: string): Promise<void> {
+  await botPost(`/whispers?from_user_id=${useBotAccount.getState().account!.userId}&to_user_id=${to}`, { message });
 }
 
 export const botLogin = () => useBotAccount.getState().account?.login;

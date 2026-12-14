@@ -18,6 +18,7 @@ export type Config = {
   sub: number; // per sub (Tier 2 ×2, Tier 3 ×5, Prime ×1)
   gift: number; // per gifted sub, to the gifter
   giftee: number; // to whoever got a gifted sub
+  redeemOn: boolean; // !rewards / !redeem answer (off for now: rewards are switched off)
   minBet: number;
   maxBet: number; // per market per race: caps how much one viewer can move
   margin: number; // house edge in %: odds pay (100 − margin)% of the fair price, so on average bets remove cR
@@ -37,7 +38,7 @@ export type Config = {
 
 export const DEFAULT_CONFIG: Config = {
   enabled: true, start: 200, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 500, gift: 250, giftee: 250,
-  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, earlyMinutes: 4, incidentLine: 3.5, bets: true, autoRounds: true, iracing: true, confirmBets: true,
+  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, earlyMinutes: 4, incidentLine: 3.5, bets: true, redeemOn: false, autoRounds: true, iracing: true, confirmBets: true,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
   cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
 };

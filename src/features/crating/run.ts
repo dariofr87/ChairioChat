@@ -9,8 +9,9 @@ import { useSession } from '../../session';
 import { useStats } from '../stream/stats';
 import { useChat } from '../chat/store';
 import { helix } from '../../twitch/helix';
-import { say, rank } from '../bot/bot';
+import { say } from '../bot/bot';
 import { botLogin } from '../bot/account';
+import { whisper } from '../bot/whisper';
 import { fire, onFire } from '../triggers/triggers';
 import { overlaySend } from '../overlays/bridge';
 import { betsView, RESULT_MS } from './betsOverlay';
@@ -98,6 +99,18 @@ export function giftReceived(login: string, name: string, tier = 'Tier 1') {
 // ---- chat commands ----
 
 const lastRedeem = new Map<string, number>();
+let lastTop = 0; // !crtop: one answer per TOP_COOLDOWN for the whole chat
+export const TOP_COOLDOWN = 120_000;
+
+/** Answers in a whisper (demo, or you from your own chat box: an events line). If Twitch refuses, it goes to chat. */
+function tell(m: { login: string; name: string; id?: string; self?: boolean }, text: string) {
+  const { demo } = useSession.getState();
+  if (demo || m.self) return void useChat.getState().add({ kind: 'alert', icon: 'race', text: `🤫 Whisper to ${m.name}: ${text}` });
+  whisper(m.login, text).catch((e) => {
+    useChat.getState().add({ kind: 'alert', icon: 'race', text: `Whisper to ${m.name} failed (${e.message}): answered in chat instead` });
+    say(`@${m.name} ${text}`, m.id);
+  });
+}
 
 /** Handles cRating commands; true when the message was one. `self` = you, from ChairioChat's own chat box. */
 export function handleCRating(m: { login: string; name: string; text: string; badges?: string; id?: string; self?: boolean }): boolean {
@@ -105,26 +118,21 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
   const { config, rewards } = useCRating.getState();
   const [first, ...args] = m.text.slice(1).trim().split(/\s+/);
   const t = first?.toLowerCase();
-  const lvl = m.self ? 4 : rank(m.badges);
   const reply = (s: string) => void say(`@${m.name} ${s}`, m.id);
   const c = config.cmd;
+  // !cr [name]: a balance, answered in a whisper
   if (t === c.balance) {
-    const sub = args[0]?.toLowerCase();
-    if (lvl >= 3 && (sub === 'add' || sub === 'give' || sub === 'remove' || sub === 'take') && args[1] && Number(args[2])) {
-      const who = args[1].replace(/^@/, '');
-      const n = Math.abs(Math.floor(Number(args[2]))) * (sub === 'add' || sub === 'give' ? 1 : -1);
-      const cr = change(who, who, n, `${n > 0 ? 'given' : 'taken'} by ${m.name}`);
-      reply(`${who} now has ${fmt(cr)}.`);
-      return true;
-    }
     const who = (args[0] ?? m.login).replace(/^@/, '').toLowerCase();
     const v = useCRating.getState().viewers[who];
     if (who === m.login.toLowerCase() && !ignored(who)) viewer(m.login, m.name);
     const cr = balance(who);
-    reply(v || who === m.login.toLowerCase() ? `${who === m.login.toLowerCase() ? 'you have' : `${v?.name ?? who} has`} ${fmt(cr)} (#${rankOf(who)} of ${ranking().length}).` : `${who} has no cRating yet.`);
+    tell(m, v || who === m.login.toLowerCase() ? `${who === m.login.toLowerCase() ? 'You have' : `${v?.name ?? who} has`} ${fmt(cr)} (#${rankOf(who)} of ${ranking().length}).` : `${who} has no cRating yet.`);
     return true;
   }
   if (t === c.top) {
+    // one answer every 2 minutes for the whole chat; asking again sooner is ignored
+    if (!m.self && Date.now() - lastTop < TOP_COOLDOWN) return true;
+    lastTop = Date.now();
     const top = ranking().slice(0, 5);
     say(top.length ? `🏆 Top cRating: ${top.map((v, i) => `${i + 1}. ${v.name} ${fmt(v.cr)}`).join(' · ')}` : 'Nobody has cRating yet.', m.id);
     return true;
@@ -142,9 +150,11 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
   }
   if (t === c.odds && config.bets) {
     const round = useCRating.getState().round;
-    reply(round?.state === 'open' ? `${gridLine()} · ${oddsLine()}` : round ? 'bets are closed for this race.' : 'no bets are open right now.');
+    tell(m, round?.state === 'open' ? `${gridLine()} · ${oddsLine()}` : round ? 'Bets are closed for this race.' : 'No bets are open right now.');
     return true;
   }
+  // rewards off: !rewards and !redeem are left to other bots
+  if (!config.redeemOn && (t === c.rewards || t === c.redeem)) return false;
   if (t === c.rewards) {
     const list = rewards.filter((r) => r.enabled);
     reply(list.length ? `spend cRating with !${c.redeem} <name>: ${list.map((r) => `${r.name} (${r.cost})`).join(' · ')}` : 'no rewards yet.');

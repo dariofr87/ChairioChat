@@ -489,10 +489,34 @@ describe('cRating', () => {
     expect(useCRating.getState().viewers.demo).toBeUndefined();
   });
 
-  it('chat: balance, bets, rewards with cooldown and cost', () => {
-    useCRating.setState({ rewards: [{ name: 'Hydrate', cost: 60, cooldown: 30, enabled: true, reply: '' }] });
+  it('chat: balance and odds as whispers, !crtop cooldown, rewards off by default, no mod commands', () => {
     const say = (login: string, text: string) => handleCRating({ login, name: login, text });
+    const whispers = () => useChat.getState().messages.filter((m) => m.text.startsWith('🤫 Whisper to')).map((m) => m.text);
+    change('ann', 'ann', 0, 'test');
     expect(say('ann', '!cr')).toBe(true);
+    expect(whispers().at(-1)).toMatch(/^🤫 Whisper to ann: You have 100 cR/);
+    expect(say('bob', '!cr ann')).toBe(true);
+    expect(whispers().at(-1)).toMatch(/^🤫 Whisper to bob: ann has 100 cR/);
+    expect(say('ann', '!odds')).toBe(true);
+    expect(whispers().at(-1)).toBe('🤫 Whisper to ann: No bets are open right now.');
+    // mod commands are gone: a mod's !cr add is just a balance check
+    handleCRating({ login: 'modmarta', name: 'ModMarta', text: '!cr add ann 1000', badges: 'moderator/1' });
+    expect(balance('ann')).toBe(100);
+    // !crtop: once every 2 minutes for the whole chat
+    const tops = () => useChat.getState().messages.filter((m) => m.text.includes('Top cRating')).length;
+    const before = tops();
+    expect(say('ann', '!crtop')).toBe(true);
+    const after = tops();
+    expect(say('bob', '!crtop')).toBe(true);
+    expect(tops()).toBe(after);
+    expect(after).toBeGreaterThanOrEqual(before);
+    // rewards are off by default: left to other bots
+    useCRating.setState({ rewards: [{ name: 'Hydrate', cost: 60, cooldown: 30, enabled: true, reply: '' }] });
+    expect(say('ann', '!redeem hydrate')).toBe(false);
+    expect(say('ann', '!rewards')).toBe(false);
+    expect(balance('ann')).toBe(100);
+    // switched on: works, with cooldown and cost
+    useCRating.setState((st) => ({ config: { ...st.config, redeemOn: true } }));
     expect(say('ann', '!redeem hydrate drink up')).toBe(true);
     expect(balance('ann')).toBe(40);
     expect(useChat.getState().messages.some((m) => m.text === 'ann redeemed Hydrate (60 cR)' && m.say === 'drink up')).toBe(true);
@@ -502,10 +526,6 @@ describe('cRating', () => {
     openRound('r1', 3.5, ODDS);
     say('ann', '!bet under 30');
     expect(useCRating.getState().round!.bets[0]).toMatchObject({ login: 'ann', market: 'incidents', outcome: 'under', amount: 30 });
-    say('ModMarta', '!cr add ann 1000'); // not a mod: ignored as a balance check
-    expect(balance('ann')).toBe(10);
-    handleCRating({ login: 'modmarta', name: 'ModMarta', text: '!cr add ann 1000', badges: 'moderator/1' });
-    expect(balance('ann')).toBe(1010);
   });
 
   it('export and import round-trip', () => {
