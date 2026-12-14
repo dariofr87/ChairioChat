@@ -2,7 +2,7 @@
 // open (odds.ts: grid slot + iRating against the field, your DNF/incident history); a bet keeps the odds it was placed
 // at. Winners get stake × odds, losers' stakes are removed. The house margin, maxOdds and maxBet keep it from inflating.
 import { useCRating, change, changeMany, balance, viewer } from './crating';
-import type { OddsInfo } from './odds';
+import type { OddsInfo, RaceRecord } from './odds';
 
 export type Outcome = { code: string; label: string };
 export type Market = { id: 'finish' | 'incidents'; title: string; outcomes: Outcome[] };
@@ -11,10 +11,17 @@ export type Round = {
   key: string; state: 'open' | 'locked'; opened: number; locked?: number; line: number; bets: Bet[]; odds: Record<string, number>; info?: OddsInfo;
   green?: number; // when the race went green (bets stay open closeAfter minutes past it)
   dist?: number[]; // expected finish spread when bets opened, to learn your form from the result
+  restored?: boolean; // brought back by undoing its result: only settled by hand
   early?: number; // early odds (+earlyBonus) until then: the first minutes of qualifying
 };
 export type Winner = { login: string; name: string; market: Market['id']; amount: number; payout: number };
-export type Settled = { at: number; result: Partial<Record<Market['id'], string>>; text: string; winners: Winner[]; burned: number; minted: number; voided?: boolean };
+export type Settled = {
+  at: number; result: Partial<Record<Market['id'], string>>; text: string; winners: Winner[]; burned: number; minted: number; voided?: boolean;
+  round?: Round; // the round as it was, so the result can be undone
+  paid?: { login: string; name: string; delta: number }[]; // every payout and refund it made
+  race?: RaceRecord; // the race it saved for the odds, removed on undo
+  undone?: boolean; // undone: the round is back (locked) and redo puts the result back
+};
 
 export const FINISH: Outcome[] = [
   { code: 'win', label: 'Win' },
@@ -131,11 +138,12 @@ export function settleRound(result: Partial<Record<Market['id'], string>>, text:
     burned += p.burned;
     minted += p.minted;
   }
-  changeMany([
+  const paid = [
     ...all.map((w) => ({ login: w.login, name: w.name, delta: w.payout, why: `won ${w.market} bet (${result[w.market]})` })),
     ...refunds.map((b) => ({ login: b.login, name: b.name, delta: b.amount, why: 'bet refunded' })),
-  ]);
-  const s: Settled = { at: Date.now(), result, text, winners: all, burned, minted };
+  ];
+  changeMany(paid);
+  const s: Settled = { at: Date.now(), result, text, winners: all, burned, minted, round, paid: paid.map(({ login, name, delta }) => ({ login, name, delta })) };
   useCRating.setState({ round: null, last: s });
   return s;
 }
@@ -143,9 +151,35 @@ export function settleRound(result: Partial<Record<Market['id'], string>>, text:
 export function voidRound(why: string): Settled | null {
   const { round } = st();
   if (!round) return null;
-  changeMany(round.bets.map((b) => ({ login: b.login, name: b.name, delta: b.amount, why: `bet refunded (${why})` })));
-  const s: Settled = { at: Date.now(), result: {}, text: why, winners: [], burned: 0, minted: 0, voided: true };
+  const paid = round.bets.map((b) => ({ login: b.login, name: b.name, delta: b.amount }));
+  changeMany(paid.map((p) => ({ ...p, why: `bet refunded (${why})` })));
+  const s: Settled = { at: Date.now(), result: {}, text: why, winners: [], burned: 0, minted: 0, voided: true, round, paid };
   useCRating.setState({ round: null, last: s });
+  return s;
+}
+
+/** Takes the last result's payouts and refunds back (never below 0 cR) and brings its round back, locked, to settle
+ * again by hand. Its race is removed from your history. */
+export function undoResult(): Settled | null {
+  const { last, round } = st();
+  if (!last?.round || !last.paid || last.undone || round) return null;
+  changeMany(last.paid.map((p) => ({ ...p, delta: -p.delta, why: `undo: bet result (${last.voided ? 'refund' : last.text})` })));
+  const s = { ...last, undone: true };
+  useCRating.setState((st) => ({
+    round: { ...last.round!, state: 'locked', locked: last.round!.locked ?? Date.now(), restored: true },
+    last: s,
+    races: last.race ? st.races.filter((r) => r.at !== last.race!.at) : st.races,
+  }));
+  return s;
+}
+
+/** Puts an undone result back: the same payouts again, its round closed. */
+export function redoResult(): Settled | null {
+  const { last, round } = st();
+  if (!last?.undone || !last.paid || !round?.restored || round.key !== last.round?.key || round.bets.length !== last.round.bets.length) return null;
+  changeMany(last.paid.map((p) => ({ ...p, why: `redo: bet result (${last.voided ? 'refund' : last.text})` })));
+  const s = { ...last, undone: false };
+  useCRating.setState((st) => ({ round: null, last: s, races: last.race ? [...st.races, last.race].sort((a, b) => a.at - b.at) : st.races }));
   return s;
 }
 

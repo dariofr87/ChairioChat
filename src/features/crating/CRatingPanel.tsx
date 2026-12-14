@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Panel } from '../../Panel';
 import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
 import { markets, pools, finishOutcome, incidentOutcome, type Market } from './bets';
-import { startRound, lockNow, settleNow, voidNow, repriceNow, gridLine } from './run';
+import { startRound, lockNow, settleNow, voidNow, undoNow, redoNow, repriceNow, gridLine } from './run';
 import { oddsText, formOf, halfLine } from './odds';
 import { useIracing, iracingAvailable } from '../iracing/iracing';
 import { STATE_NAMES } from '../iracing/irsdk';
@@ -57,8 +57,21 @@ function RaceBets() {
   return (
     <fieldset>
       <legend>Race bets</legend>
-      <SimStatus />
-      {!round ? (
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          checked={config.bets}
+          onChange={(e) => {
+            const on = e.target.checked;
+            if (!on && round && !round.restored && !confirm('Bets are open. Turn race bets off and refund every bet?')) return;
+            if (!on && round && !round.restored) voidNow('race bets turned off');
+            setConfig({ bets: on });
+          }}
+        />{' '}
+        Race bets on (off: no bets open, and !{config.cmd.bet} / !{config.cmd.odds} are left to other bots)
+      </label>
+      {config.bets && <SimStatus />}
+      {!config.bets && !round ? null : !round ? (
         <>
           <p className="muted">{config.autoRounds ? 'No bets open. They open by themselves when you grid up for a race.' : 'No bets open.'}</p>
           <button className="primary" onClick={() => startRound()}>Open bets now</button>
@@ -114,13 +127,23 @@ function RaceBets() {
           </div>
           {round.state === 'open' && round.early && round.early > Date.now() && <small>Early odds: +{config.earlyBonus} on every pick until {new Date(round.early).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</small>}
           {round.state === 'open' && !round.green && config.autoRounds && <small className="muted">Stays open until {config.closeAfter} min after the green flag; odds follow your live position meanwhile.</small>}
-          {round.state === 'locked' && config.autoRounds && <small className="muted">Settles by itself when you take the flag or retire.</small>}
+          {round.state === 'locked' && config.autoRounds && !round.restored && <small className="muted">Settles by itself when you take the flag or retire.</small>}
+          {round.restored && <small className="muted">Brought back by Undo: pick the right result and press Settle, or Redo to put the old result back.</small>}
         </>
       )}
       {last && (
         <small className="muted">
-          Last: {last.voided ? `voided (${last.text})` : `${last.text} → ${Object.values(last.result).join(' + ') || 'refunded'} · ${new Set(last.winners.map((w) => w.login)).size} winners · paid ${fmt(last.winners.reduce((a, w) => a + w.payout, 0))} (${fmt(last.minted)} new), lost stakes removed ${fmt(last.burned)}`}
+          {last.undone ? 'Undone: ' : 'Last: '}
+          {last.voided ? `voided (${last.text})` : `${last.text} → ${Object.values(last.result).join(' + ') || 'refunded'} · ${new Set(last.winners.map((w) => w.login)).size} winners · paid ${fmt(last.winners.reduce((a, w) => a + w.payout, 0))} (${fmt(last.minted)} new), lost stakes removed ${fmt(last.burned)}`}
         </small>
+      )}
+      {last?.paid && (
+        <div className="row-buttons">
+          {!last.undone && !round && (
+            <button onClick={() => confirm(`Undo the last bet result? Its payouts and refunds are taken back (never below 0 cR) and the bets come back, locked, to settle again.`) && undoNow()}>Undo result</button>
+          )}
+          {last.undone && round?.restored && <button onClick={() => confirm('Put the undone result back (same payouts again)?') && redoNow()}>Redo result</button>}
+        </div>
       )}
     </fieldset>
   );

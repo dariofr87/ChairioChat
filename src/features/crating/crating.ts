@@ -29,13 +29,14 @@ export type Config = {
   autoRounds: boolean; // open when qualifying starts (else at gridding), close closeAfter min after the green, settle at the flag
   iracing: boolean;
   confirmBets: boolean;
+  bets: boolean; // race bets on: off = no rounds open and !bet/!odds are left to other bots
   ignore: string; // bots that never earn
   cmd: { balance: string; top: string; bet: string; odds: string; rewards: string; redeem: string };
 };
 
 export const DEFAULT_CONFIG: Config = {
   enabled: true, start: 100, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 300, gift: 150,
-  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 1, earlyMinutes: 4, incidentLine: 3.5, autoRounds: true, iracing: true, confirmBets: true,
+  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, earlyMinutes: 4, incidentLine: 3.5, bets: true, autoRounds: true, iracing: true, confirmBets: true,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
   cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
 };
@@ -44,6 +45,12 @@ type State = { config: Config; viewers: Record<string, Viewer>; log: Entry[]; re
 export const useCRating = create<State>()(
   persist((): State => ({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }), {
     name: 'crating',
+    // v1: the early-odds bonus default went from +1 to +0.5 (a saved +1 was the old default)
+    version: 1,
+    migrate: (saved: any, v) => {
+      if (v < 1 && saved?.config?.earlyBonus === 1) saved.config.earlyBonus = 0.5;
+      return saved;
+    },
     // Demo mode plays with the real balances in memory but never saves; leaving demo reloads the saved ones.
     storage: createJSONStorage(() => ({
       getItem: (k) => globalThis.localStorage?.getItem(k) ?? null,

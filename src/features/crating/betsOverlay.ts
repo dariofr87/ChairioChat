@@ -28,7 +28,7 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
       state: round.state === 'open' ? 'open' : 'closed',
       grid: opts.grid,
       closesAt: round.state === 'open' ? opts.closesAt : null,
-      early: round.state === 'open' && round.early && round.early > now ? { until: round.early, bonus: opts.bonus ?? 1 } : null,
+      early: round.state === 'open' && round.early && round.early > now ? { until: round.early, bonus: opts.bonus ?? 0.5 } : null,
       qualy: !!round.info?.qualy,
       markets: markets(round.line).map((m) => ({
         title: m.id === 'finish' ? 'Finish' : `Incidents ${round.line}x`,

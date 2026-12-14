@@ -4,7 +4,7 @@ import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/
 import { classField, useIracing } from './features/iracing/iracing';
 import { betsView } from './features/crating/betsOverlay';
 import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
-import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, finishOutcome, incidentOutcome, type Bet } from './features/crating/bets';
+import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, undoResult, redoResult, finishOutcome, incidentOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
 import { handleCRating, startCRating } from './features/crating/run';
 import { useSession } from './session';
@@ -339,16 +339,16 @@ describe('cRating', () => {
     const sim = { source: 'demo', connected: true, raceKey: 'e:2', series: 7, state: 4, driver: 'Me', position: 0, fieldSize: 16, incidents: 0, lap: 0, out: false, outReason: '', finished: false };
     const stop = startCRating();
     try {
-      // qualifying, 1 minute in: open, +1 on every pick until 3 more minutes have passed
+      // qualifying, 1 minute in: open, +0.5 on every pick until 3 more minutes have passed
       useIracing.setState({ ...sim, key: 'e:1', sessionType: 'Lone Qualify', sessionTime: 60, field: field(8) } as any);
       const r = useCRating.getState().round!;
       expect(r).toMatchObject({ key: 'e:2', state: 'open', info: { qualy: true } });
       expect(r.early! - Date.now()).toBeGreaterThan(2.9 * 6000); // demo minute = 6 s
       expect(r.early! - Date.now()).toBeLessThanOrEqual(3 * 6000);
       const plain = price(field(8), [], r.line, { ...DEFAULT_CONFIG, incidentLine: r.line }, undefined, 7).odds;
-      for (const k in plain) expect(r.odds[k]).toBeCloseTo(plain[k] ? plain[k] + 1 : 0, 5);
-      expect(useChat.getState().messages.some((m: any) => /Early odds: \+1 on every pick for the first 3 min/.test(m.text))).toBe(true);
-      expect(betsView(r, null, { grid: '', closesAt: null, command: '!bet', bonus: 1 })).toMatchObject({ qualy: true, early: { until: r.early, bonus: 1 } });
+      for (const k in plain) expect(r.odds[k]).toBeCloseTo(plain[k] ? plain[k] + 0.5 : 0, 5);
+      expect(useChat.getState().messages.some((m: any) => /Early odds: \+0.5 on every pick for the first 3 min/.test(m.text))).toBe(true);
+      expect(betsView(r, null, { grid: '', closesAt: null, command: '!bet', bonus: 0.5 })).toMatchObject({ qualy: true, early: { until: r.early, bonus: 0.5 } });
       // a bet placed now keeps the early odds
       change('ann', 'Ann', 1000, 'test');
       expect(placeBet('ann', 'Ann', 'win', '100', 'demo').text).toContain(`at ×${r.odds.win}`);
@@ -377,6 +377,18 @@ describe('cRating', () => {
     } finally {
       stop();
     }
+  });
+
+  it('a saved +1 early bonus (the old default) becomes +0.5', async () => {
+    const mem = new Map<string, string>();
+    (globalThis as any).localStorage ??= { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    localStorage.setItem('crating', JSON.stringify({ state: { config: { earlyBonus: 1, start: 250 } }, version: 0 }));
+    await useCRating.persist.rehydrate();
+    expect(useCRating.getState().config).toMatchObject({ earlyBonus: 0.5, start: 250 });
+    localStorage.setItem('crating', JSON.stringify({ state: { config: { earlyBonus: 1 } }, version: 1 }));
+    await useCRating.persist.rehydrate();
+    expect(useCRating.getState().config.earlyBonus).toBe(1);
+    localStorage.removeItem('crating');
   });
 
   it('without qualifying, opens as soon as you are loaded in (practice or the race session), with no early bonus', () => {
@@ -409,6 +421,59 @@ describe('cRating', () => {
     } finally {
       stop2();
     }
+  });
+
+  it('undo takes a result back and brings the bets back to settle again; redo puts it back', () => {
+    openRound('r1', 3.5, ODDS);
+    change('ann', 'Ann', 400, 'test');
+    change('bob', 'Bob', 400, 'test');
+    placeBet('ann', 'Ann', 'top5', '100', 'demo');
+    placeBet('bob', 'Bob', 'top10', '100', 'demo');
+    lockRound();
+    const race = { at: 1, pos: 3, field: 20, start: 5, inc: 2, dnf: false };
+    useCRating.setState({ races: [race] });
+    const s = settleRound({ finish: 'top5' }, 'Finished P3 with 2x')!;
+    useCRating.setState({ last: { ...s, race } });
+    const won = balance('ann');
+    expect(won).toBe(400 + 100 * ODDS.top5); // 100 start + 400, staked 100
+    expect(undoResult()).toMatchObject({ undone: true });
+    expect(balance('ann')).toBe(400);
+    expect(balance('bob')).toBe(400);
+    expect(useCRating.getState().round).toMatchObject({ key: 'r1', state: 'locked', restored: true });
+    expect(useCRating.getState().round!.bets).toHaveLength(2);
+    expect(useCRating.getState().races).toEqual([]);
+    expect(undoResult()).toBeNull(); // only once
+    expect(redoResult()).toMatchObject({ undone: false });
+    expect(balance('ann')).toBe(won);
+    expect(useCRating.getState().round).toBeNull();
+    expect(useCRating.getState().races).toEqual([race]);
+    // undo again, then settle it right by hand: bob wins instead
+    undoResult();
+    const t = settleRound({ finish: 'top10' }, 'Settled by hand')!;
+    expect(balance('ann')).toBe(400);
+    expect(balance('bob')).toBe(400 + 100 * ODDS.top10);
+    expect(t.round?.restored).toBe(true);
+    // a refund can be undone too
+    openRound('r2', 3.5, ODDS);
+    placeBet('ann', 'Ann', 'win', '50', 'demo');
+    voidRound('cancelled');
+    expect(balance('ann')).toBe(400);
+    undoResult();
+    expect(balance('ann')).toBe(350);
+    expect(useCRating.getState().round).toMatchObject({ key: 'r2', state: 'locked' });
+  });
+
+  it('race bets off: no round opens, !bet and !odds are left to other bots', () => {
+    useCRating.setState((s) => ({ config: { ...s.config, bets: false } }));
+    const stop = startCRating();
+    try {
+      useIracing.setState({ source: 'demo', connected: true, key: 'x:2', raceKey: 'x:2', sessionType: 'Race', state: 1, driver: 'Me', qualyAhead: false, sessionTime: 0, field: [{ ir: 1500, start: 1, me: true }, { ir: 1500, start: 2 }] } as any);
+      expect(useCRating.getState().round).toBeNull();
+    } finally {
+      stop();
+    }
+    expect(handleCRating({ login: 'ann', name: 'Ann', text: '!bet win 10' } as any)).toBe(false);
+    expect(handleCRating({ login: 'ann', name: 'Ann', text: '!odds' } as any)).toBe(false);
   });
 
   it('chat: balance, bets, rewards with cooldown and cost', () => {

@@ -1,7 +1,7 @@
 // cRating in action (your own channel only): watch-time ticks, sub/gift rewards, chat commands, and race rounds
 // driven by iRacing (open when qualifying starts, with early odds, or at gridding; close 5 min after the green with live odds meanwhile, settle when you take the flag or retire).
 import { useCRating, viewer, change, changeMany, fmt, ranking, rankOf, balance, ignored } from './crating';
-import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, finishOutcome, incidentOutcome, markets, pools, FINISH, type Settled } from './bets';
+import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, undoResult, redoResult, finishOutcome, incidentOutcome, markets, pools, FINISH, type Settled } from './bets';
 import { price, oddsText, surprise, incidentLine, type Entrant, type RaceRecord } from './odds';
 import { useIracing, type Sim } from '../iracing/iracing';
 import { STATE } from '../iracing/irsdk';
@@ -122,7 +122,8 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
     say(top.length ? `🏆 Top cRating: ${top.map((v, i) => `${i + 1}. ${v.name} ${fmt(v.cr)}`).join(' · ')}` : 'Nobody has cRating yet.', m.id);
     return true;
   }
-  if (t === c.bet) {
+  // race bets off: leave !bet and !odds to other bots
+  if (t === c.bet && config.bets) {
     const round = useCRating.getState().round;
     if (!args.length) {
       reply(round?.state === 'open' ? betHelp() : round ? 'bets are closed for this race.' : 'no bets are open right now.');
@@ -132,7 +133,7 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
     if (!r.ok || config.confirmBets) reply(r.text);
     return true;
   }
-  if (t === c.odds) {
+  if (t === c.odds && config.bets) {
     const round = useCRating.getState().round;
     reply(round?.state === 'open' ? `${gridLine()} · ${oddsLine()}` : round ? 'bets are closed for this race.' : 'no bets are open right now.');
     return true;
@@ -245,12 +246,13 @@ export function repriceNow(start?: number, quiet = false) {
 }
 
 /** Your race, for the DNF, incident and form learning next time. */
-function record(r: { dist?: number[]; info?: { start: number; series?: number } }, s: Sim, dnf: boolean) {
+function record(r: { dist?: number[]; info?: { start: number; series?: number } }, s: Sim, dnf: boolean): RaceRecord {
   const z = dnf ? undefined : surprise(r.dist ?? [], s.position);
   const series = r.info?.series || s.series;
   const rec: RaceRecord = { at: Date.now(), pos: s.position, field: s.field.length || s.fieldSize, start: r.info?.start ?? 0, inc: s.incidents, dnf, ...(z !== undefined && { z }), ...(series && { series }) };
   // kept long enough to have a few races per series
   useCRating.setState((st) => ({ races: [...st.races, rec].slice(-300) }));
+  return rec;
 }
 
 export function lockNow() {
@@ -262,10 +264,31 @@ export function lockNow() {
 
 let closedKey = ''; // the event whose bets were settled or voided: never reopened
 
-export function settleNow(result: Parameters<typeof settleRound>[0], text: string) {
+/** `race` = the race record saved for this result (undo removes it again). */
+export function settleNow(result: Parameters<typeof settleRound>[0], text: string, race?: RaceRecord) {
   closedKey = useCRating.getState().round?.key ?? closedKey;
   const s = settleRound(result, text);
-  if (s) report(s);
+  if (!s) return;
+  if (race) useCRating.setState({ last: { ...s, race } });
+  report(s);
+}
+
+/** Undo the last bet result: payouts/refunds taken back, its round back (locked) to settle again by hand. */
+export function undoNow() {
+  const s = undoResult();
+  if (!s) return;
+  announce(
+    `Bet result undone (${s.voided ? 'refund' : s.text}): payouts taken back, bets back to settle`,
+    s.voided ? `↩️ Correction: that refund is undone, the bets are back on and will be settled again.` : `↩️ Correction: the bet result (${s.text}) is undone and payouts were taken back. Bets will be settled again.`,
+  );
+}
+
+/** Redo the undone result: the same payouts again. */
+export function redoNow() {
+  const s = redoResult();
+  if (!s) return;
+  if (s.voided) announce(`Bet refund restored (${s.text})`, `↩️ Bets voided (${s.text}). Everyone got their cR back.`);
+  else report(s);
 }
 
 export function voidNow(why: string) {
@@ -301,7 +324,8 @@ let startSeen = 0; // your grid slot the odds were last made for (qualifying res
 
 function onSim(s: Sim) {
   const { config, round } = useCRating.getState();
-  if (!on() || !config.iracing) return;
+  // bets off, or a round brought back by undo (settled by hand only): nothing automatic
+  if (!on() || !config.iracing || !config.bets || round?.restored) return;
   if (round && s.key === round.key) lastOfRound = s;
   if (round && s.raceKey === round.key) goneSince = 0;
   // The round's event is gone for 10s (left, or the sim closed). Before green: refund. After: settle from the last
@@ -313,10 +337,11 @@ function onSim(s: Sim) {
     goneSince = 0;
     if (!round.green || !last) return voidNow('left the race before the start');
     const done = last.finished || last.state >= STATE.checkered;
-    record(round, last, !done || last.out);
+    const rec = record(round, last, !done || last.out);
     return settleNow(
       { finish: finishOutcome(last.position, !done || last.out), incidents: incidentOutcome(last.incidents, round.line) },
       done ? `Finished P${last.position} with ${last.incidents}x` : `Left the race on lap ${last.lap} (${last.incidents}x)`,
+      rec,
     );
   }
   if (!config.autoRounds) return;
@@ -385,12 +410,13 @@ function onSim(s: Sim) {
       settling = null;
       const now = useIracing.getState();
       const r = useCRating.getState().round;
-      if (!r || r.key !== now.key) return;
+      if (!r || r.key !== now.key || r.restored) return;
       const out = now.out && !now.finished;
-      record(r, now, out);
+      const rec = record(r, now, out);
       settleNow(
         { finish: finishOutcome(now.position, out), incidents: incidentOutcome(now.incidents, r.line) },
         out ? `Retired (${now.outReason || 'out'}) with ${now.incidents}x` : `Finished P${now.position} with ${now.incidents}x`,
+        rec,
       );
     }, 4000);
   }
