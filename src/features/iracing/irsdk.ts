@@ -56,7 +56,7 @@ export function readVar(buf: Uint8Array, v: VarHeader | undefined): number | num
 }
 
 export type Driver = { idx: number; name: string; number: string; irating: number; classId: number };
-export type Result = { carIdx: number; position: number; incidents: number; out: boolean; outReason: string };
+export type Result = { carIdx: number; position: number; classPosition: number; laps: number; incidents: number; out: boolean; outReason: string };
 export type SessionInfo = { subSession: string; series: number; playerIdx: number; sessions: { num: number; type: string; official: boolean; results: Result[] }[]; drivers: Driver[]; qualify: number[] };
 
 // iRacing's YAML is machine-written and flat enough for line-based reading: top-level sections, "- Key:" list items, "Key: value" fields.
@@ -85,6 +85,9 @@ export function parseSession(yaml: string): SessionInfo {
     results: items(b, 'Position').map((r) => ({
       carIdx: Number(field(r, 'CarIdx')),
       position: Number(field(r, 'Position')),
+      // ClassPosition is 0-based in iRacing's YAML
+      classPosition: field(r, 'ClassPosition') === '' ? 0 : Number(field(r, 'ClassPosition')) + 1,
+      laps: Number(field(r, 'LapsComplete') || 0),
       incidents: Number(field(r, 'Incidents')),
       out: Number(field(r, 'ReasonOutId') || 0) !== 0,
       outReason: field(r, 'ReasonOutStr'),

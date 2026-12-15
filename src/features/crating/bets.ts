@@ -14,6 +14,7 @@ export type Round = {
   green?: number; // when the race went green (bets stay open closeAfter minutes past it)
   dist?: number[]; // expected finish spread when bets opened, to learn your form from the result
   restored?: boolean; // brought back by undoing its result: only settled by hand
+  pending?: { result: Partial<Record<Market['id'], string>>; text: string; why: string; race?: RaceRecord }; // result unsure: waits for you (or official results)
   boost?: boolean; // boosted odds (+earlyBonus): from the start of qualifying until your first flying lap
 };
 export type Winner = { login: string; name: string; market: Market['id']; amount: number; payout: number };

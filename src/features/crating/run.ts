@@ -264,15 +264,12 @@ export function repriceNow(start?: number, quiet = false) {
   if (!quiet) announce(`New odds · ${gridLine()}`, msg('new_odds', { grid: gridLine(), odds: oddsLine() }));
 }
 
-/** Your race, for the DNF, incident and form learning next time. */
-function record(r: { dist?: number[]; info?: { start: number; series?: number } }, s: Sim, dnf: boolean): RaceRecord {
+/** Your race, for the DNF, incident and form learning next time (saved when its bets are paid). */
+function record(r: { dist?: number[]; info?: { start: number; series?: number } }, s: Sim, dnf: boolean, pos = s.position): RaceRecord {
   const crash = dnf || s.meatball;
-  const z = dnf ? undefined : surprise(r.dist ?? [], s.position);
+  const z = dnf ? undefined : surprise(r.dist ?? [], pos);
   const series = r.info?.series || s.series;
-  const rec: RaceRecord = { at: Date.now(), pos: s.position, field: s.field.length || s.fieldSize, start: r.info?.start ?? 0, inc: s.incidents, dnf, crash, ...(z !== undefined && { z }), ...(series && { series }) };
-  // kept long enough to have a few races per series
-  useCRating.setState((st) => ({ races: [...st.races, rec].slice(-300) }));
-  return rec;
+  return { at: Date.now(), pos, field: s.field.length || s.fieldSize, start: r.info?.start ?? 0, inc: s.incidents, dnf, crash, ...(z !== undefined && { z }), ...(series && { series }) };
 }
 
 export function lockNow() {
@@ -289,7 +286,8 @@ export function settleNow(result: Parameters<typeof settleRound>[0], text: strin
   closedKey = useCRating.getState().round?.key ?? closedKey;
   const s = settleRound(result, text);
   if (!s) return;
-  if (race) useCRating.setState({ last: { ...s, race } });
+  // kept long enough to have a few races per series
+  if (race) useCRating.setState((st) => ({ last: { ...s, race }, races: [...st.races, race].slice(-300) }));
   report(s);
 }
 
@@ -332,7 +330,37 @@ function report(s: Settled) {
   );
 }
 
-let settling: ReturnType<typeof setTimeout> | null = null;
+let doneFor = ''; // round key you were seen finished/out in
+let doneAt = 0; // when
+let doneLap = 0; // your lap count at the flag: iRacing's results must reach it
+let livePos = 0; // live timing's class position at the flag (can be wrong right after it)
+
+/** Unsure about the result: bets wait, the panel opens with the suggestion, you settle (or official results do). */
+function askToSettle(result: Parameters<typeof settleRound>[0], text: string, why: string, race?: RaceRecord) {
+  const r = useCRating.getState().round;
+  if (!r || r.pending) return;
+  useCRating.setState({ round: { ...r, pending: { result, text, why, race } } });
+  announce(`⚠️ Check the race result before bets pay out: ${why}. Suggested: ${text} → ${winsText(result) || 'nothing'}. Settle it in the cRating panel.`, msg('result_wait'));
+  useSession.setState({ panel: 'crating' });
+}
+
+/** Pays from iRacing's results once they count your finish and agree with live timing; official results always win.
+ * Results missing or disagreeing: asks you. `gone` = you left the session (no newer readings coming). */
+function settleFinish(round: NonNullable<ReturnType<typeof useCRating.getState>['round']>, s: Sim, gone: boolean) {
+  if (doneFor !== round.key) (doneFor = round.key), (doneAt = Date.now()), (doneLap = s.lap), (livePos = s.position);
+  const out = s.out && !s.finished;
+  const r = s.result;
+  const counted = !!r && r.pos > 0 && (out ? r.out : r.laps >= doneLap);
+  const outcome = (pos: number) => ({ finish: finishOutcome(pos, out), crash: crashOutcome(out || s.meatball), incidents: incidentOutcome(s.incidents, round.line) });
+  const text = (pos: number) => (out ? `Retired (${s.outReason || 'out'}) with ${s.incidents}x` : `Finished P${pos} with ${s.incidents}x`) + (s.meatball ? ' after a meatball flag' : '');
+  const pay = (pos: number) => settleNow(outcome(pos), text(pos), record(round, s, out, pos));
+  if (counted && s.official) return pay(r!.pos);
+  if (round.pending) return;
+  if (counted && finishOutcome(r!.pos, out) === finishOutcome(livePos, out)) return void ((gone || Date.now() - doneAt >= 4000) && pay(r!.pos));
+  if (counted) return askToSettle(outcome(r!.pos), text(r!.pos), `iRacing's results say P${r!.pos} but live timing said P${livePos}`, record(round, s, out, r!.pos));
+  if (gone || Date.now() - doneAt > minute())
+    askToSettle(outcome(livePos), text(livePos), gone ? `you left before iRacing posted your result (live timing said P${livePos})` : `iRacing hasn't posted your result yet (live timing says P${livePos})`, record(round, s, out, livePos));
+}
 let lastOfRound: Sim | null = null; // last telemetry seen for the round's race
 let goneSince = 0; // the round's race has been missing since (ignores a dropped reading or two)
 let priceAt = 0; // last live reprice
@@ -347,21 +375,20 @@ function onSim(s: Sim) {
   if (!on() || !config.iracing || !config.bets || round?.restored) return;
   if (round && s.key === round.key) lastOfRound = s;
   if (round && s.raceKey === round.key) goneSince = 0;
-  // The round's event is gone for 10s (left, or the sim closed). Before green: refund. After: settle from the last
-  // reading (after the flag = finished where you were, before it = did not finish). Qualifying belongs to the race.
+  // The round's event is gone for 10s (left, or the sim closed). Before green: refund. Left before taking the flag:
+  // did not finish. After the flag: iRacing's last results if they counted your finish, else you're asked.
+  // Qualifying belongs to the race.
   if (round && !round.key.startsWith('manual') && s.raceKey !== round.key) {
     goneSince ||= Date.now();
     const last = lastOfRound;
-    if (Date.now() - goneSince < 10_000 || settling) return;
+    if (Date.now() - goneSince < 10_000 || round.pending) return;
     goneSince = 0;
     if (!round.green || !last) return voidNow('left the race before the start');
-    const done = last.finished || last.state >= STATE.checkered;
-    const out = !done || last.out;
-    const rec = record(round, last, out);
+    if (last.finished || last.out) return settleFinish(round, last, true);
     return settleNow(
-      { finish: finishOutcome(last.position, out), crash: crashOutcome(out || last.meatball), incidents: incidentOutcome(last.incidents, round.line) },
-      (done ? `Finished P${last.position} with ${last.incidents}x` : `Left the race on lap ${last.lap} (${last.incidents}x)`) + (last.meatball ? ' after a meatball flag' : ''),
-      rec,
+      { finish: finishOutcome(last.position, true), crash: crashOutcome(true), incidents: incidentOutcome(last.incidents, round.line) },
+      `Left the race on lap ${last.lap} (${last.incidents}x)` + (last.meatball ? ' after a meatball flag' : ''),
+      record(round, last, true),
     );
   }
   if (!config.autoRounds) return;
@@ -424,22 +451,7 @@ function onSim(s: Sim) {
     }
     return;
   }
-  if (round?.state === 'locked' && round.key === s.key && (s.finished || s.out) && !settling) {
-    // a few seconds for positions to settle after the line
-    settling = setTimeout(() => {
-      settling = null;
-      const now = useIracing.getState();
-      const r = useCRating.getState().round;
-      if (!r || r.key !== now.key || r.restored) return;
-      const out = now.out && !now.finished;
-      const rec = record(r, now, out);
-      settleNow(
-        { finish: finishOutcome(now.position, out), crash: crashOutcome(out || now.meatball), incidents: incidentOutcome(now.incidents, r.line) },
-        (out ? `Retired (${now.outReason || 'out'}) with ${now.incidents}x` : `Finished P${now.position} with ${now.incidents}x`) + (now.meatball ? ' after a meatball flag' : ''),
-        rec,
-      );
-    }, 4000);
-  }
+  if (round?.state === 'locked' && round.key === s.key && (s.finished || s.out)) settleFinish(round, s, false);
 }
 
 // ---- OBS "bets" overlay ----

@@ -74,6 +74,10 @@ export const TEXTS: Record<string, Text> = {
     label: 'Result, nobody won', group: 'Race', vars: { result: 'Finished P4 with 6x', wins: 'top5 + over' },
     v: ['🏆 {result}: {wins} win · nobody called it', '🏆 {result}! {wins} win… and NOBODY called it LUL', '🏆 {result}: {wins} · no winners'],
   },
+  result_wait: {
+    label: 'Result unsure: waiting before paying out', group: 'Race', vars: {},
+    v: ['⏳ Checking the official result before bets pay out…', '⏳ Hold on, checking the official result before paying out SeemsGood', '⏳ Checking the result…'],
+  },
   voided: {
     label: 'Bets voided (refund)', group: 'Race', vars: { why: 'left the race before the start' },
     v: ['↩️ Bets voided ({why}). Everyone got their cR back.', '↩️ Bets are OFF ({why}), everyone gets their cR back SeemsGood', '↩️ Voided ({why}), cR refunded'],

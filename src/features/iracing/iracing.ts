@@ -24,11 +24,13 @@ export type Sim = {
   outReason: string;
   finished: boolean;
   meatball: boolean; // got the meatball (repair) flag in this race session
+  result: { pos: number; laps: number; out: boolean; incidents: number } | null; // your line in iRacing's results for this session (class position)
+  official: boolean; // iRacing marked this session's results official
   flying: number; // first flying lap of this session done: its time in seconds (-1 = done, no time yet / invalid); 0 = not yet
   field: Entrant[]; // your class: iRating, grid slot, live class position (0 = unknown), for bet odds
 };
 
-const EMPTY: Sim = { source: 'none', connected: false, key: '', raceKey: '', sessionTime: 0, qualyAhead: false, series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, meatball: false, flying: 0, field: [] };
+const EMPTY: Sim = { source: 'none', connected: false, key: '', raceKey: '', sessionTime: 0, qualyAhead: false, series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, meatball: false, result: null, official: false, flying: 0, field: [] };
 export const useIracing = create<Sim>(() => EMPTY);
 
 type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
@@ -143,6 +145,8 @@ export function startIracing(demo: boolean): () => void {
         incidents: (v('PlayerCarMyIncidentCount') as number) ?? result?.incidents ?? 0,
         lap: laps[me] ?? 0,
         out: !!result?.out,
+        result: result ? { pos: result.classPosition || result.position, laps: result.laps, out: result.out, incidents: result.incidents } : null,
+        official: !!session?.official,
         outReason: result?.out ? result.outReason : '',
         finished: finished(key, state, laps[me] ?? 0, Math.max(0, ...laps)),
         flying: flying(key, laps[me] ?? 0, !!(v('OnPitRoad') ?? ((v('CarIdxOnPitRoad') as number[]) ?? [])[me]), !!(v('IsOnTrack') ?? true), (v('LapLastLapTime') as number) ?? ((v('CarIdxLastLapTime') as number[]) ?? [])[me] ?? 0),
@@ -205,10 +209,16 @@ function demoRace() {
     if (state === -1) return void ((t = 0), race++, (field = demoField()), (pos = field.find((e) => e.me)!.start), (inc = 0));
     if (!qualy && state === STATE.racing && t % 5 === 0) pos = Math.min(12, Math.max(1, pos + (Math.random() < 0.6 ? -1 : 1)));
     if (!qualy && state === STATE.racing && Math.random() < 0.04) inc += 2;
+    // results: your finishing lap shows 3s after the flag, official 20s later. The first race's live timing
+    // wrongly shows you a place higher after the flag (as iRacing's can), so its result has to be checked.
+    const done = !qualy && lap >= 6;
+    const live = done && race % 4 === 0 ? (pos > 1 ? pos - 1 : 2) : pos;
     useIracing.setState({
+      result: qualy ? null : { pos: done && rt >= 108 ? pos : Math.max(1, pos - 2), laps: done && rt >= 108 ? 6 : Math.max(0, lap - 1), out: false, incidents: inc },
+      official: done && rt >= 128,
       source: 'demo', connected: true, key: `demo:${race}:${qualy ? 1 : 2}`, raceKey: `demo:${race}:2`, sessionTime: (qualy ? t : rt) * 10, qualyAhead: false, series: 4242,
       sessionType: qualy ? 'Lone Qualify' : 'Race', state: state === STATE.cooldown && rt < 110 ? STATE.checkered : state,
-      driver: 'You', position: qualy ? 0 : pos, fieldSize: 16, incidents: qualy ? 0 : inc, lap: qualy ? 0 : Math.min(lap, 6), out: false, outReason: '', finished: !qualy && lap >= 6, flying: qualy && t >= 25 ? 92.418 : 0, meatball: !qualy && race % 3 === 1 && lap >= 3, field: liveOrder(field, !qualy && state >= STATE.racing ? pos : 0),
+      driver: 'You', position: qualy ? 0 : live, fieldSize: 16, incidents: qualy ? 0 : inc, lap: qualy ? 0 : Math.min(lap, 6), out: false, outReason: '', finished: !qualy && lap >= 6, flying: qualy && t >= 25 ? 92.418 : 0, meatball: !qualy && race % 3 === 1 && lap >= 3, field: liveOrder(field, !qualy && state >= STATE.racing ? pos : 0),
     });
     t++;
   }, 1000);

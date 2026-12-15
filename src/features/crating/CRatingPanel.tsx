@@ -54,10 +54,10 @@ function RaceBets() {
   const [pick, setPick] = useState<Partial<Record<Market['id'], string>>>({});
   const [start, setStart] = useState('');
   const p = round ? pools(round) : {};
-  // Settle picks default to what the sim says right now.
+  // Settle picks default to the suggested result when it's waiting for you, else what the sim says right now.
   const guess = (m: Market['id']) =>
     pick[m] ??
-    (sim.connected
+    (round?.pending ? round.pending.result[m] ?? '' : sim.connected
       ? m === 'finish' ? finishOutcome(sim.position, sim.out) : m === 'crash' ? crashOutcome(sim.out || sim.meatball) : incidentOutcome(sim.incidents, round?.line ?? halfLine(config.incidentLine))
       : '');
   return (
@@ -126,15 +126,30 @@ function RaceBets() {
           <div className="row-buttons">
             {round.state === 'open' && <button className="primary" onClick={lockNow}>Lock now</button>}
             {round.state === 'locked' && (
-              <button className="primary" onClick={() => (settleNow({ finish: guess('finish') || undefined, crash: guess('crash') || undefined, incidents: guess('incidents') || undefined }, 'Settled by hand'), setPick({}))}>
-                Settle
+              <button
+                className="primary"
+                onClick={() => {
+                  const result = { finish: guess('finish') || undefined, crash: guess('crash') || undefined, incidents: guess('incidents') || undefined };
+                  const pd = round.pending;
+                  // the suggested result as it was: its text and race record; changed by you: settled by hand
+                  const same = pd && (['finish', 'crash', 'incidents'] as const).every((k) => (result[k] ?? '') === (pd.result[k] ?? ''));
+                  settleNow(result, same ? pd.text : 'Settled by hand', same ? pd.race : undefined);
+                  setPick({});
+                }}
+              >
+                {round.pending ? 'Pay this result' : 'Settle'}
               </button>
             )}
             <button onClick={() => confirm('Refund every bet in this round?') && voidNow('cancelled')}>Void & refund</button>
           </div>
+          {round.pending && (
+            <p className="error">
+              ⚠️ Check the result before bets pay out: {round.pending.why}. Suggested: <b>{round.pending.text}</b>. Fix the picks above if needed, then press Pay this result. Official results from iRacing settle it by themselves if they arrive first.
+            </p>
+          )}
           {round.state === 'open' && round.boost && <small>⭐ Boosted odds: +{config.earlyBonus} on every pick until your first flying lap</small>}
           {round.state === 'open' && !round.green && config.autoRounds && <small className="muted">Stays open until {config.closeAfter} min after the green flag; odds follow your live position meanwhile.</small>}
-          {round.state === 'locked' && config.autoRounds && !round.restored && <small className="muted">Settles by itself when you take the flag or retire.</small>}
+          {round.state === 'locked' && config.autoRounds && !round.restored && !round.pending && <small className="muted">Pays out by itself once iRacing's results count your finish and agree with live timing (official results always win); otherwise it asks you.</small>}
           {round.restored && <small className="muted">Brought back by Undo: pick the right result and press Settle, or Redo to put the old result back.</small>}
         </>
       )}

@@ -35,6 +35,7 @@ SessionInfo:
    - Position: 2
      ClassPosition: 1
      CarIdx: 1
+     LapsComplete: 12
      Incidents: 4
      ReasonOutId: 32
      ReasonOutStr: Disconnected
@@ -128,7 +129,7 @@ describe('iRacing memory', () => {
     expect(classField(extra, 1, []).map((e) => [e.ir, e.start])).toEqual([[2500, 1], [3100, 3], [5000, 2]]);
     const race = s.sessions.find((x) => x.type === 'Race')!;
     expect(race.num).toBe(2);
-    expect(race.results.find((r) => r.carIdx === 1)).toMatchObject({ position: 2, incidents: 4, out: true, outReason: 'Disconnected' });
+    expect(race.results.find((r) => r.carIdx === 1)).toMatchObject({ position: 2, classPosition: 2, laps: 12, incidents: 4, out: true, outReason: 'Disconnected' });
   });
 });
 
@@ -548,12 +549,70 @@ describe('cRating', () => {
       useIracing.setState({ lap: 3, meatball: true } as any);
       expect(useCRating.getState().round?.state).toBe('locked');
       useIracing.setState({ lap: 6, finished: true } as any);
+      // iRacing's results count the finishing lap; paid a few seconds after the flag
+      useIracing.setState({ result: { pos: 4, laps: 6, out: false, incidents: 2 } } as any);
+      expect(useCRating.getState().round).not.toBeNull();
       vi.advanceTimersByTime(4100);
+      useIracing.setState({ sessionTime: 1 } as any);
       const last = useCRating.getState().last!;
       expect(last.result).toEqual({ finish: 'top5', crash: 'crash', incidents: 'under' });
       expect(last.text).toBe('Finished P4 with 2x after a meatball flag');
       expect(balance('ann')).toBe(300 + last.round!.bets.reduce((a, b) => a + Math.floor(b.amount * b.odds), 0)); // both bets won
       expect(useCRating.getState().races.at(-1)).toMatchObject({ crash: true, dnf: false });
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits for iRacing's results before paying, and asks you when unsure", () => {
+    vi.useFakeTimers();
+    const field = Array.from({ length: 12 }, (_, i) => ({ ir: 2000, start: i + 1, ...(i === 1 && { me: true }) }));
+    const sim = { source: 'demo', connected: true, key: 'f:2', raceKey: 'f:2', series: 0, sessionType: 'Race', driver: 'Me', qualyAhead: false, sessionTime: 0, position: 2, fieldSize: 12, incidents: 1, lap: 0, out: false, outReason: '', finished: false, meatball: false, result: null, official: false, field };
+    const race = (key: string) => {
+      useCRating.setState({ round: null });
+      useIracing.setState({ ...sim, key, raceKey: key, state: 1 } as any);
+      change('ann', 'Ann', 100, 'test');
+      placeBet('ann', 'Ann', 'win', '50', 'demo');
+      useIracing.setState({ state: 4 } as any);
+      vi.setSystemTime(Date.now() + 31_000);
+      useIracing.setState({ lap: 3 } as any);
+      expect(useCRating.getState().round?.state).toBe('locked');
+    };
+    const stop = startCRating();
+    try {
+      // live timing says P1 at the flag, iRacing's results say P2: not paid, you're asked, panel opens
+      race('f:2');
+      useSession.setState({ panel: null });
+      useIracing.setState({ lap: 6, finished: true, position: 1 } as any);
+      useIracing.setState({ result: { pos: 2, laps: 6, out: false, incidents: 1 } } as any);
+      vi.advanceTimersByTime(10_000);
+      useIracing.setState({ sessionTime: 1 } as any);
+      let r = useCRating.getState().round!;
+      expect(r.pending).toMatchObject({ result: { finish: 'top5' }, text: 'Finished P2 with 1x', why: "iRacing's results say P2 but live timing said P1" });
+      expect(useSession.getState().panel).toBe('crating');
+      expect(useChat.getState().messages.some((m: any) => /Check the race result before bets pay out/.test(m.text))).toBe(true);
+      // official results settle it
+      useIracing.setState({ official: true } as any);
+      expect(useCRating.getState().last).toMatchObject({ text: 'Finished P2 with 1x', result: { finish: 'top5' } });
+      expect(useCRating.getState().races.at(-1)).toMatchObject({ pos: 2 });
+
+      // no results a minute after the flag: asked, with live timing as the suggestion
+      race('g:2');
+      useIracing.setState({ lap: 6, finished: true, position: 3 } as any);
+      vi.advanceTimersByTime(7_000); // demo minute = 6 s
+      useIracing.setState({ sessionTime: 2 } as any);
+      r = useCRating.getState().round!;
+      expect(r.pending).toMatchObject({ result: { finish: 'top5' }, why: "iRacing hasn't posted your result yet (live timing says P3)" });
+
+      // left right after the flag before the results counted it: asked too
+      useCRating.setState({ round: null });
+      race('h:2');
+      useIracing.setState({ lap: 6, finished: true, position: 5 } as any);
+      useIracing.setState({ key: '', raceKey: '', connected: false } as any);
+      vi.advanceTimersByTime(11_000);
+      useIracing.setState({ sessionTime: 3 } as any);
+      expect(useCRating.getState().round!.pending?.why).toBe('you left before iRacing posted your result (live timing said P5)');
     } finally {
       stop();
       vi.useRealTimers();

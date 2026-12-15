@@ -10,6 +10,7 @@ export type BetsView =
       closesAt: number | null; // epoch ms; the overlay counts down
       boost: { bonus: number } | null; // boosted odds: qualifying until your first flying lap
       qualy: boolean;
+      checking: boolean; // bets closed, result waiting to be checked
       markets: { title: string; picks: { code: string; label: string; odds: number; cr: number; n: number }[] }[];
       total: number;
       people: number;
@@ -30,6 +31,7 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
       closesAt: round.state === 'open' ? opts.closesAt : null,
       boost: round.state === 'open' && round.boost ? { bonus: opts.bonus ?? 0.5 } : null,
       qualy: !!round.info?.qualy,
+      checking: !!round.pending,
       markets: markets(round.line)
         .map((m) => ({
           title: m.id === 'finish' ? 'Finish' : m.id === 'crash' ? 'Crash (meatball or DNF)' : `Incidents ${round.line}x`,

@@ -7,7 +7,7 @@ import { LineIcon, ICONS } from '../../LineIcon';
 import { useBridge, overlaySend, pin, testAds, OVERLAY_PORT, OVERLAY_TYPES } from './bridge';
 
 const base = import.meta.env.DEV ? 'http://localhost:5173' : `http://127.0.0.1:${OVERLAY_PORT}`;
-const SIZES: Record<string, string> = { alerts: '1920×1080', chat: '500×800', pin: '800×200', timer: '400×250', wheel: '600×640', credits: '1920×1080', ads: '1920×1080', bets: '460×600' };
+const SIZES: Record<string, string> = { alerts: '1920×1080', chat: '500×800', pin: '800×200', timer: '400×250', wheel: '600×640', credits: '1920×1080', ads: '1920×1080', bets: '460×600', 'bets&layout=wide': '1920×140' };
 
 function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
@@ -52,11 +52,11 @@ export function OverlaysPanel() {
         <legend>OBS browser sources</legend>
         <p className={connected ? '' : 'error'}>{connected ? 'Overlay server running.' : 'Overlay server not reachable (desktop app only).'}</p>
         <p className="muted">In OBS: Sources → + → Browser, paste the URL, set the size shown.</p>
-        {OVERLAY_TYPES.map((t) => {
+        {[...OVERLAY_TYPES, 'bets&layout=wide'].map((t) => {
           const url = `${base}/overlay.html?type=${t}`;
           return (
             <div key={t} className="url-row">
-              <span><b>{t}</b> <small className="muted">{SIZES[t]}</small></span>
+              <span><b>{t === 'bets&layout=wide' ? 'bets (one row)' : t}</b> <small className="muted">{SIZES[t]}</small></span>
               <Copy text={url} />
             </div>
           );
