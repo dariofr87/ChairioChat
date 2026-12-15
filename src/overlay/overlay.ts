@@ -88,16 +88,18 @@ function drawBets() {
     return;
   }
   const left = b.closesAt ? Math.max(0, b.closesAt - Date.now()) : 0;
-  const status = b.checking ? '⏳ Checking the result' : b.state === 'closed' ? '🔒 Bets closed' : b.closesAt ? `Bets close in <span class="cd">${clock(left)}</span>` : b.qualy ? `Bets open<span class="l"> · qualifying</span>` : 'Bets open';
   // long text for the box, short for the one-row layout (CSS picks)
   const two = (long: string, short: string) => `<span class="l">${long}</span><span class="s">${short}</span>`;
-  const early = b.boost ? `<p class="early">⭐ ${two(`Boosted odds +${b.boost.bonus} until my first flying lap`, `+${b.boost.bonus} until my flying lap`)}</p>` : '';
+  const cd = `<span class="cd">${clock(left)}</span>`;
+  const status = b.checking ? two('⏳ Checking the result', '⏳ Checking') : b.state === 'closed' ? two('🔒 Bets closed', '🔒 Closed')
+    : b.closesAt ? two(`🏁 Bets close in ${cd}`, `🏁 ${cd}`) : two(`🏁 Bets open${b.qualy ? ' · qualifying' : ''}`, '🏁 Bets open');
+  const early = b.boost ? `<p class="early">⭐ ${two(`Boosted odds +${b.boost.bonus} until my first flying lap`, `+${b.boost.bonus} boost`)}</p>` : '';
   const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b><i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
   root.innerHTML = `<div class="bets ${b.state}">
     <div class="head">
-      <h3>🏁 ${status}</h3>
+      <h3>${status}</h3>
       ${early}
-      ${b.grid ? `<p class="grid">${esc(b.grid)}</p>` : ''}
+      ${b.grid ? `<p class="grid">${two(esc(b.grid), esc(b.gridShort ?? b.grid))}</p>` : ''}
     </div>
     ${b.markets.map((m: { title: string; picks: Pick[] }) => `<section class="mkt"><h4>${two(esc(m.title), esc(m.title.replace(/ \(.*\)$/, '').replace('Incidents', 'Inc.')))}</h4><div class="picks">${m.picks.map(pick).join('')}</div></section>`).join('')}
     <div class="foot">

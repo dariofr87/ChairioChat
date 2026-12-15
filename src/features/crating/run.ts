@@ -191,6 +191,14 @@ export const gridLine = () => {
   return [where, `SOF ${i.sof.toLocaleString('en-US')}`, `you ${i.ir.toLocaleString('en-US')}`].join(' · ');
 };
 
+/** Short grid line for the one-row overlay: "P9/16 · SOF 1,744" (live, qualifying or grid slot). */
+export const gridShort = () => {
+  const i = useCRating.getState().round?.info;
+  if (!i) return '';
+  const pos = i.pos || i.start;
+  return [pos ? `P${pos}/${i.field}` : `${i.field} cars`, `SOF ${i.sof.toLocaleString('en-US')}`].join(' · ');
+};
+
 /** "win ×6.5 · top5 ×3.1 … · under 3.5x ×1.8 · over ×1.8": only picks that can be bet on. */
 export const oddsLine = () => {
   const r = useCRating.getState().round;
@@ -460,7 +468,7 @@ let hideResult: ReturnType<typeof setTimeout> | undefined;
 function sendBets() {
   const { round, last, config } = useCRating.getState();
   const closesAt = round?.green ? round.green + config.closeAfter * minute() : null;
-  overlaySend('bets', betsView(round, last, { grid: gridLine(), closesAt, command: `!${config.cmd.bet}`, bonus: config.earlyBonus }), true);
+  overlaySend('bets', betsView(round, last, { grid: gridLine(), gridShort: gridShort(), closesAt, command: `!${config.cmd.bet}`, bonus: config.earlyBonus }), true);
   clearTimeout(hideResult);
   if (!round && last && Date.now() - last.at < RESULT_MS) hideResult = setTimeout(sendBets, last.at + RESULT_MS - Date.now() + 100);
 }

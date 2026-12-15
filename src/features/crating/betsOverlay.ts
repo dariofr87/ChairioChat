@@ -7,6 +7,7 @@ export type BetsView =
   | {
       state: 'open' | 'closed';
       grid: string;
+      gridShort: string; // one-row layout: "P9/16 · SOF 1,744"
       closesAt: number | null; // epoch ms; the overlay counts down
       boost: { bonus: number } | null; // boosted odds: qualifying until your first flying lap
       qualy: boolean;
@@ -21,13 +22,14 @@ export type BetsView =
 
 export const RESULT_MS = 60_000;
 
-export function betsView(round: Round | null, last: Settled | null, opts: { grid: string; closesAt: number | null; command: string; bonus?: number; now?: number }): BetsView {
+export function betsView(round: Round | null, last: Settled | null, opts: { grid: string; gridShort?: string; closesAt: number | null; command: string; bonus?: number; now?: number }): BetsView {
   const now = opts.now ?? Date.now();
   if (round) {
     const p = pools(round);
     return {
       state: round.state === 'open' ? 'open' : 'closed',
       grid: opts.grid,
+      gridShort: opts.gridShort ?? opts.grid,
       closesAt: round.state === 'open' ? opts.closesAt : null,
       boost: round.state === 'open' && round.boost ? { bonus: opts.bonus ?? 0.5 } : null,
       qualy: !!round.info?.qualy,
