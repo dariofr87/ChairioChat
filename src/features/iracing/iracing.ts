@@ -23,10 +23,11 @@ export type Sim = {
   out: boolean; // retired / disconnected per iRacing's results
   outReason: string;
   finished: boolean;
+  meatball: boolean; // got the meatball (repair) flag in this race session
   field: Entrant[]; // your class: iRating, grid slot, live class position (0 = unknown), for bet odds
 };
 
-const EMPTY: Sim = { source: 'none', connected: false, key: '', raceKey: '', sessionTime: 0, qualyAhead: false, series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, field: [] };
+const EMPTY: Sim = { source: 'none', connected: false, key: '', raceKey: '', sessionTime: 0, qualyAhead: false, series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, meatball: false, field: [] };
 export const useIracing = create<Sim>(() => EMPTY);
 
 type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
@@ -118,6 +119,7 @@ export function startIracing(demo: boolean): () => void {
         out: !!result?.out,
         outReason: result?.out ? result.outReason : '',
         finished: finished(key, state, laps[me] ?? 0, Math.max(0, ...laps)),
+        meatball: meatball(key, session?.type ?? '', state, ((v('SessionFlags') as number) ?? 0) | (((v('CarIdxSessionFlags') as number[]) ?? [])[me] ?? 0)),
       });
     } catch {
       useIracing.setState({ ...EMPTY, source: 'iracing' });
@@ -131,6 +133,13 @@ export function startIracing(demo: boolean): () => void {
     clearTimeout(timer);
     useIracing.setState(EMPTY);
   };
+}
+
+const REPAIR = 0x100000; // irsdk_repair: the meatball flag
+let meatballIn = ''; // race session key you got a meatball in (kept once seen)
+function meatball(key: string, type: string, state: number, flags: number) {
+  if (type === 'Race' && state >= STATE.racing && flags & REPAIR) meatballIn = key;
+  return meatballIn === key;
 }
 
 /** Demo field: 16 cars, you at 2100 iRating from a random slot, grid roughly by iRating. */
@@ -152,7 +161,8 @@ function liveOrder(field: Entrant[], pos: number): Entrant[] {
   });
 }
 
-/** Demo (10× fast): qualifying 30s, gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down, next race. */
+/** Demo (10× fast): qualifying 30s, gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down, next race.
+ * Every third race (the 2nd, 5th, …) you get a meatball flag on lap 3. */
 function demoRace() {
   const Q = 30;
   let race = 0;
@@ -171,7 +181,7 @@ function demoRace() {
     useIracing.setState({
       source: 'demo', connected: true, key: `demo:${race}:${qualy ? 1 : 2}`, raceKey: `demo:${race}:2`, sessionTime: (qualy ? t : rt) * 10, qualyAhead: false, series: 4242,
       sessionType: qualy ? 'Lone Qualify' : 'Race', state: state === STATE.cooldown && rt < 110 ? STATE.checkered : state,
-      driver: 'You', position: qualy ? 0 : pos, fieldSize: 16, incidents: qualy ? 0 : inc, lap: qualy ? 0 : Math.min(lap, 6), out: false, outReason: '', finished: !qualy && lap >= 6, field: liveOrder(field, !qualy && state >= STATE.racing ? pos : 0),
+      driver: 'You', position: qualy ? 0 : pos, fieldSize: 16, incidents: qualy ? 0 : inc, lap: qualy ? 0 : Math.min(lap, 6), out: false, outReason: '', finished: !qualy && lap >= 6, meatball: !qualy && race % 3 === 1 && lap >= 3, field: liveOrder(field, !qualy && state >= STATE.racing ? pos : 0),
     });
     t++;
   }, 1000);

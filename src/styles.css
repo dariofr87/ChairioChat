@@ -202,6 +202,7 @@ button.link:hover { text-decoration: underline; }
 .ev-warn { --c: var(--ev-warn); }
 .ev-shoutout { --c: var(--ev-shoutout); }
 .ev-streak { --c: var(--ev-streak); }
+.ev-hype { --c: var(--ev-hype); }
 .ev-race { --c: var(--ev-prediction); }
 .list .line[class*='ev-'] { margin: 4px 6px; border: 1px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
 .events .list .line[class*='ev-'] { margin: 6px 8px; }

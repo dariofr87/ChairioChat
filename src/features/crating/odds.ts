@@ -1,13 +1,14 @@
 // Fixed race odds. Your finish is simulated against every rival in your class: pace from iRating (1200 more = beats
 // them 10 times out of 11), a head start per grid slot (in the race: per place of the live order), and your "form",
 // learned from how your past finishes compared with what this model expected. Form and DNF use your races in the
-// same iRacing series first, backed by your others while there are few. DNF from your last races; incidents over/under a half-point line
-// that splits your recent races (in this series when there are some) about 50/50. Odds = (1 − margin) / chance, capped; once the race is on they are cut more the
-// longer it has run (lateCut), so late bets with more information pay less. Picks that are near certain, impossible,
-// or need a bigger field are closed.
+// same iRacing series first, backed by your others while there are few. Crash (meatball flag or not finishing) from
+// your last races; incidents over/under a half-point line that splits your recent races (in this series when there are
+// some) about 50/50. Odds = (1 − margin) / chance, between ×1.05 and maxOdds; once the race is on they are cut more the
+// longer it has run (lateCut), so late bets with more information pay less. Only picks that can't happen any more are
+// closed: topX in a class with fewer than X cars, and incidents once they are past the line.
 export type Entrant = { ir: number; start: number; now?: number; me?: boolean }; // start/now 0 = unknown
-export type RaceRecord = { at: number; pos: number; field: number; start: number; inc: number; dnf: boolean; z?: number; series?: number };
-export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; over: number; form: number; pos?: number; minutes?: number; incidents?: number; qualy?: boolean; practice?: boolean; series?: number; seriesRaces?: number };
+export type RaceRecord = { at: number; pos: number; field: number; start: number; inc: number; dnf: boolean; crash?: boolean; z?: number; series?: number }; // crash = meatball or DNF
+export type OddsInfo = { start: number; field: number; sof: number; ir: number; dnf: number; crash?: number; over: number; form: number; pos?: number; minutes?: number; incidents?: number; qualy?: boolean; practice?: boolean; series?: number; seriesRaces?: number };
 export type Priced = { odds: Record<string, number>; chance: Record<string, number>; info: OddsInfo; dist: number[] };
 export type Live = { minutes: number; incidents: number }; // since the green flag
 export type PriceConfig = { margin: number; maxOdds: number; lateCut: number; closeAfter: number };
@@ -101,6 +102,16 @@ export const dnfOf = (history: RaceRecord[], series?: number) => {
   return same.length ? (same.filter((r) => r.dnf).length + SERIES_PRIOR * overall) / (same.length + SERIES_PRIOR) : overall;
 };
 
+/** Crash chance (meatball flag or not finishing): last 20 races (no history: 12.5%; races from before meatballs were
+ * recorded count their DNF), then your races in this series, backed by that while there are few. */
+export const crashOf = (history: RaceRecord[], series?: number) => {
+  const crashed = (r: RaceRecord) => r.crash ?? r.dnf;
+  const recent = history.slice(-20);
+  const overall = (recent.filter(crashed).length + 1) / (recent.length + 8);
+  const same = inSeries(history, series);
+  return same.length ? (same.filter(crashed).length + SERIES_PRIOR * overall) / (same.length + SERIES_PRIOR) : overall;
+};
+
 /** A half-point incident line (3.5 = 3x or fewer is under, 4x or more is over). Whole numbers from older settings
  * mean "under = fewer than", so 4 becomes 3.5. */
 export const halfLine = (v: number) => (Number.isInteger(v) ? Math.max(0.5, v - 0.5) : Math.max(0.5, Math.floor(v) + 0.5));
@@ -152,21 +163,26 @@ export function price(field: Entrant[], history: RaceRecord[], line: number, cfg
   // No history: 8% DNF. Over = more than the line; in the race, counting the incidents you already have (and,
   // conservatively, a whole race of them still to come).
   const dnf = dnfOf(history, series);
+  const crash = Math.max(dnf, crashOf(history, series));
   const over = 1 - incidentCdf(history, cfg.incidentLine, series)(Math.floor(line) - (live?.incidents ?? 0));
   const dist = positions(me, rivals, form);
-  const chance: Record<string, number> = { dnf, under: 1 - over, over };
-  for (const [code, a, b] of BUCKETS) chance[code] = all.length >= Math.max(2, b === a ? 2 : b) ? (1 - dnf) * dist.slice(a - 1, Math.min(b, dist.length)).reduce((x, y) => x + y, 0) : 0;
+  const chance: Record<string, number> = { crash, under: 1 - over, over };
+  const closed = new Set<string>();
+  for (const [code, a, b] of BUCKETS) {
+    if (all.length < Math.max(2, b === a ? 2 : b)) closed.add(code); // the class is too small for it
+    chance[code] = (1 - dnf) * dist.slice(a - 1, Math.min(b, dist.length)).reduce((x, y) => x + y, 0);
+  }
+  // incidents already past the line: decided
+  if (live && live.incidents > line) closed.add('under').add('over');
   const cut = live ? (cfg.lateCut / 100) * Math.min(1, live.minutes / Math.max(0.1, cfg.closeAfter)) : 0;
   const odds: Record<string, number> = {};
-  for (const [code, p] of Object.entries(chance)) {
-    const o = tidy(Math.min(cfg.maxOdds, (1 - cfg.margin / 100) / p) * (1 - cut));
-    odds[code] = p < 0.002 || !(o >= MIN_ODDS) ? 0 : o;
-  }
+  // a long shot pays maxOdds (even if the model says it can't happen); a near-certain pick still pays ×1.05
+  for (const [code, p] of Object.entries(chance)) odds[code] = closed.has(code) ? 0 : Math.max(MIN_ODDS, tidy(Math.min(cfg.maxOdds, p > 0 ? (1 - cfg.margin / 100) / p : Infinity) * (1 - cut)));
   return {
     odds,
     chance,
     dist,
-    info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, over, form, series, seriesRaces: inSeries(history, series).length, ...(live && { pos: me.now || undefined, minutes: live.minutes, incidents: live.incidents }) },
+    info: { start: me.start, field: all.length, sof: sof(all.map((e) => e.ir)), ir: Math.round(me.ir), dnf, crash, over, form, series, seriesRaces: inSeries(history, series).length, ...(live && { pos: me.now || undefined, minutes: live.minutes, incidents: live.incidents }) },
   };
 }
 

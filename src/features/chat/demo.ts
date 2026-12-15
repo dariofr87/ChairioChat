@@ -57,10 +57,15 @@ export function startDemo(onLine: (line: string) => void) {
     if (ads && ads.next <= Date.now()) demoAd(90, true);
     const [login, color, badges] = USERS[n % USERS.length];
     if (n % 5 === 0 && n / 5 <= 4) return emit(...EVENTS()[n / 5 - 1]);
+    // A hype train: starts, levels up, ends.
+    if (n === 11) emit('channel.hype_train.begin', { level: 1, progress: 300, goal: 1600, type: 'regular', expires_at: new Date(Date.now() + 300_000).toISOString() });
+    if (n === 13) emit('channel.hype_train.progress', { level: 2, progress: 200, goal: 1800, type: 'regular', expires_at: new Date(Date.now() + 300_000).toISOString() });
+    if (n === 17)
+      emit('channel.hype_train.end', { level: 2, type: 'regular', top_contributions: [{ user_name: 'NeonBadger', type: 'bits', total: 1000 }, { user_name: 'pixel_wren', type: 'subscription', total: 1500 }] });
     // A demo race runs (iracing.ts): chatters bet while bets are open, and check their cRating now and then.
     if (useCRating.getState().round?.state === 'open' && n % 3 === 1) {
       const [who, c, b] = USERS[(n / 3) % USERS.length | 0];
-      return onLine(`@badges=${b};color=${c};display-name=${who};id=demo-${n};tmi-sent-ts=${Date.now()} :${who.toLowerCase()}!${who.toLowerCase()}@tmi.twitch.tv PRIVMSG #demo :!bet ${pick(['win', 'top5', 'top10', 'top10', 'top20', 'dnf', 'under', 'over'])} ${pick(['25', '40', '60', 'all'])}`);
+      return onLine(`@badges=${b};color=${c};display-name=${who};id=demo-${n};tmi-sent-ts=${Date.now()} :${who.toLowerCase()}!${who.toLowerCase()}@tmi.twitch.tv PRIVMSG #demo :!bet ${pick(['win', 'top5', 'top10', 'top10', 'top20', 'crash', 'under', 'over'])} ${pick(['25', '40', '60', 'all'])}`);
     }
     if (n % 37 === 0)
       return emit('automod.message.hold', {

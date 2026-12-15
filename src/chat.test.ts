@@ -333,31 +333,6 @@ describe('bot account', () => {
     expect(useBotAccount.getState().account?.refresh).toBe('r2');
     vi.unstubAllGlobals();
   });
-  it('whispers from the bot account when it may, else from your account', async () => {
-    const { whisper } = await import('./features/bot/whisper');
-    const { useSession } = await import('./session');
-    const { rememberColor } = await import('./features/chat/colors');
-    rememberColor('ann', undefined, '900');
-    const urls: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
-      urls.push(`${url} ${init.headers.Authorization} ${init.body}`);
-      return new Response(null, { status: 204 });
-    }));
-    useBotAccount.setState({ account: { token: 'b', refresh: 'r', login: 'mybot', userId: '42', scopes: 'user:write:chat user:manage:whispers' } });
-    await whisper('ann', 'You have 100 cR');
-    useBotAccount.setState({ account: { token: 'b', refresh: 'r', login: 'mybot', userId: '42', scopes: 'user:write:chat' } }); // old bot login: can't whisper
-    useSession.setState({ auth: { token: 'me', refresh: 'r', login: 'chairio', userId: '7', scopes: 'chat:read user:manage:whispers' } });
-    await whisper('ann', 'hi');
-    expect(urls).toEqual([
-      'https://api.twitch.tv/helix/whispers?from_user_id=42&to_user_id=900 Bearer b {"message":"You have 100 cR"}',
-      'https://api.twitch.tv/helix/whispers?from_user_id=7&to_user_id=900 Bearer me {"message":"hi"}',
-    ]);
-    useSession.setState({ auth: { token: 'me', refresh: 'r', login: 'chairio', userId: '7', scopes: 'chat:read' } });
-    await expect(whisper('ann', 'x')).rejects.toThrow(/log out and in again/);
-    vi.unstubAllGlobals();
-    useBotAccount.setState({ account: null });
-    useSession.setState({ auth: null });
-  });
   it('never greets or answers the bot account itself', () => {
     useBotAccount.setState({ account: { token: 't', refresh: 'r', login: 'mybot', userId: '42' } });
     chatStore.getState().reset();

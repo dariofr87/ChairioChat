@@ -1,12 +1,12 @@
 // Optional second Twitch account the bot speaks as (replies, timed messages, trigger chat actions).
-// Saved on this computer; needs permission to send chat and whispers. Without it the bot uses your account.
+// Saved on this computer; only needs permission to send chat. Without it the bot uses your account.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { startLogin, pollToken, whoIs, refreshWith, type DeviceCode } from '../../twitch/auth';
 import type { Auth } from '../../session';
 import { useSettings } from '../../settings';
 
-export const BOT_SCOPES = 'user:write:chat user:manage:whispers';
+export const BOT_SCOPES = 'user:write:chat';
 export const useBotAccount = create<{ account: Auth | null }>()(persist(() => ({ account: null as Auth | null }), { name: 'bot-account' }));
 
 export const botLoginStart = () => startLogin(BOT_SCOPES);
@@ -51,12 +51,5 @@ export async function sendAsBot(roomId: string, message: string, replyTo?: strin
   if (j?.data?.[0] && !j.data[0].is_sent) throw new Error(j.data[0].drop_reason?.message ?? 'Twitch did not send it.');
 }
 
-/** True when the bot account was logged in with permission to whisper. */
-export const botWhispers = () => !!useBotAccount.getState().account?.scopes?.includes('user:manage:whispers');
-
-/** Whispers user id `to` as the bot account. */
-export async function whisperAsBot(to: string, message: string): Promise<void> {
-  await botPost(`/whispers?from_user_id=${useBotAccount.getState().account!.userId}&to_user_id=${to}`, { message });
-}
 
 export const botLogin = () => useBotAccount.getState().account?.login;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Panel } from '../../Panel';
 import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
-import { markets, pools, finishOutcome, incidentOutcome, type Market } from './bets';
+import { markets, pools, finishOutcome, crashOutcome, incidentOutcome, winsText, type Market } from './bets';
 import { startRound, lockNow, settleNow, voidNow, undoNow, redoNow, repriceNow, gridLine } from './run';
 import { oddsText, formOf, halfLine } from './odds';
 import { useIracing, iracingAvailable } from '../iracing/iracing';
@@ -53,7 +53,11 @@ function RaceBets() {
   const [start, setStart] = useState('');
   const p = round ? pools(round) : {};
   // Settle picks default to what the sim says right now.
-  const guess = (m: Market['id']) => pick[m] ?? (sim.connected ? (m === 'finish' ? finishOutcome(sim.position, sim.out) : incidentOutcome(sim.incidents, round?.line ?? halfLine(config.incidentLine))) : '');
+  const guess = (m: Market['id']) =>
+    pick[m] ??
+    (sim.connected
+      ? m === 'finish' ? finishOutcome(sim.position, sim.out) : m === 'crash' ? crashOutcome(sim.out || sim.meatball) : incidentOutcome(sim.incidents, round?.line ?? halfLine(config.incidentLine))
+      : '');
   return (
     <fieldset>
       <legend>Race bets</legend>
@@ -85,7 +89,7 @@ function RaceBets() {
             <br />
             <small className="muted">
               {round.info?.seriesRaces ? `${round.info.seriesRaces} race${round.info.seriesRaces > 1 ? 's' : ''} in this series${round.info.seriesRaces < 10 ? ' + your others' : ''}` : round.info?.series ? 'Your races (none in this series yet)' : 'Your races'}
-              : form {(round.info?.form ?? 0) >= 0 ? '+' : ''}{(round.info?.form ?? 0).toFixed(2)} · DNF {Math.round((round.info?.dnf ?? 0) * 100)}% · incident line {round.line}x
+              : form {(round.info?.form ?? 0) >= 0 ? '+' : ''}{(round.info?.form ?? 0).toFixed(2)} · crash {Math.round((round.info?.crash ?? round.info?.dnf ?? 0) * 100)}% · incident line {round.line}x
             </small>
           </p>
           {round.state === 'open' && round.green && <CloseCountdown green={round.green} />}
@@ -112,6 +116,7 @@ function RaceBets() {
                 <select aria-label={`Result: ${m.title}`} value={guess(m.id)} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
                   <option value="">Refund this market</option>
                   {m.outcomes.map((o) => <option key={o.code} value={o.code}>{o.code}: {o.label}</option>)}
+                  {m.id !== 'incidents' && <option value="none">{m.id === 'crash' ? 'No crash' : 'Did not finish (no finish pick wins)'}</option>}
                 </select>
               )}
             </div>
@@ -119,7 +124,7 @@ function RaceBets() {
           <div className="row-buttons">
             {round.state === 'open' && <button className="primary" onClick={lockNow}>Lock now</button>}
             {round.state === 'locked' && (
-              <button className="primary" onClick={() => (settleNow({ finish: guess('finish') || undefined, incidents: guess('incidents') || undefined }, 'Settled by hand'), setPick({}))}>
+              <button className="primary" onClick={() => (settleNow({ finish: guess('finish') || undefined, crash: guess('crash') || undefined, incidents: guess('incidents') || undefined }, 'Settled by hand'), setPick({}))}>
                 Settle
               </button>
             )}
@@ -134,7 +139,7 @@ function RaceBets() {
       {last && (
         <small className="muted">
           {last.undone ? 'Undone: ' : 'Last: '}
-          {last.voided ? `voided (${last.text})` : `${last.text} → ${Object.values(last.result).join(' + ') || 'refunded'} · ${new Set(last.winners.map((w) => w.login)).size} winners · paid ${fmt(last.winners.reduce((a, w) => a + w.payout, 0))} (${fmt(last.minted)} new), lost stakes removed ${fmt(last.burned)}`}
+          {last.voided ? `voided (${last.text})` : `${last.text} → ${winsText(last.result) || 'nothing won'} · ${new Set(last.winners.map((w) => w.login)).size} winners · paid ${fmt(last.winners.reduce((a, w) => a + w.payout, 0))} (${fmt(last.minted)} new), lost stakes removed ${fmt(last.burned)}`}
         </small>
       )}
       {last?.paid && (
@@ -264,7 +269,7 @@ function Settings() {
           </label>
         ))}
         <small className="muted">
-          Odds: your grid slot (live position once the race is on) and iRating against your class, plus your form, learned from how your finishes compared with the odds. DNF and incident chances from your last 20 races ({races} saved{races ? `; overall form ${form >= 0 ? '+' : ''}${form.toFixed(2)}` : ''}). After the green they are cut a little more every second until bets close. Each pick pays its fair price minus the margin, so on average bets remove cR.{' '}
+          Odds: your grid slot (live position once the race is on) and iRating against your class, plus your form, learned from how your finishes compared with the odds. Crash (meatball or DNF) and incident chances from your last 20 races ({races} saved{races ? `; overall form ${form >= 0 ? '+' : ''}${form.toFixed(2)}` : ''}). After the green they are cut a little more every second until bets close. Each pick pays its fair price minus the margin, so on average bets remove cR.{' '}
           {races > 0 && <button className="link" onClick={() => confirm('Forget your saved race results?') && useCRating.setState({ races: [] })}>Forget</button>}
         </small>
         <label className="switch-row"><input type="checkbox" checked={config.iracing} onChange={(e) => setConfig({ iracing: e.target.checked })} /> Read iRacing (same PC)</label>
@@ -277,7 +282,7 @@ function Settings() {
             <label key={k}>{k}<input value={config.cmd[k]} onChange={(e) => setConfig({ cmd: { ...config.cmd, [k]: e.target.value.replace(/^!/, '').toLowerCase() } })} /></label>
           ))}
         </div>
-        <small className="muted">!{config.cmd.balance} [name] and !{config.cmd.odds} answer in a whisper (from the bot account if it's logged in, else from yours; Twitch needs a verified phone number on that account). !{config.cmd.top} answers once every 2 minutes. Change balances by hand in the leaderboard. Everyone watching earns once you log in again (Twitch's viewer list); until then only chatters do.</small>
+        <small className="muted">!{config.cmd.top} answers once every 2 minutes. Bets are final once placed (one per market). Change balances by hand in the leaderboard. Everyone watching earns once you log in again (Twitch's viewer list); until then only chatters do.</small>
       </fieldset>
     </details>
   );

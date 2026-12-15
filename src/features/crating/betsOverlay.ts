@@ -1,6 +1,6 @@
 // OBS "bets" overlay data: open bets with odds and cR per pick, the closing time after the green flag, the latest
 // bets, then the result for a minute. Pure: run.ts sends it (retained) whenever the round changes.
-import { markets, pools, type Round, type Settled } from './bets';
+import { markets, pools, winsText, type Round, type Settled } from './bets';
 
 export type BetsView =
   | { state: 'none' }
@@ -31,7 +31,7 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
       early: round.state === 'open' && round.early && round.early > now ? { until: round.early, bonus: opts.bonus ?? 0.5 } : null,
       qualy: !!round.info?.qualy,
       markets: markets(round.line).map((m) => ({
-        title: m.id === 'finish' ? 'Finish' : `Incidents ${round.line}x`,
+        title: m.id === 'finish' ? 'Finish' : m.id === 'crash' ? 'Crash (meatball or DNF)' : `Incidents ${round.line}x`,
         picks: m.outcomes.map((o) => ({ code: o.code, label: o.label, odds: round.odds?.[o.code] ?? 0, cr: p[o.code]?.cr ?? 0, n: p[o.code]?.n ?? 0 })),
       })),
       total: round.bets.reduce((a, b) => a + b.amount, 0),
@@ -50,7 +50,7 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
     return {
       state: 'result',
       text: last.voided ? `Bets voided: ${last.text}` : last.text,
-      wins: last.voided ? 'everyone refunded' : Object.values(last.result).join(' + '),
+      wins: last.voided ? 'everyone refunded' : winsText(last.result),
       winners: [...best.values()].sort((a, b) => b.profit - a.profit).slice(0, 3),
       paid: last.winners.reduce((a, w) => a + w.payout, 0),
       until: last.at + RESULT_MS,

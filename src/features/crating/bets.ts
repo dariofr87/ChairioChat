@@ -1,11 +1,12 @@
-// Race bets: one round per race with two markets (finish position, incidents over/under). Fixed odds set when bets
-// open (odds.ts: grid slot + iRating against the field, your DNF/incident history); a bet keeps the odds it was placed
-// at. Winners get stake × odds, losers' stakes are removed. The house margin, maxOdds and maxBet keep it from inflating.
+// Race bets: one round per race with three markets (finish position, crash, incidents over/under). Fixed odds set when
+// bets open (odds.ts: grid slot + iRating against the field, your crash/incident history); a bet is final once placed
+// and keeps its odds. Winners get stake × odds, losers' stakes are removed. The house margin, maxOdds and maxBet keep
+// it from inflating.
 import { useCRating, change, changeMany, balance, viewer } from './crating';
 import type { OddsInfo, RaceRecord } from './odds';
 
 export type Outcome = { code: string; label: string };
-export type Market = { id: 'finish' | 'incidents'; title: string; outcomes: Outcome[] };
+export type Market = { id: 'finish' | 'crash' | 'incidents'; title: string; outcomes: Outcome[] };
 export type Bet = { login: string; name: string; market: Market['id']; outcome: string; amount: number; odds: number };
 export type Round = {
   key: string; state: 'open' | 'locked'; opened: number; locked?: number; line: number; bets: Bet[]; odds: Record<string, number>; info?: OddsInfo;
@@ -29,24 +30,29 @@ export const FINISH: Outcome[] = [
   { code: 'top10', label: 'P6–P10' },
   { code: 'top20', label: 'P11–P20' },
   { code: 'top30', label: 'P21–P30' },
-  { code: 'dnf', label: 'Does not finish' },
 ];
+export const CRASH: Outcome[] = [{ code: 'crash', label: 'Meatball flag or does not finish' }];
 export const markets = (line: number): Market[] => [
   { id: 'finish', title: 'Finish (class position)', outcomes: FINISH },
+  { id: 'crash', title: 'Crash', outcomes: CRASH },
   { id: 'incidents', title: `Incidents (line ${line}x)`, outcomes: [{ code: 'under', label: `${Math.floor(line)}x or fewer` }, { code: 'over', label: `${Math.ceil(line)}x or more` }] },
 ];
 
-/** The winning finish pick; P31 or worse wins no finish pick ('p31+'). */
+/** The winning finish pick; not finishing ('none') or P31 or worse ('p31+') wins no finish pick. */
 export const finishOutcome = (position: number, out: boolean) =>
-  out || position < 1 ? 'dnf' : position === 1 ? 'win' : position <= 5 ? 'top5' : position <= 10 ? 'top10' : position <= 20 ? 'top20' : position <= 30 ? 'top30' : 'p31+';
+  out || position < 1 ? 'none' : position === 1 ? 'win' : position <= 5 ? 'top5' : position <= 10 ? 'top10' : position <= 20 ? 'top20' : position <= 30 ? 'top30' : 'p31+';
+/** Crash wins with a meatball (repair) flag in the race or when you don't finish it. */
+export const crashOutcome = (crashed: boolean) => (crashed ? 'crash' : 'none');
+/** The winning picks, for messages ('none' = nothing won in that market). */
+export const winsText = (result: Partial<Record<Market['id'], string>>) => Object.values(result).filter((v) => v && v !== 'none').join(' + ');
 export const incidentOutcome = (incidents: number, line: number) => (incidents < line ? 'under' : 'over');
 
 const ALIASES: Record<string, string> = {
   win: 'win', p1: 'win', top5: 'top5', t5: 'top5', top10: 'top10', t10: 'top10', top20: 'top20', t20: 'top20', top30: 'top30', t30: 'top30',
-  dnf: 'dnf', under: 'under', over: 'over',
+  crash: 'crash', dnf: 'crash', meatball: 'crash', under: 'under', over: 'over',
 };
 export const marketOf = (code: string): Market['id'] | undefined =>
-  FINISH.some((o) => o.code === code) ? 'finish' : code === 'under' || code === 'over' ? 'incidents' : undefined;
+  FINISH.some((o) => o.code === code) ? 'finish' : code === 'crash' ? 'crash' : code === 'under' || code === 'over' ? 'incidents' : undefined;
 
 /** Pure payout math for one market: winners get stake × the odds they bet at, losing stakes are removed. */
 export function payouts(bets: Bet[], winning: string | undefined) {
@@ -91,32 +97,32 @@ export function closedWhy(round: Round, code: string) {
   if (top && field && field < Number(top[1])) return `${code} needs at least ${top[1]} cars in the class; this race has ${field}.`;
   const inc = round.info?.incidents ?? 0;
   if ((code === 'under' || code === 'over') && inc > round.line) return `incidents are already at ${inc}x, over the ${round.line}x line.`;
-  return `${code} is closed: it's too close to certain (or too unlikely) to offer odds.`;
+  return `${code} isn't offered for this race.`;
 }
 
-/** Places (or replaces) a viewer's bet in a market. Returns an error message, or the confirmation. */
+/** Places a viewer's bet: one per market, final once placed. Returns an error message, or the confirmation. */
 export function placeBet(login: string, name: string, code: string, amountArg: string, broadcaster: string): { ok: boolean; text: string } {
   const { round, config } = st();
   const c = ALIASES[code.toLowerCase()];
   const market = c && marketOf(c);
   if (!round || round.state !== 'open') return { ok: false, text: round ? 'bets are locked for this race.' : 'no bets are open right now.' };
-  if (!market) return { ok: false, text: `unknown pick "${code}". Finish: ${FINISH.map((o) => o.code).join(' ')} · Incidents: under over` };
+  if (!market) return { ok: false, text: `unknown pick "${code}". Finish: ${FINISH.map((o) => o.code).join(' ')} · crash · Incidents: under over` };
   if (login.toLowerCase() === broadcaster.toLowerCase()) return { ok: false, text: "the driver can't bet on their own race." };
+  const prev = round.bets.find((b) => b.login === login.toLowerCase() && b.market === market);
+  if (prev) return { ok: false, text: `your ${market} bet is final: ${prev.amount} cR on ${prev.outcome} at ×${prev.odds}.` };
   const odds = round.odds?.[c] ?? 0;
   if (!odds) return { ok: false, text: closedWhy(round, c) };
   viewer(login, name);
-  const prev = round.bets.find((b) => b.login === login.toLowerCase() && b.market === market);
-  const available = balance(login) + (prev?.amount ?? 0);
+  const available = balance(login);
   const amount = /^(all|max)$/i.test(amountArg) ? Math.min(available, config.maxBet) : Math.floor(Number(amountArg.replace(/[,_]/g, '')));
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, text: `usage: !${config.cmd.bet} <pick> <amount|all>` };
   if (amount < config.minBet) return { ok: false, text: `minimum bet is ${config.minBet} cR.` };
   if (amount > config.maxBet) return { ok: false, text: `maximum bet is ${config.maxBet} cR per pick.` };
   if (amount > available) return { ok: false, text: `you only have ${available} cR.` };
-  if (prev) change(login, name, prev.amount, 'bet changed', true);
   change(login, name, -amount, `bet ${amount} on ${c}`);
   const bet: Bet = { login: login.toLowerCase(), name, market, outcome: c, amount, odds };
-  useCRating.setState((s) => ({ round: s.round && { ...s.round, bets: [...s.round.bets.filter((b) => b !== prev), bet] } }));
-  return { ok: true, text: `${amount} cR on ${c} at ×${odds} (pays ${Math.floor(amount * odds)})${prev ? `, replacing ${prev.amount} on ${prev.outcome}` : ''}. Balance: ${balance(login)} cR` };
+  useCRating.setState((s) => ({ round: s.round && { ...s.round, bets: [...s.round.bets, bet] } }));
+  return { ok: true, text: `${amount} cR on ${c} at ×${odds} (pays ${Math.floor(amount * odds)}). Bets are final. Balance: ${balance(login)} cR` };
 }
 
 /** Pays out. A market without a result (undefined) is refunded. */

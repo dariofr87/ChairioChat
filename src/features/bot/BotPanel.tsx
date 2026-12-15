@@ -38,7 +38,6 @@ function BotAccount() {
         <div className="bot-row">
           <span>Bot account: <b>{account.login}</b></span>
           <button onClick={() => (useBotAccount.setState({ account: null }), setMsg('The bot answers as you again.'))}>Use my account</button>
-          {!account.scopes?.includes('user:manage:whispers') && <small className="muted">It can't whisper yet (cRating's !cr and !odds whisper from your account meanwhile): press Use my account, then log the bot in again.</small>}
         </div>
       ) : code ? (
         <>

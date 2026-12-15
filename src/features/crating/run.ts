@@ -1,7 +1,7 @@
 // cRating in action (your own channel only): watch-time ticks, sub/gift rewards, chat commands, and race rounds
 // driven by iRacing (open when qualifying starts, with early odds, or at gridding; close 5 min after the green with live odds meanwhile, settle when you take the flag or retire).
 import { useCRating, viewer, change, changeMany, fmt, ranking, rankOf, balance, ignored } from './crating';
-import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, undoResult, redoResult, finishOutcome, incidentOutcome, markets, pools, FINISH, type Settled } from './bets';
+import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, incidentOutcome, winsText, markets, pools, FINISH, type Settled } from './bets';
 import { price, oddsText, surprise, incidentLine, type Entrant, type RaceRecord } from './odds';
 import { useIracing, type Sim } from '../iracing/iracing';
 import { STATE } from '../iracing/irsdk';
@@ -11,7 +11,6 @@ import { useChat } from '../chat/store';
 import { helix } from '../../twitch/helix';
 import { say } from '../bot/bot';
 import { botLogin } from '../bot/account';
-import { whisper } from '../bot/whisper';
 import { fire, onFire } from '../triggers/triggers';
 import { overlaySend } from '../overlays/bridge';
 import { betsView, RESULT_MS } from './betsOverlay';
@@ -102,16 +101,6 @@ const lastRedeem = new Map<string, number>();
 let lastTop = 0; // !crtop: one answer per TOP_COOLDOWN for the whole chat
 export const TOP_COOLDOWN = 120_000;
 
-/** Answers in a whisper (demo, or you from your own chat box: an events line). If Twitch refuses, it goes to chat. */
-function tell(m: { login: string; name: string; id?: string; self?: boolean }, text: string) {
-  const { demo } = useSession.getState();
-  if (demo || m.self) return void useChat.getState().add({ kind: 'alert', icon: 'race', text: `🤫 Whisper to ${m.name}: ${text}` });
-  whisper(m.login, text).catch((e) => {
-    useChat.getState().add({ kind: 'alert', icon: 'race', text: `Whisper to ${m.name} failed (${e.message}): answered in chat instead` });
-    say(`@${m.name} ${text}`, m.id);
-  });
-}
-
 /** Handles cRating commands; true when the message was one. `self` = you, from ChairioChat's own chat box. */
 export function handleCRating(m: { login: string; name: string; text: string; badges?: string; id?: string; self?: boolean }): boolean {
   if (!on() || m.text[0] !== '!') return false;
@@ -120,13 +109,13 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
   const t = first?.toLowerCase();
   const reply = (s: string) => void say(`@${m.name} ${s}`, m.id);
   const c = config.cmd;
-  // !cr [name]: a balance, answered in a whisper
+  // !cr [name]: a balance
   if (t === c.balance) {
     const who = (args[0] ?? m.login).replace(/^@/, '').toLowerCase();
     const v = useCRating.getState().viewers[who];
     if (who === m.login.toLowerCase() && !ignored(who)) viewer(m.login, m.name);
     const cr = balance(who);
-    tell(m, v || who === m.login.toLowerCase() ? `${who === m.login.toLowerCase() ? 'You have' : `${v?.name ?? who} has`} ${fmt(cr)} (#${rankOf(who)} of ${ranking().length}).` : `${who} has no cRating yet.`);
+    reply(v || who === m.login.toLowerCase() ? `${who === m.login.toLowerCase() ? 'you have' : `${v?.name ?? who} has`} ${fmt(cr)} (#${rankOf(who)} of ${ranking().length}).` : `${who} has no cRating yet.`);
     return true;
   }
   if (t === c.top) {
@@ -150,7 +139,7 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
   }
   if (t === c.odds && config.bets) {
     const round = useCRating.getState().round;
-    tell(m, round?.state === 'open' ? `${gridLine()} · ${oddsLine()}` : round ? 'Bets are closed for this race.' : 'No bets are open right now.');
+    reply(round?.state === 'open' ? `${gridLine()} · ${oddsLine()}` : round ? 'bets are closed for this race.' : 'no bets are open right now.');
     return true;
   }
   // rewards off: !rewards and !redeem are left to other bots
@@ -204,7 +193,7 @@ export const oddsLine = () => {
   const r = useCRating.getState().round;
   if (!r) return '';
   const o = (code: string) => `${code} ${oddsText(r.odds?.[code] ?? 0)}`;
-  return [...FINISH.map((x) => o(x.code)), `under ${r.line}x ${oddsText(r.odds?.under ?? 0)}`, o('over')].join(' · ');
+  return [...FINISH.map((x) => o(x.code)), o('crash'), `under ${r.line}x ${oddsText(r.odds?.under ?? 0)}`, o('over')].join(' · ');
 };
 
 /** Odds from the sim's field (or a guessed one), your race history and the settings. Before the green: grid slots
@@ -264,9 +253,10 @@ export function repriceNow(start?: number, quiet = false) {
 
 /** Your race, for the DNF, incident and form learning next time. */
 function record(r: { dist?: number[]; info?: { start: number; series?: number } }, s: Sim, dnf: boolean): RaceRecord {
+  const crash = dnf || s.meatball;
   const z = dnf ? undefined : surprise(r.dist ?? [], s.position);
   const series = r.info?.series || s.series;
-  const rec: RaceRecord = { at: Date.now(), pos: s.position, field: s.field.length || s.fieldSize, start: r.info?.start ?? 0, inc: s.incidents, dnf, ...(z !== undefined && { z }), ...(series && { series }) };
+  const rec: RaceRecord = { at: Date.now(), pos: s.position, field: s.field.length || s.fieldSize, start: r.info?.start ?? 0, inc: s.incidents, dnf, crash, ...(z !== undefined && { z }), ...(series && { series }) };
   // kept long enough to have a few races per series
   useCRating.setState((st) => ({ races: [...st.races, rec].slice(-300) }));
   return rec;
@@ -315,7 +305,7 @@ export function voidNow(why: string) {
 }
 
 function report(s: Settled) {
-  const wins = Object.values(s.result).join(' + ');
+  const wins = winsText(s.result);
   const best = new Map<string, { name: string; profit: number }>();
   for (const w of s.winners) {
     const b = best.get(w.login) ?? { name: w.name, profit: 0 };
@@ -354,10 +344,11 @@ function onSim(s: Sim) {
     goneSince = 0;
     if (!round.green || !last) return voidNow('left the race before the start');
     const done = last.finished || last.state >= STATE.checkered;
-    const rec = record(round, last, !done || last.out);
+    const out = !done || last.out;
+    const rec = record(round, last, out);
     return settleNow(
-      { finish: finishOutcome(last.position, !done || last.out), incidents: incidentOutcome(last.incidents, round.line) },
-      done ? `Finished P${last.position} with ${last.incidents}x` : `Left the race on lap ${last.lap} (${last.incidents}x)`,
+      { finish: finishOutcome(last.position, out), crash: crashOutcome(out || last.meatball), incidents: incidentOutcome(last.incidents, round.line) },
+      (done ? `Finished P${last.position} with ${last.incidents}x` : `Left the race on lap ${last.lap} (${last.incidents}x)`) + (last.meatball ? ' after a meatball flag' : ''),
       rec,
     );
   }
@@ -431,8 +422,8 @@ function onSim(s: Sim) {
       const out = now.out && !now.finished;
       const rec = record(r, now, out);
       settleNow(
-        { finish: finishOutcome(now.position, out), incidents: incidentOutcome(now.incidents, r.line) },
-        out ? `Retired (${now.outReason || 'out'}) with ${now.incidents}x` : `Finished P${now.position} with ${now.incidents}x`,
+        { finish: finishOutcome(now.position, out), crash: crashOutcome(out || now.meatball), incidents: incidentOutcome(now.incidents, r.line) },
+        (out ? `Retired (${now.outReason || 'out'}) with ${now.incidents}x` : `Finished P${now.position} with ${now.incidents}x`) + (now.meatball ? ' after a meatball flag' : ''),
         rec,
       );
     }, 4000);

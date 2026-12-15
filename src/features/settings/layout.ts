@@ -47,6 +47,7 @@ export const LAYOUT: Tab[] = [
           { on: 'alertRaids', colors: ['evRaid'], l: 'Raids' },
           { on: 'alertShoutouts', colors: ['evShoutout'], l: 'Shoutouts' },
           { on: 'alertStreaks', colors: ['evStreak'], l: 'Watch streaks' },
+          { on: 'alertHype', colors: ['evHype'], l: 'Hype trains' },
           { on: 'alertRedeems', colors: ['evRedeem'], l: 'Channel point redemptions' },
           { on: 'alertDonations', colors: ['evDonation'], l: 'Donations' },
           { colors: ['evPoll'], l: 'Polls' },

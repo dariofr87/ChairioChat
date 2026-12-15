@@ -73,7 +73,8 @@ export function App() {
       if (useSession.getState().auth) await refreshToken().catch(() => false);
       const a = useSession.getState().auth;
       join(useSettings.getState().channel || a?.login || 'demo');
-      if (a && a.scopes !== SCOPES) useChat.getState().notice('New features need more Twitch permissions: log out, then log in again.');
+      // only missing permissions need a new login (one that has more than needed is fine)
+      if (a && SCOPES.split(' ').some((x) => !a.scopes?.split(' ').includes(x))) useChat.getState().notice('New features need more Twitch permissions: log out, then log in again.');
     })();
   }, []);
 
