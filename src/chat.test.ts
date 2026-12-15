@@ -644,3 +644,20 @@ describe('pinned chat', () => {
     expect(p.endsAt).toBeUndefined(); // pinned until the stream ends
   });
 });
+
+import { noteConductor } from './features/hype/HypeBanner';
+import { emit as emitEvent } from './twitch/events';
+describe('hype train', () => {
+  it('end line names the top contributors, then the conductor once they chat with the badge', () => {
+    chatStore.getState().reset();
+    emitEvent('channel.hype_train.end', { level: 3, type: 'golden_kappa', top_contributions: [{ user_name: 'Ann', type: 'bits', total: 2500 }, { user_name: 'Bob', type: 'subscription', total: 1000 }] });
+    const line = () => chatStore.getState().messages.at(-1)!;
+    expect(line()).toMatchObject({ icon: 'hype', text: 'Golden Kappa train ended at level 3 · top: Ann (2,500 bits), Bob (subs)' });
+    noteConductor('Cat', 'subscriber/3'); // no conductor badge
+    noteConductor('Ann', 'vip/1,hype-train/1');
+    noteConductor('Ann', 'vip/1,hype-train/1');
+    noteConductor('Dan', 'hype-train/2'); // former conductor
+    expect(line().text).toBe('Golden Kappa train ended at level 3 · top: Ann (2,500 bits), Bob (subs) · conductor: Ann');
+  });
+});
+

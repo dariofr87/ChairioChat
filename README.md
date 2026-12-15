@@ -33,7 +33,7 @@ Hover a message for reply, delete, timeout (10 min) and ban buttons. The mod log
 ## Panels
 - 📊 **Stream**: viewers, uptime, top chatters, create a clip. On your own channel also: title, category, next ad and snooze.
 - 🗳 **Polls** (your own channel): start and end polls; start, lock, resolve or cancel predictions.
-- Alerts (subs, gifts, raids, bits, follows, channel points, ad breaks) show in chat. Turn types on or off in Settings. A hype train shows as a bar above chat and as lines in the events column (started, each new level, ended with the top contributors).
+- Alerts (subs, gifts, raids, bits, follows, channel points, ad breaks) show in chat. Turn types on or off in Settings. A hype train shows as a bar above chat and as lines in the events column (started, each new level, ended with the top contributors). Twitch doesn't say who the conductor is, so the end line adds "conductor: X" once that person chats with the conductor badge.
 
 - ⏱ **Timers**: count-up timer and countdown (shown on the timer overlay).
 - 🖼 **Overlays**: URLs for OBS, pinned message, prize wheel, end credits, test alert.

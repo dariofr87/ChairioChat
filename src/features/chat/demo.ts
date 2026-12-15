@@ -9,7 +9,7 @@ const USERS = [
   ['pixel_wren', '#FF7F50', 'subscriber/12'],
   ['ModMarta', '#1E90FF', 'moderator/1,subscriber/24'],
   ['lurkingotter', '', ''],
-  ['NeonBadger', '#9ACD32', 'vip/1'],
+  ['NeonBadger', '#9ACD32', 'vip/1,hype-train/1'], // the demo hype train's conductor
   ['tea_and_tactics', '#DA70D6', 'subscriber/3'],
   ['firstTimeFinn', '#2E8B57', ''],
 ];

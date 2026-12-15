@@ -1,5 +1,6 @@
 // Hype train: banner above chat + events-column lines (started, each new level, ended with top contributors), fed by
-// EventSub (broadcaster only). Setting alertHype turns the lines off.
+// EventSub (broadcaster only). Setting alertHype turns the lines off. Twitch's events don't say who the conductor is,
+// so the end line gets "conductor: X" once someone chats with the current-conductor badge (hype-train/1).
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { on } from '../../twitch/events';
@@ -13,9 +14,24 @@ const update = (ev: any) =>
   useHype.setState({ train: { level: ev.level, progress: ev.progress, goal: ev.goal, endsAt: Date.parse(ev.expires_at ?? ev.ends_at) } });
 
 /** Events-column line for the train. */
-function line(text: string, names: string[] = []) {
-  if (!useSettings.getState().alertHype) return;
-  useChat.getState().add({ kind: 'alert', icon: 'hype', text, names: names.map((name) => ({ name })) });
+function line(text: string, names: string[] = [], id?: string) {
+  if (!useSettings.getState().alertHype) return false;
+  useChat.getState().add({ kind: 'alert', icon: 'hype', text, names: names.map((name) => ({ name })), id });
+  return true;
+}
+
+// The last train's end line, until its conductor(s) show up in chat.
+let ended: { id: string; text: string; names: string[]; conductors: string[] } | null = null;
+
+/** A chat message: someone with the current-conductor badge gets named on the last end line. */
+export function noteConductor(name: string, badges?: string) {
+  if (!ended || !/(^|,)hype-train\/1(,|$)/.test(badges ?? '') || ended.conductors.includes(name)) return;
+  ended.conductors.push(name);
+  const c = ended.conductors;
+  useChat.getState().patch(ended.id, {
+    text: `${ended.text} · conductor${c.length > 1 ? 's' : ''}: ${c.join(', ')}`,
+    names: [...new Set([...ended.names, ...c])].map((n) => ({ name: n })),
+  });
 }
 const kind = (ev: any) => (ev.type === 'golden_kappa' ? 'Golden Kappa train' : ev.type === 'treasure' ? 'Treasure train' : 'Hype train') + (ev.is_shared_train ? ' (shared)' : '');
 /** "X (1,000 bits), Y (subs)" from Twitch's top contributors. */
@@ -40,7 +56,10 @@ on('channel.hype_train.end', '2', 'broadcaster', (ev) => {
   useHype.setState({ train: null });
   level = 0;
   const top = topText(ev);
-  line(`${kind(ev)} ended at level ${ev.level}${top ? ` · top: ${top}` : ''}`, (ev.top_contributions ?? []).map((c: any) => c.user_name));
+  const text = `${kind(ev)} ended at level ${ev.level}${top ? ` · top: ${top}` : ''}`;
+  const names = (ev.top_contributions ?? []).map((c: any) => c.user_name);
+  const id = crypto.randomUUID();
+  ended = line(text, names, id) ? { id, text, names, conductors: [] } : null;
 });
 
 export function HypeBanner() {

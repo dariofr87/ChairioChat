@@ -14,6 +14,7 @@ import { handle as botHandle, isEcho } from '../bot/bot';
 import { handleCRating, seen } from '../crating/run';
 import { botLogin } from '../bot/account';
 import { fire } from '../triggers/triggers';
+import { noteConductor } from '../hype/HypeBanner';
 
 export function ingest(m: IrcMsg) {
   const chat = useChat.getState();
@@ -58,6 +59,7 @@ export function ingest(m: IrcMsg) {
       if (!source && !fromBot && !isEcho(login, text)) {
         const name = t['display-name'] || login;
         seen(login, name);
+        noteConductor(name, t.badges);
         const msg = { id: t.id, login, name, text, badges: t.badges };
         if (!handleCRating(msg)) botHandle(msg);
         if (t['first-msg'] === '1') fire('first', { user: name, login, message: text, badges: t.badges });
