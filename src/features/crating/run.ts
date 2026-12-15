@@ -175,11 +175,15 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
 
 const betHelp = () => {
   const { config } = useCRating.getState();
-  const line = useCRating.getState().round?.line;
+  const round = useCRating.getState().round;
+  const boost = config.earlyBonus > 0 ? ` (+${config.earlyBonus} odds until my first flying lap)` : '';
+  // when bets open: this round's way, else what iRacing says about the event you're in, else both
+  const sim = useIracing.getState();
+  const qualy = round ? !!round.inQualy : sim.key ? /qualify/i.test(sim.sessionType) || sim.qualyAhead : undefined;
+  const open = qualy === true ? `in qualifying${boost}` : qualy === false ? 'when I load in' : `in qualifying${boost}, or when I load in if there's none`;
   return msg('bet_help', {
     bet: `!${config.cmd.bet}`, oddscmd: `!${config.cmd.odds}`, odds: oddsLine(), min: config.minBet, max: config.maxBet, close: config.closeAfter,
-    inc: line ? `under/over ${line}x incidents` : 'under/over the incident line',
-    boost: config.earlyBonus > 0 ? ` (+${config.earlyBonus} on every pick until my first flying lap)` : '',
+    inc: round?.line ? `under/over ${round.line}x incidents` : 'under/over the incident line', open, boost,
   });
 };
 
@@ -252,7 +256,7 @@ export function startRound(key = `manual:${Date.now()}`, boost = false) {
   const { config } = useCRating.getState();
   boost &&= config.earlyBonus > 0;
   const p = priced(undefined, boost);
-  if (!openRound(key, p.line, p.odds, p.info, p.dist, boost ? { boost } : {})) return;
+  if (!openRound(key, p.line, p.odds, p.info, p.dist, { ...(boost ? { boost } : {}), ...(p.info.qualy ? { inQualy: true } : {}) })) return;
   const vars = { grid: gridLine(), odds: oddsLine(), bet: `!${config.cmd.bet}`, close: config.closeAfter, bonus: config.earlyBonus };
   announce(
     `Bets open for this race${p.info.qualy ? ' (qualifying)' : p.info.practice ? ' (no qualifying)' : ''}${boost ? `, boosted odds +${config.earlyBonus} until your first flying lap` : ''} · ${gridLine()}`,

@@ -652,11 +652,20 @@ describe('cRating', () => {
     expect(say('ann', '!odds')).toBe(true);
     expect(said()).toContain('@ann no bets are open right now.');
     // !bet alone: the rules (what each pick means, one final bet per group, boost, closing), then what's on now
+    useIracing.setState({ key: '', sessionType: '', qualyAhead: false }); // not in a session: both ways are explained
     const n = said().length;
     expect(say('ann', '!bet')).toBe(true);
     const help = said().slice(n);
     expect(help).toHaveLength(2);
-    expect(help[0]).toMatch(/top5 = P2-5 · top10 = P6-10 .*crash = meatball or DNF · under\/over the incident line\. One bet per group .*final once placed.*\(\+0\.5 on every pick until my first flying lap\) and close 5 min after the green/);
+    expect(help[0]).toMatch(/top5 = P2-5 · top10 = P6-10 .*crash = meatball or DNF · under\/over the incident line\. One bet per group .*final once placed.*Bets open in qualifying \(\+0\.5 odds until my first flying lap\), or when I load in if there's none and close 5 min after the green/);
+    // a race opened when you loaded in (no qualifying) vs one opened in qualifying
+    useCRating.setState({ round: { key: 'x', state: 'locked', opened: 0, line: 4.5, bets: [], odds: {} } as any });
+    say('ann', '!bet');
+    expect(said().at(-2)).toMatch(/under\/over 4\.5x incidents\..*Bets open when I load in and close 5 min/);
+    useCRating.setState((st) => ({ round: { ...st.round!, inQualy: true } }));
+    say('ann', '!bet');
+    expect(said().at(-2)).toMatch(/Bets open in qualifying \(\+0\.5 odds until my first flying lap\) and close/);
+    useCRating.setState({ round: null });
     expect(help[0].length).toBeLessThanOrEqual(500 - 26);
     expect(help[1]).toBe('@ann no bets are open right now.');
     // mod commands are gone: a mod's !cr add is just a balance check

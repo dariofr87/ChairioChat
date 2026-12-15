@@ -16,6 +16,7 @@ export type Round = {
   restored?: boolean; // brought back by undoing its result: only settled by hand
   pending?: { result: Partial<Record<Market['id'], string>>; text: string; why: string; race?: RaceRecord }; // result unsure: waits for you (or official results)
   boost?: boolean; // boosted odds (+earlyBonus): from the start of qualifying until your first flying lap
+  inQualy?: boolean; // opened in qualifying (else when you loaded in, with no qualifying)
 };
 export type Winner = { login: string; name: string; market: Market['id']; amount: number; payout: number };
 export type Settled = {
