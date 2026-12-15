@@ -276,7 +276,7 @@ describe('fixed odds', () => {
 
 describe('cRating', () => {
   beforeEach(() => {
-    useCRating.setState({ config: { ...DEFAULT_CONFIG, start: 100 }, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }); // tests count from a 100 start
+    useCRating.setState({ config: { ...DEFAULT_CONFIG, start: 100, style: 0 }, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }); // tests count from a 100 start
     useSession.setState({ demo: true, channel: 'demo' });
     useChat.setState({ messages: [] });
   });
@@ -450,7 +450,14 @@ describe('cRating', () => {
     // v2: earning values that were the old defaults move to the new ones, changed ones stay
     localStorage.setItem('crating', JSON.stringify({ state: { config: { start: 100, sub: 300, gift: 400 } }, version: 1 }));
     await useCRating.persist.rehydrate();
-    expect(useCRating.getState().config).toMatchObject({ start: 200, sub: 500, gift: 400, giftee: 250 });
+    expect(useCRating.getState().config).toMatchObject({ start: 200, sub: 500, gift: 400, giftee: 250, style: 1 });
+    // v3: Classic (the old default) becomes Hype
+    localStorage.setItem('crating', JSON.stringify({ state: { config: { style: 0 } }, version: 2 }));
+    await useCRating.persist.rehydrate();
+    expect(useCRating.getState().config.style).toBe(1);
+    localStorage.setItem('crating', JSON.stringify({ state: { config: { style: 2 } }, version: 2 }));
+    await useCRating.persist.rehydrate();
+    expect(useCRating.getState().config.style).toBe(2);
     localStorage.removeItem('crating');
   });
 

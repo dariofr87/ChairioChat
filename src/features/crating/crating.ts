@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG: Config = {
   minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, incidentLine: 3.5, bets: true, redeemOn: false, autoRounds: true, iracing: true, confirmBets: true,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
   cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
-  style: 0,
+  style: 1, // Hype
   texts: {},
 };
 
@@ -51,13 +51,14 @@ export const useCRating = create<State>()(
   persist((): State => ({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }), {
     name: 'crating',
     // Saved values that were the old defaults move to the new ones (values you changed stay).
-    // v1: early-odds bonus +1 -> +0.5. v2: start 100 -> 200, sub 300 -> 500, gift 150 -> 250.
-    version: 2,
+    // v1: early-odds bonus +1 -> +0.5. v2: start 100 -> 200, sub 300 -> 500, gift 150 -> 250. v3: message style Classic -> Hype.
+    version: 3,
     migrate: (saved: any, v) => {
       const c = saved?.config;
       if (!c) return saved;
       if (v < 1 && c.earlyBonus === 1) c.earlyBonus = 0.5;
       if (v < 2) for (const [k, old] of [['start', 100], ['sub', 300], ['gift', 150]] as const) if (c[k] === old) c[k] = DEFAULT_CONFIG[k];
+      if (v < 3 && (c.style ?? 0) === 0) c.style = 1;
       return saved;
     },
     // Demo mode plays with the real balances in memory but never saves; leaving demo reloads the saved ones.
