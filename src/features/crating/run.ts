@@ -133,7 +133,9 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
   if (t === c.bet && config.bets) {
     const round = useCRating.getState().round;
     if (!args.length) {
-      reply(round?.state === 'open' ? betHelp() : msg(round ? 'bet_locked' : 'bet_none'));
+      // the rules, then what's on right now: the live odds, or why you can't bet
+      reply(betHelp());
+      reply(round?.state === 'open' ? msg('odds', { grid: gridLine(), odds: oddsLine(), bet: `!${config.cmd.bet}` }) : msg(round ? 'bet_locked' : 'bet_none'));
       return true;
     }
     const r = placeBet(m.login, m.name, args[0], args[1] ?? '', useSession.getState().channel);
@@ -173,7 +175,12 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
 
 const betHelp = () => {
   const { config } = useCRating.getState();
-  return msg('bet_help', { bet: `!${config.cmd.bet}`, odds: oddsLine(), min: config.minBet, max: config.maxBet });
+  const line = useCRating.getState().round?.line;
+  return msg('bet_help', {
+    bet: `!${config.cmd.bet}`, oddscmd: `!${config.cmd.odds}`, odds: oddsLine(), min: config.minBet, max: config.maxBet, close: config.closeAfter,
+    inc: line ? `under/over ${line}x incidents` : 'under/over the incident line',
+    boost: config.earlyBonus > 0 ? ` (+${config.earlyBonus} on every pick until my first flying lap)` : '',
+  });
 };
 
 /** Race minutes run 10× faster in the demo race. */

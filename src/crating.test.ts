@@ -651,6 +651,14 @@ describe('cRating', () => {
     expect(said().some((t) => /@bob ann has 100 cR/.test(t))).toBe(true);
     expect(say('ann', '!odds')).toBe(true);
     expect(said()).toContain('@ann no bets are open right now.');
+    // !bet alone: the rules (what each pick means, one final bet per group, boost, closing), then what's on now
+    const n = said().length;
+    expect(say('ann', '!bet')).toBe(true);
+    const help = said().slice(n);
+    expect(help).toHaveLength(2);
+    expect(help[0]).toMatch(/top5 = P2-5 · top10 = P6-10 .*crash = meatball or DNF · under\/over the incident line\. One bet per group .*final once placed.*\(\+0\.5 on every pick until my first flying lap\) and close 5 min after the green/);
+    expect(help[0].length).toBeLessThanOrEqual(500 - 26);
+    expect(help[1]).toBe('@ann no bets are open right now.');
     // mod commands are gone: a mod's !cr add is just a balance check
     handleCRating({ login: 'modmarta', name: 'ModMarta', text: '!cr add ann 1000', badges: 'moderator/1' });
     expect(balance('ann')).toBe(100);

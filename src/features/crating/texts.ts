@@ -103,8 +103,13 @@ export const TEXTS: Record<string, Text> = {
     v: ['your {market} bet is final: {amount} cR on {pick} at ×{x}.', 'no take-backs Kappa your {market} bet stays {amount} cR on {pick} at ×{x}', '{market} bet already in: {amount} on {pick} ×{x}'],
   },
   bet_help: {
-    label: '!bet with nothing after it', group: 'Replies', vars: { bet: '!bet', odds: ODDS, min: '10', max: '500' },
-    v: ['{bet} <pick> <amount|all> · {odds} · {min}-{max} cR per pick.', 'how to bet: {bet} <pick> <amount|all> · {odds} · {min}-{max} cR per pick SeemsGood', '{bet} <pick> <amount> · {odds}'],
+    label: '!bet with nothing after it (the rules; the live odds follow in a second message while bets are open)', group: 'Replies',
+    vars: { bet: '!bet', oddscmd: '!odds', min: '10', max: '500', inc: 'under/over 3.5x incidents', boost: ' (+0.5 on every pick until my first flying lap)', close: '5', odds: ODDS },
+    v: [
+      'how to bet: {bet} <pick> <cR|all> ({min}-{max} cR). Picks: win · top5 = P2-5 · top10 = P6-10 · top20 = P11-20 · top30 = P21-30 (big fields only) · crash = meatball or DNF · {inc}. One bet per group (finish, crash, incidents), final once placed, odds locked when you bet. Bets open in qualifying{boost} and close {close} min after the green; odds drop the longer you wait. {oddscmd} shows the live odds.',
+      'HOW TO BET PowerUpL {bet} <pick> <cR|all> ({min}-{max} cR) PowerUpR win · top5 = P2-5 · top10 = P6-10 · top20 = P11-20 · top30 = P21-30 (big fields) · crash = meatball or DNF NotLikeThis · {inc}. One bet per group (finish, crash, incidents), FINAL once placed, odds locked when you bet. Bets open in qualifying{boost} and close {close} min after the green, odds drop the longer you wait Kreygasm {oddscmd} for live odds',
+      '{bet} <pick> <cR|all> ({min}-{max}) · win, top5 P2-5, top10 P6-10, top20 P11-20, top30 P21-30, crash = meatball/DNF, {inc} · one per group, final · open in qualifying{boost}, close {close} min after green · {oddscmd}',
+    ],
   },
   bet_unknown: {
     label: '!bet with an unknown pick', group: 'Replies', vars: { pick: 'p1', picks: 'win top5 top10 crash under over' },
