@@ -1,4 +1,4 @@
-// OBS "bets" overlay data: open bets with odds and cR per pick, the closing time after the green flag, the latest
+// OBS "bets" overlay data: open bets with odds and cR per pick (picks that can't be bet on left out), the closing time after the green flag, the latest
 // bets, then the result for a minute. Pure: run.ts sends it (retained) whenever the round changes.
 import { markets, pools, winsText, type Round, type Settled } from './bets';
 
@@ -8,7 +8,7 @@ export type BetsView =
       state: 'open' | 'closed';
       grid: string;
       closesAt: number | null; // epoch ms; the overlay counts down
-      early: { until: number; bonus: number } | null; // early odds during qualifying
+      boost: { bonus: number } | null; // boosted odds: qualifying until your first flying lap
       qualy: boolean;
       markets: { title: string; picks: { code: string; label: string; odds: number; cr: number; n: number }[] }[];
       total: number;
@@ -28,12 +28,15 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
       state: round.state === 'open' ? 'open' : 'closed',
       grid: opts.grid,
       closesAt: round.state === 'open' ? opts.closesAt : null,
-      early: round.state === 'open' && round.early && round.early > now ? { until: round.early, bonus: opts.bonus ?? 0.5 } : null,
+      boost: round.state === 'open' && round.boost ? { bonus: opts.bonus ?? 0.5 } : null,
       qualy: !!round.info?.qualy,
-      markets: markets(round.line).map((m) => ({
-        title: m.id === 'finish' ? 'Finish' : m.id === 'crash' ? 'Crash (meatball or DNF)' : `Incidents ${round.line}x`,
-        picks: m.outcomes.map((o) => ({ code: o.code, label: o.label, odds: round.odds?.[o.code] ?? 0, cr: p[o.code]?.cr ?? 0, n: p[o.code]?.n ?? 0 })),
-      })),
+      markets: markets(round.line)
+        .map((m) => ({
+          title: m.id === 'finish' ? 'Finish' : m.id === 'crash' ? 'Crash (meatball or DNF)' : `Incidents ${round.line}x`,
+          // closed picks only show while bets are already on them (after closing they just wait for the result)
+          picks: m.outcomes.filter((o) => round.odds?.[o.code] || p[o.code]?.cr).map((o) => ({ code: o.code, label: o.label, odds: round.odds?.[o.code] ?? 0, cr: p[o.code]?.cr ?? 0, n: p[o.code]?.n ?? 0 })),
+        }))
+        .filter((m) => m.picks.length),
       total: round.bets.reduce((a, b) => a + b.amount, 0),
       people: new Set(round.bets.map((b) => b.login)).size,
       recent: round.bets.slice(-4).reverse().map((b) => ({ name: b.name, code: b.outcome, amount: b.amount, odds: b.odds })),

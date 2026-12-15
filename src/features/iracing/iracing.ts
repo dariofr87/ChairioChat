@@ -24,10 +24,11 @@ export type Sim = {
   outReason: string;
   finished: boolean;
   meatball: boolean; // got the meatball (repair) flag in this race session
+  flying: number; // first flying lap of this session done: its time in seconds (-1 = done, no time yet / invalid); 0 = not yet
   field: Entrant[]; // your class: iRating, grid slot, live class position (0 = unknown), for bet odds
 };
 
-const EMPTY: Sim = { source: 'none', connected: false, key: '', raceKey: '', sessionTime: 0, qualyAhead: false, series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, meatball: false, field: [] };
+const EMPTY: Sim = { source: 'none', connected: false, key: '', raceKey: '', sessionTime: 0, qualyAhead: false, series: 0, sessionType: '', state: 0, driver: '', position: 0, fieldSize: 0, incidents: 0, lap: 0, out: false, outReason: '', finished: false, meatball: false, flying: 0, field: [] };
 export const useIracing = create<Sim>(() => EMPTY);
 
 type Read = (offset: number, len: number) => Promise<Uint8Array | null>;
@@ -43,6 +44,30 @@ export function classField(info: SessionInfo, me: number, live: number[]): Entra
   const rest = cls.filter((d) => !q.includes(d.idx)).sort((a, b) => b.irating - a.irating || a.idx - b.idx).map((d) => d.idx);
   const grid = [...q, ...rest];
   return cls.map((d) => ({ ir: d.irating, start: grid.indexOf(d.idx) + 1, now: live[d.idx] || 0, ...(d.idx === me && { me: true }) }));
+}
+
+/** Your first flying lap per session: a lap completed without touching pit road (or leaving the car) at any point in
+ * it, so the out lap never counts. Laps we didn't see start are skipped. Returns its time (-1 = no time), 0 = not yet. */
+export function flyingWatcher() {
+  let key = '';
+  let lastLap = 0;
+  let pitted = true; // this lap touched pit road / started before we saw it
+  let done = 0;
+  let prevTime = 0; // last-lap time on the reading before
+  let stale = 0; // last-lap time when the flying lap ended: still the lap before's until it changes
+  return (k: string, lap: number, onPit: boolean, onTrack: boolean, lastTime: number) => {
+    if (k !== key) (key = k), (lastLap = lap), (pitted = true), (done = 0), (prevTime = lastTime);
+    if (lap > lastLap) {
+      if (!done && !pitted) (done = -1), (stale = prevTime);
+      pitted = onPit || !onTrack; // the new lap starts here
+    } else if (lap < lastLap) pitted = true; // reset
+    if (onPit || !onTrack) pitted = true;
+    lastLap = lap;
+    // the lap time can land a moment after the lap count
+    if (done === -1 && lastTime > 0 && lastTime !== stale) done = lastTime;
+    prevTime = lastTime;
+    return done;
+  };
 }
 
 /** Leader's and our lap count when the flag first came out, per race. */
@@ -61,6 +86,7 @@ export function startIracing(demo: boolean): () => void {
   let stop = false;
   let timer: ReturnType<typeof setTimeout>;
   const finished = finishWatcher();
+  const flying = flyingWatcher();
   if (demo) return demoRace();
   const read = shellRead();
   if (!read) return () => {};
@@ -119,6 +145,7 @@ export function startIracing(demo: boolean): () => void {
         out: !!result?.out,
         outReason: result?.out ? result.outReason : '',
         finished: finished(key, state, laps[me] ?? 0, Math.max(0, ...laps)),
+        flying: flying(key, laps[me] ?? 0, !!(v('OnPitRoad') ?? ((v('CarIdxOnPitRoad') as number[]) ?? [])[me]), !!(v('IsOnTrack') ?? true), (v('LapLastLapTime') as number) ?? ((v('CarIdxLastLapTime') as number[]) ?? [])[me] ?? 0),
         meatball: meatball(key, session?.type ?? '', state, ((v('SessionFlags') as number) ?? 0) | (((v('CarIdxSessionFlags') as number[]) ?? [])[me] ?? 0)),
       });
     } catch {
@@ -161,7 +188,7 @@ function liveOrder(field: Entrant[], pos: number): Entrant[] {
   });
 }
 
-/** Demo (10× fast): qualifying 30s, gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down, next race.
+/** Demo (10× fast): qualifying 30s (5s in the pits, out lap, first flying lap done at 25s), gridding 25s, pace laps 20s, then 6 green laps of 10s, flag, cool down, next race.
  * Every third race (the 2nd, 5th, …) you get a meatball flag on lap 3. */
 function demoRace() {
   const Q = 30;
@@ -181,7 +208,7 @@ function demoRace() {
     useIracing.setState({
       source: 'demo', connected: true, key: `demo:${race}:${qualy ? 1 : 2}`, raceKey: `demo:${race}:2`, sessionTime: (qualy ? t : rt) * 10, qualyAhead: false, series: 4242,
       sessionType: qualy ? 'Lone Qualify' : 'Race', state: state === STATE.cooldown && rt < 110 ? STATE.checkered : state,
-      driver: 'You', position: qualy ? 0 : pos, fieldSize: 16, incidents: qualy ? 0 : inc, lap: qualy ? 0 : Math.min(lap, 6), out: false, outReason: '', finished: !qualy && lap >= 6, meatball: !qualy && race % 3 === 1 && lap >= 3, field: liveOrder(field, !qualy && state >= STATE.racing ? pos : 0),
+      driver: 'You', position: qualy ? 0 : pos, fieldSize: 16, incidents: qualy ? 0 : inc, lap: qualy ? 0 : Math.min(lap, 6), out: false, outReason: '', finished: !qualy && lap >= 6, flying: qualy && t >= 25 ? 92.418 : 0, meatball: !qualy && race % 3 === 1 && lap >= 3, field: liveOrder(field, !qualy && state >= STATE.racing ? pos : 0),
     });
     t++;
   }, 1000);

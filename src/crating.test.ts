@@ -6,7 +6,9 @@ import { betsView } from './features/crating/betsOverlay';
 import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
 import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, winsText, incidentOutcome, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
-import { handleCRating, startCRating, giftReceived } from './features/crating/run';
+import { handleCRating, startCRating, giftReceived, oddsLine } from './features/crating/run';
+import { msg, TEXTS } from './features/crating/texts';
+import { flyingWatcher } from './features/iracing/iracing';
 import { useSession } from './session';
 import { useChat } from './features/chat/store';
 
@@ -308,7 +310,7 @@ describe('cRating', () => {
     placeBet('bob', 'Bob', 'p1', '50', 'demo'); // p1 = win
     placeBet('bob', 'Bob', 'under', '50', 'demo');
     lockRound();
-    expect(placeBet('cat', 'Cat', 'p1', '10', 'demo').text).toMatch(/locked/);
+    expect(placeBet('cat', 'Cat', 'p1', '10', 'demo').text).toMatch(/closed/);
     const s = settleRound({ finish: 'top5' }, 'Finished P3')!; // no incidents result: that market is refunded
     expect(s.winners.map((w) => [w.login, w.payout])).toEqual([['ann', 300]]); // 100 × 3
     expect(s.burned).toBe(50); // Bob's p1 stake
@@ -327,6 +329,41 @@ describe('cRating', () => {
     expect(placeBet('ann', 'Ann', 'under', '50', 'demo').text).toBe('incidents are already at 4x, over the 3.5x line.');
   });
 
+  it('bot messages: one style for all, another style, your own text or off per message', () => {
+    for (const t of Object.values(TEXTS)) for (const v of t.v) expect(v.match(/\{(\w+)\}/g)?.every((x) => x.slice(1, -1) in t.vars) ?? true).toBe(true);
+    expect(msg('closed', { total: '50 cR', people: 2 })).toBe('🔒 Bets closed: 50 cR on the line. Good luck!');
+    useCRating.setState((s) => ({ config: { ...s.config, style: 1 } }));
+    expect(msg('closed', { total: '50 cR', people: 2 })).toBe('🔒 BETS LOCKED: 50 cR on the line from 2 of you. Pray for me BibleThump');
+    useCRating.setState((s) => ({ config: { ...s.config, texts: { closed: 2, green: 'GO {close}', voided: '' } } }));
+    expect(msg('closed', { total: '50 cR' })).toBe('🔒 Closed: 50 cR on the line');
+    expect(msg('green', { close: 5 })).toBe('GO 5');
+    expect(msg('voided', { why: 'x' })).toBe('');
+    useCRating.setState((s) => ({ config: { ...s.config, style: 0, texts: {} } }));
+  });
+
+  it('first flying lap: the out lap and laps that touch pit road never count', () => {
+    const f = flyingWatcher();
+    // in the pit box, cross the line on pit road, out lap, then the flying lap
+    expect(f('q', 0, true, true, 0)).toBe(0);
+    expect(f('q', 1, true, true, 0)).toBe(0);
+    expect(f('q', 1, false, true, 0)).toBe(0);
+    expect(f('q', 2, false, true, -1)).toBe(0); // out lap done
+    expect(f('q', 2, false, true, -1)).toBe(0);
+    expect(f('q', 3, false, true, 0)).toBe(-1); // flying lap done, time not in yet
+    expect(f('q', 3, false, true, 92.418)).toBe(92.418);
+    expect(f('q', 4, false, true, 91)).toBe(92.418); // kept
+    // joined mid-lap: that lap doesn't count; a tow back to the pits starts over
+    const g = flyingWatcher();
+    expect(g('q', 5, false, true, 0)).toBe(0);
+    expect(g('q', 6, false, true, 90)).toBe(0);
+    expect(g('q', 6, true, true, 90)).toBe(0);
+    expect(g('q', 7, false, true, 90)).toBe(0);
+    expect(g('q', 8, false, true, 90)).toBe(-1); // still the lap before's time
+    expect(g('q', 8, false, true, 89.5)).toBe(89.5);
+    // a new session starts over
+    expect(g('r', 0, false, true, 0)).toBe(0);
+  });
+
   it('bets overlay: picks with odds and cR, latest bets, then the result for a minute', () => {
     openRound('r1', 3.5, ODDS);
     placeBet('ann', 'Ann', 'win', '50', 'demo');
@@ -335,7 +372,11 @@ describe('cRating', () => {
     const v = betsView(useCRating.getState().round, null, { grid: 'Start P4/20', closesAt: 123, command: '!bet' }) as any;
     expect(v).toMatchObject({ state: 'open', closesAt: 123, total: 120, people: 3, grid: 'Start P4/20' });
     expect(v.markets[0].picks.find((p: any) => p.code === 'top5')).toMatchObject({ odds: 3, cr: 70, n: 2 });
-    expect(v.markets[0].picks.find((p: any) => p.code === 'top30').odds).toBe(0);
+    // picks that can't be bet on are left out (overlay, chat odds line, unknown-pick reply)
+    expect(v.markets[0].picks.find((p: any) => p.code === 'top30')).toBeUndefined();
+    expect(oddsLine()).not.toContain('top30');
+    expect(oddsLine()).toContain('top20');
+    expect(placeBet('dan', 'Dan', 'p9', '10', 'demo').text).toBe('unknown pick "p9". Open picks: win top5 top10 top20 crash under over');
     expect(v.markets[1].title).toBe('Crash (meatball or DNF)');
     expect(v.markets[2].title).toBe('Incidents 3.5x');
     expect(v.recent.map((r: any) => r.name)).toEqual(['Cat', 'Bob', 'Ann']);
@@ -347,26 +388,31 @@ describe('cRating', () => {
     expect(betsView(null, s, { grid: '', closesAt: null, command: '!bet', now: s.at + 61_000 })).toEqual({ state: 'none' });
   });
 
-  it('opens at qualifying with early odds, reprices when the grid is set, never reopens a voided event', () => {
+  it('opens at qualifying with boosted odds until the first flying lap, reprices when the grid is set, never reopens a voided event', () => {
     const field = (me: number) => Array.from({ length: 16 }, (_, i) => ({ ir: 1800, start: i + 1, ...(i + 1 === me && { me: true }) }));
-    const sim = { source: 'demo', connected: true, raceKey: 'e:2', series: 7, state: 4, driver: 'Me', position: 0, fieldSize: 16, incidents: 0, lap: 0, out: false, outReason: '', finished: false };
+    const sim = { source: 'demo', connected: true, raceKey: 'e:2', series: 7, state: 4, driver: 'Me', position: 0, fieldSize: 16, incidents: 0, lap: 0, out: false, outReason: '', finished: false, flying: 0 };
     const stop = startCRating();
     try {
-      // qualifying, 1 minute in: open, +0.5 on every pick until 3 more minutes have passed
+      // qualifying starts: open, +0.5 on every pick until the first flying lap
       useIracing.setState({ ...sim, key: 'e:1', sessionType: 'Lone Qualify', sessionTime: 60, field: field(8) } as any);
       const r = useCRating.getState().round!;
-      expect(r).toMatchObject({ key: 'e:2', state: 'open', info: { qualy: true } });
-      expect(r.early! - Date.now()).toBeGreaterThan(2.9 * 6000); // demo minute = 6 s
-      expect(r.early! - Date.now()).toBeLessThanOrEqual(3 * 6000);
+      expect(r).toMatchObject({ key: 'e:2', state: 'open', info: { qualy: true }, boost: true });
       const plain = price(field(8), [], r.line, { ...DEFAULT_CONFIG, incidentLine: r.line }, undefined, 7).odds;
       for (const k in plain) expect(r.odds[k]).toBeCloseTo(plain[k] ? plain[k] + 0.5 : 0, 5);
-      expect(useChat.getState().messages.some((m: any) => /Early odds: \+0.5 on every pick for the first 3 min/.test(m.text))).toBe(true);
-      expect(betsView(r, null, { grid: '', closesAt: null, command: '!bet', bonus: 0.5 })).toMatchObject({ qualy: true, early: { until: r.early, bonus: 0.5 } });
-      // a bet placed now keeps the early odds
+      expect(useChat.getState().messages.some((m: any) => /Boosted odds: \+0.5 on every pick until I finish my first flying lap/.test(m.text))).toBe(true);
+      expect(betsView(r, null, { grid: '', closesAt: null, command: '!bet', bonus: 0.5 })).toMatchObject({ qualy: true, boost: { bonus: 0.5 } });
+      // a bet placed now keeps the boosted odds
       change('ann', 'Ann', 1000, 'test');
       expect(placeBet('ann', 'Ann', 'win', '100', 'demo').text).toContain(`at ×${r.odds.win}`);
-      // the race session: grid set, odds without the bonus once it ran out
-      useCRating.setState((st) => ({ round: { ...st.round!, early: Date.now() - 1 } }));
+      // time alone doesn't end the boost; the first flying lap does
+      useIracing.setState({ sessionTime: 900 } as any);
+      expect(useCRating.getState().round!.boost).toBe(true);
+      useIracing.setState({ flying: 92.418 } as any);
+      const after = useCRating.getState().round!;
+      expect(after.boost).toBe(false);
+      for (const k in plain) expect(after.odds[k]).toBeCloseTo(plain[k], 5);
+      expect(useChat.getState().messages.some((m: any) => /First flying lap done \(1:32\.418\)/.test(m.text))).toBe(true);
+      // the race session: grid set
       useIracing.setState({ key: 'e:2', sessionType: 'Race', state: 1, sessionTime: 0, field: field(3) } as any);
       const g = useCRating.getState().round!;
       expect(g.info?.qualy).toBeFalsy();
@@ -422,7 +468,7 @@ describe('cRating', () => {
       useIracing.setState({ driver: 'Me' } as any);
       const r = useCRating.getState().round!;
       expect(r).toMatchObject({ key: 'h:2', state: 'open', info: { practice: true, start: 6 } });
-      expect(r.early).toBeUndefined();
+      expect(r.boost).toBeUndefined();
       expect(r.odds.win).toBe(price(field, [], r.line, { ...DEFAULT_CONFIG, incidentLine: r.line }).odds.win);
       expect(useChat.getState().messages.some((m: any) => /No qualifying, so the grid goes by iRating/.test(m.text))).toBe(true);
     } finally {

@@ -1,5 +1,5 @@
 // cRating panel: race bets (iRacing status, open/lock/settle/void), leaderboard + adjust, rewards, earning and betting
-// settings, chat command names, recent activity with undo, backup export/import.
+// settings, chat command names, bot message styles, recent activity with undo, backup export/import.
 import { useEffect, useRef, useState } from 'react';
 import { Panel } from '../../Panel';
 import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
@@ -8,6 +8,7 @@ import { startRound, lockNow, settleNow, voidNow, undoNow, redoNow, repriceNow, 
 import { oddsText, formOf, halfLine } from './odds';
 import { useIracing, iracingAvailable } from '../iracing/iracing';
 import { STATE_NAMES } from '../iracing/irsdk';
+import { TEXTS, STYLES, template, fill } from './texts';
 import { useSession } from '../../session';
 
 const setConfig = (c: Partial<Config>) => useCRating.setState((s) => ({ config: { ...s.config, ...c } }));
@@ -25,6 +26,7 @@ export function CRatingPanel() {
       <Leaderboard />
       <Rewards />
       <Settings />
+      <BotTexts />
       <Activity />
       <Backup />
     </Panel>
@@ -106,7 +108,7 @@ function RaceBets() {
             <div key={m.id} className="bet-market">
               <small className="muted">{m.title}</small>
               <div className="chips">
-                {m.outcomes.map((o) => (
+                {m.outcomes.filter((o) => round.odds?.[o.code] || p[o.code]).map((o) => (
                   <span key={o.code} className={`chip ${p[o.code] ? 'on' : ''}`} title={o.label}>
                     {o.code} <b>{oddsText(round.odds?.[o.code] ?? 0)}</b> {p[o.code] ? `· ${fmt(p[o.code].cr)} · ${p[o.code].n}` : ''}
                   </span>
@@ -130,7 +132,7 @@ function RaceBets() {
             )}
             <button onClick={() => confirm('Refund every bet in this round?') && voidNow('cancelled')}>Void & refund</button>
           </div>
-          {round.state === 'open' && round.early && round.early > Date.now() && <small>Early odds: +{config.earlyBonus} on every pick until {new Date(round.early).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</small>}
+          {round.state === 'open' && round.boost && <small>⭐ Boosted odds: +{config.earlyBonus} on every pick until your first flying lap</small>}
           {round.state === 'open' && !round.green && config.autoRounds && <small className="muted">Stays open until {config.closeAfter} min after the green flag; odds follow your live position meanwhile.</small>}
           {round.state === 'locked' && config.autoRounds && !round.restored && <small className="muted">Settles by itself when you take the flag or retire.</small>}
           {round.restored && <small className="muted">Brought back by Undo: pick the right result and press Settle, or Redo to put the old result back.</small>}
@@ -249,8 +251,7 @@ const NUMS: [keyof Config, string][] = [
   ['maxOdds', 'Longest odds offered (×)'],
   ['closeAfter', 'Bets close (minutes after the green flag)'],
   ['lateCut', 'Odds cut by the time bets close (%)'],
-  ['earlyBonus', 'Early odds: added to every pick (×)'],
-  ['earlyMinutes', 'Early odds last (minutes from the start of qualifying)'],
+  ['earlyBonus', 'Boosted odds in qualifying, until your first flying lap: added to every pick (×, 0 = off)'],
   ['incidentLine', 'Incident line until you have race history (e.g. 3.5)'],
 ];
 
@@ -283,6 +284,67 @@ function Settings() {
           ))}
         </div>
         <small className="muted">!{config.cmd.top} answers once every 2 minutes. Bets are final once placed (one per market). Change balances by hand in the leaderboard. Everyone watching earns once you log in again (Twitch's viewer list); until then only chatters do.</small>
+      </fieldset>
+    </details>
+  );
+}
+
+/** Every chat message the bot sends: one style for all, then per message another style, your own text, or off. */
+function BotTexts() {
+  const config = useCRating((s) => s.config);
+  const set = (k: string, v: number | string | undefined) => {
+    const texts = { ...config.texts };
+    if (v === undefined) delete texts[k];
+    else texts[k] = v;
+    setConfig({ texts });
+  };
+  return (
+    <details>
+      <summary>Bot messages ({STYLES[config.style] ?? STYLES[0]})</summary>
+      <fieldset>
+        <label>
+          Style for every message
+          <select value={config.style} onChange={(e) => setConfig({ style: Number(e.target.value) })}>
+            {STYLES.map((n, i) => <option key={n} value={i}>{n}</option>)}
+          </select>
+        </label>
+        <small className="muted">Hype uses Twitch's global emotes (PowerUpL, Kreygasm, NotLikeThis, LUL…), which show for every viewer. Previews use sample values.</small>
+        {(['Race', 'Replies'] as const).map((g) => (
+          <div key={g}>
+            <small className="muted">{g === 'Race' ? 'Race announcements' : 'Replies to commands (start with @name)'}</small>
+            {Object.entries(TEXTS).filter(([, t]) => t.group === g).map(([k, t]) => {
+              const pick = config.texts[k];
+              const mode = pick === undefined ? 'style' : typeof pick === 'number' ? String(pick) : pick === '' ? 'off' : 'own';
+              const preview = fill(template(k, config), t.vars);
+              return (
+                <div key={k} className="bot-text">
+                  <label>
+                    {t.label}
+                    <select
+                      value={mode}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        set(k, v === 'style' ? undefined : v === 'off' ? '' : v === 'own' ? template(k, config) || t.v[0] : Number(v));
+                      }}
+                    >
+                      <option value="style">Style ({STYLES[config.style] ?? STYLES[0]})</option>
+                      {STYLES.map((n, i) => <option key={n} value={String(i)}>{n}</option>)}
+                      <option value="own">Your own text</option>
+                      <option value="off">Off</option>
+                    </select>
+                  </label>
+                  {mode === 'own' && (
+                    <>
+                      <textarea rows={2} value={pick as string} onChange={(e) => set(k, e.target.value || ' ')} />
+                      {Object.keys(t.vars).length > 0 && <small className="muted">Values: {Object.keys(t.vars).map((v) => `{${v}}`).join(' ')}</small>}
+                    </>
+                  )}
+                  <small className={mode === 'off' ? 'muted' : 'bot-preview'}>{mode === 'off' ? 'Not sent' : preview}</small>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </fieldset>
     </details>
   );

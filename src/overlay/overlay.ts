@@ -81,7 +81,7 @@ function drawBets() {
   }
   const left = b.closesAt ? Math.max(0, b.closesAt - Date.now()) : 0;
   const status = b.state === 'closed' ? '🔒 Bets closed' : b.closesAt ? `Bets close in <span class="cd">${clock(left)}</span>` : b.qualy ? 'Bets open · qualifying' : 'Bets open';
-  const early = b.early && b.early.until > Date.now() ? `<p class="early">⭐ Early odds +${b.early.bonus} for <span class="cd">${clock(b.early.until - Date.now())}</span></p>` : '';
+  const early = b.boost ? `<p class="early">⭐ Boosted odds +${b.boost.bonus} until my first flying lap</p>` : '';
   const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b><i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
   root.innerHTML = `<div class="bets ${b.state}">
     <h3>🏁 ${status}</h3>
@@ -92,7 +92,7 @@ function drawBets() {
     ${b.recent.length ? `<ul class="recent">${b.recent.map((r: any) => `<li><b>${esc(r.name)}</b> ${cr(r.amount)} on ${esc(r.code)} ×${r.odds}</li>`).join('')}</ul>` : ''}
   </div>`;
 }
-setInterval(() => type === 'bets' && bets && (bets.closesAt || bets.early || bets.state === 'result') && drawBets(), 1000);
+setInterval(() => type === 'bets' && bets && (bets.closesAt || bets.state === 'result') && drawBets(), 1000);
 
 // ---- wheel: the app picks the winner, the overlay animates to it
 function spin(entries: string[], winner: number) {

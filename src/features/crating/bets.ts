@@ -4,6 +4,7 @@
 // it from inflating.
 import { useCRating, change, changeMany, balance, viewer } from './crating';
 import type { OddsInfo, RaceRecord } from './odds';
+import { msg } from './texts';
 
 export type Outcome = { code: string; label: string };
 export type Market = { id: 'finish' | 'crash' | 'incidents'; title: string; outcomes: Outcome[] };
@@ -13,7 +14,7 @@ export type Round = {
   green?: number; // when the race went green (bets stay open closeAfter minutes past it)
   dist?: number[]; // expected finish spread when bets opened, to learn your form from the result
   restored?: boolean; // brought back by undoing its result: only settled by hand
-  early?: number; // early odds (+earlyBonus) until then: the first minutes of qualifying
+  boost?: boolean; // boosted odds (+earlyBonus): from the start of qualifying until your first flying lap
 };
 export type Winner = { login: string; name: string; market: Market['id']; amount: number; payout: number };
 export type Settled = {
@@ -90,6 +91,9 @@ export function lockRound() {
   return r;
 }
 
+/** Picks that can be bet on right now (closed ones left out). */
+export const openPicks = (round: Round) => markets(round.line).flatMap((m) => m.outcomes.map((o) => o.code)).filter((c) => round.odds?.[c]);
+
 /** Why a pick has no odds, for the chat reply. */
 export function closedWhy(round: Round, code: string) {
   const field = round.info?.field ?? 0;
@@ -105,24 +109,24 @@ export function placeBet(login: string, name: string, code: string, amountArg: s
   const { round, config } = st();
   const c = ALIASES[code.toLowerCase()];
   const market = c && marketOf(c);
-  if (!round || round.state !== 'open') return { ok: false, text: round ? 'bets are locked for this race.' : 'no bets are open right now.' };
-  if (!market) return { ok: false, text: `unknown pick "${code}". Finish: ${FINISH.map((o) => o.code).join(' ')} · crash · Incidents: under over` };
-  if (login.toLowerCase() === broadcaster.toLowerCase()) return { ok: false, text: "the driver can't bet on their own race." };
+  if (!round || round.state !== 'open') return { ok: false, text: msg(round ? 'bet_locked' : 'bet_none') };
+  if (!market) return { ok: false, text: msg('bet_unknown', { pick: code, picks: openPicks(round).join(' ') }) };
+  if (login.toLowerCase() === broadcaster.toLowerCase()) return { ok: false, text: msg('bet_driver') };
   const prev = round.bets.find((b) => b.login === login.toLowerCase() && b.market === market);
-  if (prev) return { ok: false, text: `your ${market} bet is final: ${prev.amount} cR on ${prev.outcome} at ×${prev.odds}.` };
+  if (prev) return { ok: false, text: msg('bet_final', { market, amount: prev.amount, pick: prev.outcome, x: prev.odds }) };
   const odds = round.odds?.[c] ?? 0;
   if (!odds) return { ok: false, text: closedWhy(round, c) };
   viewer(login, name);
   const available = balance(login);
   const amount = /^(all|max)$/i.test(amountArg) ? Math.min(available, config.maxBet) : Math.floor(Number(amountArg.replace(/[,_]/g, '')));
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, text: `usage: !${config.cmd.bet} <pick> <amount|all>` };
-  if (amount < config.minBet) return { ok: false, text: `minimum bet is ${config.minBet} cR.` };
-  if (amount > config.maxBet) return { ok: false, text: `maximum bet is ${config.maxBet} cR per pick.` };
-  if (amount > available) return { ok: false, text: `you only have ${available} cR.` };
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, text: msg('bet_usage', { bet: `!${config.cmd.bet}` }) };
+  if (amount < config.minBet) return { ok: false, text: msg('bet_min', { min: config.minBet }) };
+  if (amount > config.maxBet) return { ok: false, text: msg('bet_max', { max: config.maxBet }) };
+  if (amount > available) return { ok: false, text: msg('bet_broke', { balance: available }) };
   change(login, name, -amount, `bet ${amount} on ${c}`);
   const bet: Bet = { login: login.toLowerCase(), name, market, outcome: c, amount, odds };
   useCRating.setState((s) => ({ round: s.round && { ...s.round, bets: [...s.round.bets, bet] } }));
-  return { ok: true, text: `${amount} cR on ${c} at ×${odds} (pays ${Math.floor(amount * odds)}). Bets are final. Balance: ${balance(login)} cR` };
+  return { ok: true, text: msg('bet_ok', { amount, pick: c, x: odds, pays: Math.floor(amount * odds), balance: balance(login) }) };
 }
 
 /** Pays out. A market without a result (undefined) is refunded. */

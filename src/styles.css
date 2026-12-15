@@ -365,3 +365,7 @@ button.link:hover { text-decoration: underline; }
 .cr-log { list-style: none; padding: 0; margin: 6px 0; font-size: 0.857rem; display: flex; flex-direction: column; gap: 3px; }
 .cr-log .plus { color: var(--ev-unban); font-weight: 600; } .cr-log .minus { color: var(--ev-ban); font-weight: 600; }
 .cr-log button { margin-left: 6px; }
+
+.bot-text { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
+.bot-text .bot-preview { background: var(--row-alt); border-radius: 4px; padding: 3px 6px; }
+.bot-text label { display: grid; gap: 2px; }
