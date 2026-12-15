@@ -65,53 +65,66 @@ small { opacity: .7; font-size: .6em; }
 .ov .name { color: #c9b8ff; }
 .ov [style*='background-clip'] { text-shadow: none; } /* 7TV paints: a text shadow would cover the gradient */
 
-/* cRating race bets */
+/* cRating race bets in the WNP1 tracker style: dark rounded card, grey header over a divider,
+   yellow labels over white monospace numbers, green for picks people are on */
+.bets { --y: #f4e959; --p: #d93e78; --g: #6fdc7c; --w: #fafafa; --mute: #b9bac3; --line: rgb(255 255 255 / .12); --label: 'Inter', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace; }
 .bets #root { padding: 12px; font-size: 20px; }
-.bets .bets { background: rgb(14 10 30 / .82); border: 2px solid #8f6cff; border-radius: 14px; padding: 12px 16px; animation: pop .3s ease-out; }
-.bets h3 { margin: 0 0 2px; font-size: 1.15em; }
-.bets h4 { margin: 10px 0 4px; font-size: .7em; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
-.bets .grid, .bets .total { margin: 2px 0; font-size: .75em; opacity: .85; }
-.bets .total { margin-top: 10px; }
-.bets .cd { font-variant-numeric: tabular-nums; color: #fbbf24; }
-.bets .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.bets .pick { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 8px; background: rgb(255 255 255 / .08); }
-.bets .pick i { font-style: normal; font-weight: 800; color: #c9b8ff; font-variant-numeric: tabular-nums; }
-.bets .pick small { grid-column: 1 / -1; font-size: .6em; opacity: .75; }
-.bets .pick.on { background: rgb(143 108 255 / .35); }
-.bets .pick.shut { opacity: .35; }
-.bets .pick.shut i { color: inherit; font-weight: 600; font-size: .75em; }
-.bets .recent { list-style: none; margin: 6px 0 0; padding: 0; font-size: .7em; }
+.bets .bets { position: relative; background: linear-gradient(180deg, #2b2b33, #18181f); color: var(--w); border-radius: 14px; padding: 12px 18px 14px; font-family: var(--label); text-shadow: none; overflow: hidden; animation: pop .3s ease-out; }
+.bets .head { border-bottom: 2px solid var(--line); padding-bottom: 8px; }
+.bets h3 { margin: 0; font-size: .9em; font-weight: 600; color: var(--mute); }
+.bets h4 { margin: 10px 0 4px; font-size: .6em; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); }
+.bets .grid { margin: 3px 0 0; font-size: .7em; color: var(--mute); }
+.bets .cd { font-family: var(--mono); font-weight: 700; color: var(--w); font-variant-numeric: tabular-nums; }
+.bets .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 10px; }
+.bets .pick { display: flex; flex-direction: column; align-items: center; padding: 2px 0; line-height: 1.15; }
+.bets .pick b { font-size: .78em; font-weight: 600; color: var(--y); }
+.bets .pick i { font: normal 700 1.45em var(--mono); color: var(--w); font-variant-numeric: tabular-nums; }
+.bets .pick small { font-size: .55em; color: var(--mute); }
+.bets .pick.on i { color: var(--g); }
+.bets .pick.shut { opacity: .4; }
+.bets .pick.shut i { font-size: .9em; }
+.bets .foot { margin-top: 10px; border-top: 2px solid var(--line); padding-top: 8px; }
+.bets .total { margin: 0; font-size: .72em; color: var(--mute); }
+.bets .total b { color: var(--y); font-weight: 600; }
+.bets .recent { list-style: none; margin: 5px 0 0; padding: 0; font-size: .68em; color: var(--mute); }
+.bets .recent b { color: var(--w); font-weight: 600; }
 .bets .recent li { padding: 1px 0; animation: pop .25s ease-out; }
-.bets .closed { border-color: #6b7280; }
-.bets .result .wins { margin: 4px 0 8px; font-size: 1.1em; color: #fbbf24; }
-.bets .result ol { margin: 0; padding-left: 1.3em; }
-.bets .result li span { color: #4ade80; }
-.bets .muted { opacity: .7; }
-.bets .early { margin: 4px 0; padding: 3px 8px; border-radius: 8px; background: rgb(251 191 36 / .18); color: #fde68a; font-size: .8em; }
+.bets .closed .pick i { color: var(--mute); }
+.bets .closed .pick.on i { color: var(--g); }
+.bets .result .head { border: 0; padding: 0; }
+.bets .result h3 { color: var(--w); font-size: 1em; }
+.bets .result .wins { margin: 3px 0 8px; font-weight: 700; color: var(--y); }
+.bets .result ol { margin: 0; padding: 8px 0 0; list-style: none; border-top: 2px solid var(--line); display: grid; gap: 2px; }
+.bets .result li { display: flex; justify-content: space-between; gap: 16px; font-weight: 600; }
+.bets .result li span { font-family: var(--mono); font-weight: 700; color: var(--g); }
+.bets .muted { color: var(--mute); }
+/* boost: outlined pill, like the tracker's PIT light switched on */
+.bets .early { display: inline-block; margin: 6px 0 0; padding: 1px 10px; border: 2px solid var(--y); border-radius: 8px; color: var(--y); font-size: .66em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 
-/* bets, one row (&layout=wide): header | markets (stacked picks) | total + latest bet. Fits 960×130 */
+/* bets, one row (&layout=wide): header | markets | total + latest bet. Fits 960×130 */
 .bets .s { display: none; }
 .wide .bets .l { display: none; }
 .wide .bets .s { display: inline; }
 .bets.wide #root { padding: 8px; font-size: 16px; }
-.wide .bets { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
-.wide .bets .head { flex: 0 1 190px; min-width: 0; }
-.wide .bets h3 { white-space: nowrap; font-size: 1.05em; }
-.wide .bets .grid { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .7em; }
-.wide .bets .early { white-space: nowrap; margin: 3px 0; padding: 1px 6px; font-size: .72em; }
-.wide .bets .mkt { flex: 0 0 auto; padding-left: 10px; border-left: 1px solid rgb(255 255 255 / .15); }
-.wide .bets h4 { margin: 0 0 3px; font-size: .62em; }
-.wide .bets .picks { display: flex; gap: 4px; }
-.wide .bets .pick { display: flex; flex-direction: column; align-items: center; min-width: 52px; padding: 3px 5px; gap: 0; line-height: 1.15; }
-.wide .bets .pick b { font-size: .75em; }
-.wide .bets .pick i { font-size: .95em; }
-.wide .bets .pick small { font-size: .55em; white-space: nowrap; }
-.wide .bets .foot { flex: 1 1 130px; min-width: 0; padding-left: 10px; border-left: 1px solid rgb(255 255 255 / .15); }
-.wide .bets .total { margin: 0; font-size: .72em; white-space: nowrap; }
+.wide .bets { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+.wide .bets .head { flex: 0 1 180px; min-width: 0; border: 0; padding: 0; }
+.wide .bets h3 { white-space: nowrap; }
+.wide .bets .grid { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wide .bets .early { white-space: nowrap; margin-top: 4px; padding: 0 7px; font-size: .62em; }
+.wide .bets .mkt { flex: 0 0 auto; padding-left: 12px; border-left: 2px solid var(--line); }
+.wide .bets h4 { margin: 0 0 2px; font-size: .55em; }
+.wide .bets .picks { display: flex; gap: 10px; }
+.wide .bets .pick { min-width: 48px; }
+.wide .bets .pick b { font-size: .72em; }
+.wide .bets .pick i { font-size: 1.15em; }
+.wide .bets .pick small { font-size: .52em; white-space: nowrap; }
+.wide .bets .foot { flex: 1 1 130px; min-width: 0; margin: 0; padding: 0 0 0 12px; border-top: 0; border-left: 2px solid var(--line); }
+.wide .bets .total { font-size: .68em; white-space: nowrap; }
 .wide .bets .total .cmd { display: block; }
-.wide .bets .recent { margin-top: 3px; font-size: .62em; }
+.wide .bets .recent { margin-top: 3px; font-size: .6em; }
 .wide .bets .recent li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wide .bets .recent li:nth-child(n + 2) { display: none; }
 .wide .bets.result .head { flex: 0 1 auto; }
-.wide .bets.result ol { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 1px solid rgb(255 255 255 / .15); }
+.wide .bets.result ol { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 0 0 0 14px; border-top: 0; border-left: 2px solid var(--line); }
+.wide .bets.result li { gap: 8px; }
 .wide .bets.result .wins { margin: 2px 0 0; }

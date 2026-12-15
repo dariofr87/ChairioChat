@@ -11,6 +11,13 @@ const type = q.get('type') ?? 'alerts';
 const root = document.getElementById('root')!;
 document.body.className = type;
 if (q.get('layout') === 'wide') document.body.classList.add('wide');
+// bets: the WNP1 tracker's type (Inter labels, monospace numbers), from Google Fonts like the chat fonts
+if (type === 'bets') {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@700&display=swap';
+  document.head.append(link);
+}
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const html = (ps: Part[]) => ps.map((p) => (p.t === 'emote' ? `<img class="emote" src="${esc(p.url!)}" alt="">` : esc(p.v))).join('');
