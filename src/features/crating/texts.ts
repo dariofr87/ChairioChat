@@ -62,7 +62,7 @@ export const TEXTS: Record<string, Text> = {
   bet_help: {
     label: '!bet with nothing after it (how to bet: points to the overlay, where every pick says what it means)', group: 'Replies',
     vars: { bet: '!bet', picks: 'win top5 top10 top20 top30 crash under over', min: '10', max: '500', close: '5' },
-    v: ['{bet} <pick> <cR> · final · picks explained on screen', '{bet} <pick> <cR> · FINAL · picks explained on screen 👀 PowerUpR', '{bet} <pick> <cR> · picks on screen'],
+    v: ['{bet} <pick> <amount> · see overlay', '{bet} <pick> <amount> · see overlay👀 PowerUpR', '{bet} <pick> <amount>'],
   },
   bet_unknown: { label: '!bet with an unknown pick', group: 'Replies', vars: { pick: 'p1', picks: 'win top5 top10 crash under over' }, v: ['picks: {picks}', 'picks: {picks} LUL', '{picks}'] },
   bet_closed: { label: '!bet on a pick not offered this race (field too small, incidents past the line)', group: 'Replies', vars: { pick: 'top20', picks: 'win top5 top10 crash under over' }, v: ['{pick} not on · picks: {picks}', '{pick} not on LUL picks: {picks}', '{pick} off · {picks}'] },
