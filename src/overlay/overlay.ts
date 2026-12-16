@@ -78,24 +78,46 @@ setInterval(() => {
 type Pick = { code: string; label: string; odds: number; cr: number; n: number };
 let bets: any = null;
 const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cR`;
+// Redraw only when something changed, and animate only what's new (the card when it appears, a new bet line):
+// rebuilding everything every second restarted the pop animation and made the overlay flash.
+let shown = '';
+let shownKind = ''; // 'live' (open/closed) or 'result'
+let seenBets = new Set<string>();
+function show(html: string, kind: string) {
+  if (html === shown) return tick();
+  const was = shown && shownKind === kind;
+  shown = html;
+  shownKind = kind;
+  root.innerHTML = html;
+  const card = root.querySelector<HTMLElement>('.bets');
+  if (card && was) card.classList.add('still'); // same card, new numbers: no pop
+  const now = new Set<string>();
+  root.querySelectorAll<HTMLElement>('.recent li').forEach((li) => (now.add(li.dataset.k!), !seenBets.has(li.dataset.k!) && was && li.classList.add('new')));
+  seenBets = now;
+  tick();
+}
+/** The countdown: only its text changes each second. */
+function tick() {
+  const el = root.querySelector<HTMLElement>('.cd');
+  if (el && bets?.closesAt) el.textContent = clock(Math.max(0, bets.closesAt - Date.now()));
+}
 function drawBets() {
   const b = bets;
-  if (!b || b.state === 'none' || (b.state === 'result' && Date.now() > b.until)) return void (root.innerHTML = '');
+  if (!b || b.state === 'none' || (b.state === 'result' && Date.now() > b.until)) return void ((shown = ''), (root.innerHTML = ''));
   if (b.state === 'result') {
-    root.innerHTML = `<div class="bets result"><div class="head"><h3>🏆 ${esc(b.text)}</h3><p class="wins">${esc(b.wins)}</p></div>${
+    show(`<div class="bets result"><div class="head"><h3>🏆 ${esc(b.text)}</h3><p class="wins">${esc(b.wins)}</p></div>${
       b.winners.length ? `<ol>${b.winners.map((w: any) => `<li><b>${esc(w.name)}</b> <span>+${cr(w.profit)}</span></li>`).join('')}</ol>` : '<p class="muted">Nobody called it</p>'
-    }</div>`;
+    }</div>`, 'result');
     return;
   }
-  const left = b.closesAt ? Math.max(0, b.closesAt - Date.now()) : 0;
   // long text for the box, short for the one-row layout (CSS picks)
   const two = (long: string, short: string) => `<span class="l">${long}</span><span class="s">${short}</span>`;
-  const cd = `<span class="cd">${clock(left)}</span>`;
+  const cd = '<span class="cd"></span>'; // filled by tick()
   const status = b.checking ? two('⏳ Checking the result', '⏳ Checking') : b.state === 'closed' ? two('🔒 Bets closed', '🔒 Closed')
     : b.closesAt ? two(`🏁 Bets close in ${cd}`, `🏁 ${cd}`) : two(`🏁 Bets open${b.qualy ? ' · qualifying' : ''}`, '🏁 Bets open');
   const early = b.boost ? `<p class="early">⭐ ${two(`Boosted odds +${b.boost.bonus} until my first flying lap`, `+${b.boost.bonus} boost`)}</p>` : '';
   const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b><i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
-  root.innerHTML = `<div class="bets ${b.state}">
+  show(`<div class="bets ${b.state}">
     <div class="head">
       <h3>${status}</h3>
       ${early}
@@ -104,11 +126,11 @@ function drawBets() {
     ${b.markets.map((m: { title: string; picks: Pick[] }) => `<section class="mkt"><h4>${two(esc(m.title), esc(m.title.replace(/ \(.*\)$/, '').replace('Incidents', 'Inc.')))}</h4><div class="picks">${m.picks.map(pick).join('')}</div></section>`).join('')}
     <div class="foot">
       <p class="total">${two(`${cr(b.total)} from ${b.people} viewer${b.people === 1 ? '' : 's'}`, `${cr(b.total)} · ${b.people} 👤`)}${b.state === 'open' ? `<span class="l"> · </span><b class="cmd">${esc(b.command)} &lt;pick&gt; &lt;cR&gt;</b>` : ''}</p>
-      ${b.recent.length ? `<ul class="recent">${b.recent.map((r: any) => `<li><b>${esc(r.name)}</b> ${cr(r.amount)} on ${esc(r.code)} ×${r.odds}</li>`).join('')}</ul>` : ''}
+      ${b.recent.length ? `<ul class="recent">${b.recent.map((r: any) => `<li data-k="${esc(`${r.name}|${r.code}|${r.amount}`)}"><b>${esc(r.name)}</b> ${cr(r.amount)} on ${esc(r.code)} ×${r.odds}</li>`).join('')}</ul>` : ''}
     </div>
-  </div>`;
+  </div>`, 'live');
 }
-setInterval(() => type === 'bets' && bets && (bets.closesAt || bets.state === 'result') && drawBets(), 1000);
+setInterval(() => type === 'bets' && bets && (bets.state === 'result' ? drawBets() : tick()), 1000);
 
 // ---- wheel: the app picks the winner, the overlay animates to it
 function spin(entries: string[], winner: number) {

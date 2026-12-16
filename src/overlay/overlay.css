@@ -88,7 +88,9 @@ small { opacity: .7; font-size: .6em; }
 .bets .total b { color: var(--y); font-weight: 600; }
 .bets .recent { list-style: none; margin: 5px 0 0; padding: 0; font-size: .68em; color: var(--mute); }
 .bets .recent b { color: var(--w); font-weight: 600; }
-.bets .recent li { padding: 1px 0; animation: pop .25s ease-out; }
+.bets .recent li { padding: 1px 0; }
+.bets .recent li.new { animation: pop .25s ease-out; }
+.bets .bets.still { animation: none; }
 .bets .closed .pick i { color: var(--mute); }
 .bets .closed .pick.on i { color: var(--g); }
 .bets .result .head { border: 0; padding: 0; }
