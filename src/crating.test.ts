@@ -344,7 +344,7 @@ describe('cRating', () => {
     expect(msg('closed', { total: '50 cR' })).toBe('🔒 Closed');
     // short on purpose, and race posts carry no odds (only !odds does)
     for (const [k, t] of Object.entries(TEXTS)) for (const v of t.v) {
-      expect(v.length).toBeLessThanOrEqual(k === 'bet_help' ? 170 : 70);
+      expect(v.length).toBeLessThanOrEqual(70);
       if (k !== 'odds') expect(v).not.toContain('{odds}');
     }
     expect(msg('green', { close: 5 })).toBe('GO 5');
@@ -661,19 +661,13 @@ describe('cRating', () => {
     expect(say('bob', '!cr ann')).toBe(true);
     expect(said().some((t) => /^@bob ann: 100 cR/.test(t))).toBe(true);
     expect(say('ann', '!odds')).toBe(false); // no !odds command any more: left to other bots
-    // !bet alone: the rules (what each pick means, one final bet per group, boost, closing), then what's on now
-    useIracing.setState({ key: '', sessionType: '', qualyAhead: false }); // not in a session: both ways are explained
+    // !bet alone: how to bet and the picks, one tiny message (all picks when no bets are open, else the open ones)
     const n = said().length;
     expect(say('ann', '!bet')).toBe(true);
-    const help = said().slice(n);
-    expect(help).toEqual(['@ann !bet <pick> <cR> · win, top5 (P2-5), top10 (P6-10), top20, top30, crash (meatball/DNF), under/over incidents · 1 per group, final · opens in qualy (+0.5 till my 1st flying lap) or at load-in, closes 5 min after green']);
-    // a race opened when you loaded in (no qualifying) vs one opened in qualifying
-    useCRating.setState({ round: { key: 'x', state: 'locked', opened: 0, line: 4.5, bets: [], odds: {} } as any });
+    expect(said().slice(n)).toEqual(['@ann !bet <pick> <cR> · win top5 top10 top20 top30 crash under over · final']);
+    useCRating.setState({ round: { key: 'x', state: 'open', opened: 0, line: 4.5, bets: [], odds: { win: 3, top5: 2, crash: 9, under: 2, over: 2 } } as any });
     say('ann', '!bet');
-    expect(said().at(-1)).toMatch(/under\/over 4\.5x · 1 per group, final · opens when I load in, closes 5 min/);
-    useCRating.setState((st) => ({ round: { ...st.round!, inQualy: true } }));
-    say('ann', '!bet');
-    expect(said().at(-1)).toMatch(/opens in qualy \(\+0\.5 till my 1st flying lap\), closes/);
+    expect(said().at(-1)).toBe('@ann !bet <pick> <cR> · win top5 crash under over · final');
     // your own chat skips the bot's posts unless showPosts is on (viewers on Twitch still get them)
     useCRating.setState((st) => ({ config: { ...st.config, showPosts: false } }));
     const seenCount = said().length;

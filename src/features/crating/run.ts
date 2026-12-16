@@ -1,7 +1,7 @@
 // cRating in action (your own channel only): watch-time ticks, sub/gift rewards, chat commands, and race rounds
 // driven by iRacing (open when qualifying starts, with boosted odds until your first flying lap, or once loaded in; close 5 min after the green with live odds meanwhile, settle when you take the flag or retire).
 import { useCRating, viewer, change, changeMany, fmt, ranking, rankOf, balance, ignored } from './crating';
-import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, incidentOutcome, winsText, markets, pools, FINISH, type Settled } from './bets';
+import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, incidentOutcome, winsText, markets, pools, openPicks, FINISH, type Settled } from './bets';
 import { price, oddsText, surprise, incidentLine, type Entrant, type RaceRecord } from './odds';
 import { useIracing, type Sim } from '../iracing/iracing';
 import { STATE } from '../iracing/irsdk';
@@ -135,7 +135,7 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
   if (t === c.bet && config.bets) {
     const round = useCRating.getState().round;
     if (!args.length) {
-      reply(betHelp()); // the rules, one short message (odds are on the overlay)
+      reply(betHelp()); // how to bet + the picks, one tiny message (odds and rules are on the overlay)
       return true;
     }
     const r = placeBet(m.login, m.name, args[0], args[1] ?? '', useSession.getState().channel);
@@ -169,17 +169,11 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
 }
 
 const betHelp = () => {
-  const { config } = useCRating.getState();
-  const round = useCRating.getState().round;
-  const boost = config.earlyBonus > 0 ? ` (+${config.earlyBonus} till my 1st flying lap)` : '';
-  // when bets open: this round's way, else what iRacing says about the event you're in, else both
-  const sim = useIracing.getState();
-  const qualy = round ? !!round.inQualy : sim.key ? /qualify/i.test(sim.sessionType) || sim.qualyAhead : undefined;
-  const open = qualy === true ? `opens in qualy${boost}` : qualy === false ? 'opens when I load in' : `opens in qualy${boost} or at load-in`;
-  return msg('bet_help', {
-    bet: `!${config.cmd.bet}`, min: config.minBet, max: config.maxBet, close: config.closeAfter,
-    inc: round?.line ? `under/over ${round.line}x` : 'under/over incidents', open, boost,
-  });
+  const { config, round } = useCRating.getState();
+  // the picks on offer now, else all of them
+  const open = round?.state === 'open' ? openPicks(round) : [];
+  const picks = open.length ? open.join(' ') : markets(round?.line ?? 3.5).flatMap((m) => m.outcomes.map((o) => o.code)).join(' ');
+  return msg('bet_help', { bet: `!${config.cmd.bet}`, picks, min: config.minBet, max: config.maxBet, close: config.closeAfter });
 };
 
 /** Race minutes run 10× faster in the demo race. */
