@@ -95,13 +95,28 @@ export function isEcho(login: string, text: string) {
   return true;
 }
 
-export async function say(text: string, replyTo?: string) {
+// Posts you don't want in your own chat column (cRating bot posts): their copy coming back over IRC is dropped.
+const hidden = new Map<string, number>();
+/** True (once) when this IRC line is a post sent with `hide` (yours or the bot account's, within 15 s). */
+export function isHidden(login: string, text: string) {
+  const t = text.trim();
+  const at = hidden.get(t);
+  if (at === undefined || Date.now() - at > 15_000 || (login !== useSession.getState().auth?.login && login !== botLogin())) return false;
+  hidden.delete(t);
+  return true;
+}
+
+export async function say(text: string, replyTo?: string, opts: { hide?: boolean } = {}) {
   const { auth, roomId, demo } = useSession.getState();
   if (!text.trim()) return;
   markSent(text.slice(0, 500));
+  if (opts.hide) {
+    for (const [t, at] of hidden) if (Date.now() - at > 15_000) hidden.delete(t);
+    hidden.set(text.slice(0, 500).trim(), Date.now());
+  }
   const bot = useBotAccount.getState().account;
   if (text.startsWith('/')) return void run(text); // /commands always run as you (they need your permissions)
-  if (demo) return useChat.getState().add({ kind: 'msg', text, login: bot?.login ?? 'you', name: bot?.login ?? 'you' });
+  if (demo) return void (!opts.hide && useChat.getState().add({ kind: 'msg', text, login: bot?.login ?? 'you', name: bot?.login ?? 'you' }));
   if (bot) return sendAsBot(roomId!, text.slice(0, 500), replyTo).catch((e) => useChat.getState().notice(`Bot could not send: ${e.message}`));
   await helix('/chat/messages', { method: 'POST', body: { broadcaster_id: roomId, sender_id: auth!.userId, message: text.slice(0, 500), reply_parent_message_id: replyTo } }).catch((e) =>
     useChat.getState().notice(`Bot could not send: ${e.message}`),

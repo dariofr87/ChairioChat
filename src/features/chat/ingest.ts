@@ -10,7 +10,7 @@ import { rememberColor } from './colors';
 import { predictionOf } from '../polls/polls';
 import { clearchatEvent } from './modlog';
 import { applyRoom } from '../modes/modes';
-import { handle as botHandle, isEcho } from '../bot/bot';
+import { handle as botHandle, isEcho, isHidden } from '../bot/bot';
 import { handleCRating, seen } from '../crating/run';
 import { botLogin } from '../bot/account';
 import { fire } from '../triggers/triggers';
@@ -25,6 +25,7 @@ export function ingest(m: IrcMsg) {
       const me = text.match(/^\x01ACTION (.*)\x01$/);
       if (me) text = me[1];
       const login = m.prefix.split('!')[0];
+      if (isHidden(login, text)) { isEcho(login, text); break; } // a cRating bot post: not shown in your own chat
       const fromBot = login === botLogin(); // the bot account: never greeted, never answered
       const source = t['source-room-id'] && t['room-id'] && t['source-room-id'] !== t['room-id'] ? t['source-room-id'] : undefined; // shared chat
       countChatter(login, t['display-name'] || login);

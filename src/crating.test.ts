@@ -282,7 +282,7 @@ describe('fixed odds', () => {
 
 describe('cRating', () => {
   beforeEach(() => {
-    useCRating.setState({ config: { ...DEFAULT_CONFIG, start: 100, style: 0 }, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }); // tests count from a 100 start
+    useCRating.setState({ config: { ...DEFAULT_CONFIG, start: 100, style: 0, showPosts: true }, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }); // tests count from a 100 start
     useSession.setState({ demo: true, channel: 'demo' });
     useChat.setState({ messages: [] });
   });
@@ -291,20 +291,20 @@ describe('cRating', () => {
     openRound('r1', 3.5, ODDS);
     expect(placeBet('ann', 'Ann', 'p1', '50', 'demo').ok).toBe(true);
     expect(balance('ann')).toBe(50);
-    expect(placeBet('ann', 'Ann', 'under', '500', 'demo').text).toMatch(/only have 50/);
-    expect(placeBet('ann', 'Ann', 'under', '5', 'demo').text).toMatch(/minimum/);
+    expect(placeBet('ann', 'Ann', 'under', '500', 'demo').text).toBe('you have 50 cR');
+    expect(placeBet('ann', 'Ann', 'under', '5', 'demo').text).toBe('min 10 cR');
     change('ann', 'Ann', 5000, 'test');
-    expect(placeBet('ann', 'Ann', 'crash', '900', 'demo').text).toMatch(/maximum bet is 500/);
-    expect(placeBet('demo', 'demo', 'p1', '50', 'demo').text).toMatch(/driver/);
-    expect(placeBet('ann', 'Ann', 'pole', '50', 'demo').text).toMatch(/unknown pick/);
+    expect(placeBet('ann', 'Ann', 'crash', '900', 'demo').text).toBe('max 500 cR');
+    expect(placeBet('demo', 'demo', 'p1', '50', 'demo').text).toBe("driver can't bet");
+    expect(placeBet('ann', 'Ann', 'pole', '50', 'demo').text).toMatch(/^picks: win/);
   });
 
   it('a bet is final: no second bet in the same market, the other markets are still open', () => {
     openRound('r1', 3.5, ODDS);
-    expect(placeBet('ann', 'Ann', 'win', '50', 'demo').text).toMatch(/at ×6 \(pays 300\)\. Bets are final/);
-    expect(placeBet('ann', 'Ann', 'top5', '20', 'demo').text).toBe('your finish bet is final: 50 cR on win at ×6.');
+    expect(placeBet('ann', 'Ann', 'win', '50', 'demo').text).toBe('✅ 50 on win');
+    expect(placeBet('ann', 'Ann', 'top5', '20', 'demo').text).toBe('already on win');
     expect(placeBet('ann', 'Ann', 'win', '20', 'demo').ok).toBe(false);
-    expect(placeBet('ann', 'Ann', 'dnf', '20', 'demo').text).toMatch(/20 cR on crash at ×10/); // dnf = crash
+    expect(placeBet('ann', 'Ann', 'dnf', '20', 'demo').text).toBe('✅ 20 on crash'); // dnf = crash
     expect(placeBet('ann', 'Ann', 'over', '20', 'demo').ok).toBe(true);
     expect(balance('ann')).toBe(10);
     expect(useCRating.getState().round!.bets.map((b) => b.outcome)).toEqual(['win', 'crash', 'over']);
@@ -337,14 +337,19 @@ describe('cRating', () => {
 
   it('bot messages: one style for all, another style, your own text or off per message', () => {
     for (const t of Object.values(TEXTS)) for (const v of t.v) expect(v.match(/\{(\w+)\}/g)?.every((x) => x.slice(1, -1) in t.vars) ?? true).toBe(true);
-    expect(msg('closed', { total: '50 cR', people: 2 })).toBe('🔒 Bets closed: 50 cR on the line. Good luck!');
+    expect(msg('closed', { total: '50 cR', people: 2 })).toBe('🔒 Bets closed · 50 cR');
     useCRating.setState((s) => ({ config: { ...s.config, style: 1 } }));
-    expect(msg('closed', { total: '50 cR', people: 2 })).toBe('🔒 BETS LOCKED: 50 cR on the line from 2 of you. Pray for me BibleThump');
+    expect(msg('closed', { total: '50 cR', people: 2 })).toBe('🔒 BETS LOCKED · 50 cR BibleThump');
     useCRating.setState((s) => ({ config: { ...s.config, texts: { closed: 2, green: 'GO {close}', voided: '' } } }));
-    expect(msg('closed', { total: '50 cR' })).toBe('🔒 Closed: 50 cR on the line');
+    expect(msg('closed', { total: '50 cR' })).toBe('🔒 Closed');
+    // short on purpose, and race posts carry no odds (only !odds does)
+    for (const [k, t] of Object.entries(TEXTS)) for (const v of t.v) {
+      expect(v.length).toBeLessThanOrEqual(k === 'bet_help' ? 170 : 70);
+      if (k !== 'odds') expect(v).not.toContain('{odds}');
+    }
     expect(msg('green', { close: 5 })).toBe('GO 5');
     expect(msg('voided', { why: 'x' })).toBe('');
-    useCRating.setState((s) => ({ config: { ...s.config, style: 0, texts: {} } }));
+    useCRating.setState((s) => ({ config: { ...s.config, style: 0, texts: {}, showPosts: true } }));
   });
 
   it('first flying lap: the out lap and laps that touch pit road never count', () => {
@@ -382,7 +387,7 @@ describe('cRating', () => {
     expect(v.markets[0].picks.find((p: any) => p.code === 'top30')).toBeUndefined();
     expect(oddsLine()).not.toContain('top30');
     expect(oddsLine()).toContain('top20');
-    expect(placeBet('dan', 'Dan', 'p9', '10', 'demo').text).toBe('unknown pick "p9". Open picks: win top5 top10 top20 crash under over');
+    expect(placeBet('dan', 'Dan', 'p9', '10', 'demo').text).toBe('picks: win top5 top10 top20 crash under over');
     expect(v.markets[1].title).toBe('Crash (meatball or DNF)');
     expect(v.markets[2].title).toBe('Incidents 3.5x');
     expect(v.recent.map((r: any) => r.name)).toEqual(['Cat', 'Bob', 'Ann']);
@@ -405,11 +410,12 @@ describe('cRating', () => {
       expect(r).toMatchObject({ key: 'e:2', state: 'open', info: { qualy: true }, boost: true });
       const plain = price(field(8), [], r.line, { ...DEFAULT_CONFIG, incidentLine: r.line }, undefined, 7).odds;
       for (const k in plain) expect(r.odds[k]).toBeCloseTo(plain[k] ? plain[k] + 0.5 : 0, 5);
-      expect(useChat.getState().messages.some((m: any) => /Boosted odds: \+0.5 on every pick until I finish my first flying lap/.test(m.text))).toBe(true);
+      expect(useChat.getState().messages.some((m: any) => /^🏁 Bets open · ⭐ \+0.5 until my first flying lap · !bet$/.test(m.text))).toBe(true);
       expect(betsView(r, null, { grid: '', closesAt: null, command: '!bet', bonus: 0.5 })).toMatchObject({ qualy: true, boost: { bonus: 0.5 } });
       // a bet placed now keeps the boosted odds
       change('ann', 'Ann', 1000, 'test');
-      expect(placeBet('ann', 'Ann', 'win', '100', 'demo').text).toContain(`at ×${r.odds.win}`);
+      placeBet('ann', 'Ann', 'win', '100', 'demo');
+      expect(useCRating.getState().round!.bets[0].odds).toBe(r.odds.win);
       // time alone doesn't end the boost; the first flying lap does
       useIracing.setState({ sessionTime: 900 } as any);
       expect(useCRating.getState().round!.boost).toBe(true);
@@ -483,7 +489,7 @@ describe('cRating', () => {
       expect(r).toMatchObject({ key: 'h:2', state: 'open', info: { practice: true, start: 6 } });
       expect(r.boost).toBeUndefined();
       expect(r.odds.win).toBe(price(field, [], r.line, { ...DEFAULT_CONFIG, incidentLine: r.line }).odds.win);
-      expect(useChat.getState().messages.some((m: any) => /No qualifying, so the grid goes by iRating/.test(m.text))).toBe(true);
+      expect(useChat.getState().messages.some((m: any) => /^🏁 Bets open · !bet$/.test(m.text))).toBe(true);
     } finally {
       stop();
     }
@@ -651,28 +657,31 @@ describe('cRating', () => {
     const said = () => useChat.getState().messages.map((m) => m.text);
     change('ann', 'ann', 0, 'test');
     expect(say('ann', '!cr')).toBe(true);
-    expect(said().some((t) => /@ann you have 100 cR/.test(t))).toBe(true);
+    expect(said().some((t) => /^@ann 100 cR \(#\d+\)$/.test(t))).toBe(true);
     expect(say('bob', '!cr ann')).toBe(true);
-    expect(said().some((t) => /@bob ann has 100 cR/.test(t))).toBe(true);
+    expect(said().some((t) => /^@bob ann: 100 cR/.test(t))).toBe(true);
     expect(say('ann', '!odds')).toBe(true);
-    expect(said()).toContain('@ann no bets are open right now.');
+    expect(said()).toContain('@ann no bets open');
     // !bet alone: the rules (what each pick means, one final bet per group, boost, closing), then what's on now
     useIracing.setState({ key: '', sessionType: '', qualyAhead: false }); // not in a session: both ways are explained
     const n = said().length;
     expect(say('ann', '!bet')).toBe(true);
     const help = said().slice(n);
-    expect(help).toHaveLength(2);
-    expect(help[0]).toMatch(/top5 = P2-5 · top10 = P6-10 .*crash = meatball or DNF · under\/over the incident line\. One bet per group .*final once placed.*Bets open in qualifying \(\+0\.5 odds until my first flying lap\), or when I load in if there's no qualifying\. They close 5 min after the green/);
+    expect(help).toEqual(['@ann !bet <pick> <cR> · win, top5 (P2-5), top10 (P6-10), top20, top30, crash (meatball/DNF), under/over incidents · 1 per group, final · opens in qualy (+0.5 till my 1st flying lap) or at load-in, closes 5 min after green']);
     // a race opened when you loaded in (no qualifying) vs one opened in qualifying
     useCRating.setState({ round: { key: 'x', state: 'locked', opened: 0, line: 4.5, bets: [], odds: {} } as any });
     say('ann', '!bet');
-    expect(said().at(-2)).toMatch(/under\/over 4\.5x incidents\..*Bets open when I load in\. They close 5 min/);
+    expect(said().at(-1)).toMatch(/under\/over 4\.5x · 1 per group, final · opens when I load in, closes 5 min/);
     useCRating.setState((st) => ({ round: { ...st.round!, inQualy: true } }));
     say('ann', '!bet');
-    expect(said().at(-2)).toMatch(/Bets open in qualifying \(\+0\.5 odds until my first flying lap\)\. They close/);
+    expect(said().at(-1)).toMatch(/opens in qualy \(\+0\.5 till my 1st flying lap\), closes/);
+    // your own chat skips the bot's posts unless showPosts is on (viewers on Twitch still get them)
+    useCRating.setState((st) => ({ config: { ...st.config, showPosts: false } }));
+    const seenCount = said().length;
+    say('ann', '!bet');
+    expect(said()).toHaveLength(seenCount);
+    useCRating.setState((st) => ({ config: { ...st.config, showPosts: true } }));
     useCRating.setState({ round: null });
-    expect(help[0].length).toBeLessThanOrEqual(500 - 26);
-    expect(help[1]).toBe('@ann no bets are open right now.');
     // mod commands are gone: a mod's !cr add is just a balance check
     handleCRating({ login: 'modmarta', name: 'ModMarta', text: '!cr add ann 1000', badges: 'moderator/1' });
     expect(balance('ann')).toBe(100);

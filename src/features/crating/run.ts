@@ -26,8 +26,10 @@ const me = () => useSession.getState().auth?.login ?? useSession.getState().chan
 /** Events-column line + (optionally) a chat message from the bot. */
 function announce(text: string, chat?: string) {
   useChat.getState().add({ kind: 'alert', icon: 'race', text });
-  if (chat) say(chat);
+  if (chat) post(chat);
 }
+/** A cRating bot post: viewers see it in Twitch chat; your own chat column skips it unless `showPosts` is on. */
+const post = (text: string, replyTo?: string) => say(text, replyTo, { hide: !useCRating.getState().config.showPosts });
 
 // ---- earning: chatting/watching ----
 
@@ -108,7 +110,7 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
   const { config, rewards } = useCRating.getState();
   const [first, ...args] = m.text.slice(1).trim().split(/\s+/);
   const t = first?.toLowerCase();
-  const reply = (s: string) => void (s && say(`@${m.name} ${s}`, m.id)); // '' = that message is switched off
+  const reply = (s: string) => void (s && post(`@${m.name} ${s}`, m.id)); // '' = that message is switched off
   const c = config.cmd;
   // !cr [name]: a balance
   if (t === c.balance) {
@@ -125,17 +127,15 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
     if (!m.self && Date.now() - lastTop < TOP_COOLDOWN) return true;
     lastTop = Date.now();
     const top = ranking().slice(0, 5);
-    const text = top.length ? msg('crtop', { top: top.map((v, i) => `${i + 1}. ${v.name} ${fmt(v.cr)}`).join(' · ') }) : msg('crtop_none');
-    if (text) say(text, m.id);
+    const text = top.length ? msg('crtop', { top: top.map((v, i) => `${i + 1}. ${v.name} ${Math.round(v.cr).toLocaleString('en-US')}`).join(' · ') }) : msg('crtop_none');
+    if (text) post(text, m.id);
     return true;
   }
   // race bets off: leave !bet and !odds to other bots
   if (t === c.bet && config.bets) {
     const round = useCRating.getState().round;
     if (!args.length) {
-      // the rules, then what's on right now: the live odds, or why you can't bet
-      reply(betHelp());
-      reply(round?.state === 'open' ? msg('odds', { grid: gridLine(), odds: oddsLine(), bet: `!${config.cmd.bet}` }) : msg(round ? 'bet_locked' : 'bet_none'));
+      reply(betHelp()); // the rules, one short message (odds are on the overlay and !odds)
       return true;
     }
     const r = placeBet(m.login, m.name, args[0], args[1] ?? '', useSession.getState().channel);
@@ -167,7 +167,7 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
     change(m.login, m.name, -r.cost, `redeemed ${r.name}`);
     useChat.getState().add({ kind: 'alert', icon: 'redeem', text: `${m.name} redeemed ${r.name} (${fmt(r.cost)})`, names: [{ name: m.name }], say: message || undefined });
     fire('redeem', { user: m.name, login: m.login, reward: r.name, cost: r.cost, amount: r.cost, message });
-    say(r.reply.trim() ? r.reply.replace(/\$\{user\}|\{user\}/g, m.name).replace(/\$\{message\}/g, message) : `@${m.name} redeemed ${r.name}!`, m.id);
+    post(r.reply.trim() ? r.reply.replace(/\$\{user\}|\{user\}/g, m.name).replace(/\$\{message\}/g, message) : `@${m.name} redeemed ${r.name}!`, m.id);
     return true;
   }
   return false;
@@ -176,14 +176,14 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
 const betHelp = () => {
   const { config } = useCRating.getState();
   const round = useCRating.getState().round;
-  const boost = config.earlyBonus > 0 ? ` (+${config.earlyBonus} odds until my first flying lap)` : '';
+  const boost = config.earlyBonus > 0 ? ` (+${config.earlyBonus} till my 1st flying lap)` : '';
   // when bets open: this round's way, else what iRacing says about the event you're in, else both
   const sim = useIracing.getState();
   const qualy = round ? !!round.inQualy : sim.key ? /qualify/i.test(sim.sessionType) || sim.qualyAhead : undefined;
-  const open = qualy === true ? `in qualifying${boost}` : qualy === false ? 'when I load in' : `in qualifying${boost}, or when I load in if there's no qualifying`;
+  const open = qualy === true ? `opens in qualy${boost}` : qualy === false ? 'opens when I load in' : `opens in qualy${boost} or at load-in`;
   return msg('bet_help', {
     bet: `!${config.cmd.bet}`, oddscmd: `!${config.cmd.odds}`, odds: oddsLine(), min: config.minBet, max: config.maxBet, close: config.closeAfter,
-    inc: round?.line ? `under/over ${round.line}x incidents` : 'under/over the incident line', open, boost,
+    inc: round?.line ? `under/over ${round.line}x` : 'under/over incidents', open, boost,
   });
 };
 

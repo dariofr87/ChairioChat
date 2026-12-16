@@ -291,6 +291,7 @@ function Settings() {
         <label className="switch-row"><input type="checkbox" checked={config.iracing} onChange={(e) => setConfig({ iracing: e.target.checked })} /> Read iRacing (same PC)</label>
         <label className="switch-row"><input type="checkbox" checked={config.autoRounds} onChange={(e) => setConfig({ autoRounds: e.target.checked })} /> Open when qualifying starts (no qualifying: as soon as you've loaded in), close after the green, settle at the flag</label>
         <label className="switch-row"><input type="checkbox" checked={config.confirmBets} onChange={(e) => setConfig({ confirmBets: e.target.checked })} /> Reply to every bet in chat</label>
+        <label className="switch-row"><input type="checkbox" checked={config.showPosts} onChange={(e) => setConfig({ showPosts: e.target.checked })} /> Show the bot's cRating posts in my chat too (viewers always see them)</label>
         <label>Never earn (bots, comma separated)<input value={config.ignore} onChange={(e) => setConfig({ ignore: e.target.value })} /></label>
         <small className="muted">Commands (without !)</small>
         <div className="bot-row">

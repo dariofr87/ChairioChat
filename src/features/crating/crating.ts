@@ -30,6 +30,7 @@ export type Config = {
   autoRounds: boolean; // open when qualifying starts (else at gridding), close closeAfter min after the green, settle at the flag
   iracing: boolean;
   confirmBets: boolean;
+  showPosts: boolean; // show the cRating bot's own posts in your chat column (viewers always see them)
   bets: boolean; // race bets on: off = no rounds open and !bet/!odds are left to other bots
   ignore: string; // bots that never earn
   cmd: { balance: string; top: string; bet: string; odds: string; rewards: string; redeem: string };
@@ -39,7 +40,7 @@ export type Config = {
 
 export const DEFAULT_CONFIG: Config = {
   enabled: true, start: 200, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 500, gift: 250, giftee: 250,
-  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, incidentLine: 3.5, bets: true, redeemOn: false, autoRounds: true, iracing: true, confirmBets: true,
+  minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, incidentLine: 3.5, bets: true, redeemOn: false, autoRounds: true, iracing: true, confirmBets: true, showPosts: false,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
   cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
   style: 1, // Hype
