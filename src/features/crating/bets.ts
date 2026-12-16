@@ -96,16 +96,6 @@ export function lockRound() {
 /** Picks that can be bet on right now (closed ones left out). */
 export const openPicks = (round: Round) => markets(round.line).flatMap((m) => m.outcomes.map((o) => o.code)).filter((c) => round.odds?.[c]);
 
-/** Why a pick has no odds, for the chat reply. */
-export function closedWhy(round: Round, code: string) {
-  const field = round.info?.field ?? 0;
-  const top = /^top(\d+)$/.exec(code);
-  if (top && field && field < Number(top[1])) return `${code} needs at least ${top[1]} cars in the class; this race has ${field}.`;
-  const inc = round.info?.incidents ?? 0;
-  if ((code === 'under' || code === 'over') && inc > round.line) return `incidents are already at ${inc}x, over the ${round.line}x line.`;
-  return `${code} isn't offered for this race.`;
-}
-
 /** Places a viewer's bet: one per market, final once placed. Returns an error message, or the confirmation. */
 export function placeBet(login: string, name: string, code: string, amountArg: string, broadcaster: string): { ok: boolean; text: string } {
   const { round, config } = st();
@@ -117,7 +107,7 @@ export function placeBet(login: string, name: string, code: string, amountArg: s
   const prev = round.bets.find((b) => b.login === login.toLowerCase() && b.market === market);
   if (prev) return { ok: false, text: msg('bet_final', { market, amount: prev.amount, pick: prev.outcome, x: prev.odds }) };
   const odds = round.odds?.[c] ?? 0;
-  if (!odds) return { ok: false, text: closedWhy(round, c) };
+  if (!odds) return { ok: false, text: msg('bet_closed', { pick: c, picks: openPicks(round).join(' ') }) }; // field too small, incidents past the line…
   viewer(login, name);
   const available = balance(login);
   const amount = /^(all|max)$/i.test(amountArg) ? Math.min(available, config.maxBet) : Math.floor(Number(amountArg.replace(/[,_]/g, '')));

@@ -131,20 +131,15 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
     if (text) post(text, m.id);
     return true;
   }
-  // race bets off: leave !bet and !odds to other bots
+  // race bets off: leave !bet to other bots
   if (t === c.bet && config.bets) {
     const round = useCRating.getState().round;
     if (!args.length) {
-      reply(betHelp()); // the rules, one short message (odds are on the overlay and !odds)
+      reply(betHelp()); // the rules, one short message (odds are on the overlay)
       return true;
     }
     const r = placeBet(m.login, m.name, args[0], args[1] ?? '', useSession.getState().channel);
     if (!r.ok || config.confirmBets) reply(r.text);
-    return true;
-  }
-  if (t === c.odds && config.bets) {
-    const round = useCRating.getState().round;
-    reply(round?.state === 'open' ? msg('odds', { grid: gridLine(), odds: oddsLine(), bet: `!${config.cmd.bet}` }) : msg(round ? 'bet_locked' : 'bet_none'));
     return true;
   }
   // rewards off: !rewards and !redeem are left to other bots
@@ -182,7 +177,7 @@ const betHelp = () => {
   const qualy = round ? !!round.inQualy : sim.key ? /qualify/i.test(sim.sessionType) || sim.qualyAhead : undefined;
   const open = qualy === true ? `opens in qualy${boost}` : qualy === false ? 'opens when I load in' : `opens in qualy${boost} or at load-in`;
   return msg('bet_help', {
-    bet: `!${config.cmd.bet}`, oddscmd: `!${config.cmd.odds}`, odds: oddsLine(), min: config.minBet, max: config.maxBet, close: config.closeAfter,
+    bet: `!${config.cmd.bet}`, min: config.minBet, max: config.maxBet, close: config.closeAfter,
     inc: round?.line ? `under/over ${round.line}x` : 'under/over incidents', open, boost,
   });
 };

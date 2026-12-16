@@ -31,9 +31,9 @@ export type Config = {
   iracing: boolean;
   confirmBets: boolean;
   showPosts: boolean; // show the cRating bot's own posts in your chat column (viewers always see them)
-  bets: boolean; // race bets on: off = no rounds open and !bet/!odds are left to other bots
+  bets: boolean; // race bets on: off = no rounds open and !bet is left to other bots
   ignore: string; // bots that never earn
-  cmd: { balance: string; top: string; bet: string; odds: string; rewards: string; redeem: string };
+  cmd: { balance: string; top: string; bet: string; rewards: string; redeem: string };
   style: number; // bot message style (texts.ts STYLES)
   texts: Record<string, number | string>; // per message: another style (number) or your own text ('' = off)
 };
@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG: Config = {
   enabled: true, start: 200, watchEvery: 5, watchAmount: 5, chatBonus: 5, sub: 500, gift: 250, giftee: 250,
   minBet: 10, maxBet: 500, margin: 10, maxOdds: 10, closeAfter: 5, lateCut: 40, earlyBonus: 0.5, incidentLine: 3.5, bets: true, redeemOn: false, autoRounds: true, iracing: true, confirmBets: true, showPosts: false,
   ignore: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot, soundalerts, sery_bot, kofistreambot',
-  cmd: { balance: 'cr', top: 'crtop', bet: 'bet', odds: 'odds', rewards: 'rewards', redeem: 'redeem' },
+  cmd: { balance: 'cr', top: 'crtop', bet: 'bet', rewards: 'rewards', redeem: 'redeem' },
   style: 1, // Hype
   texts: {},
 };
@@ -68,12 +68,15 @@ export const useCRating = create<State>()(
       setItem: (k, v) => void (!useSession.getState().demo && globalThis.localStorage?.setItem(k, v)),
       removeItem: (k) => globalThis.localStorage?.removeItem(k),
     })),
-    merge: (saved: any, cur) => ({ ...cur, ...saved, races: saved?.races ?? [], config: { ...DEFAULT_CONFIG, ...saved?.config, cmd: { ...DEFAULT_CONFIG.cmd, ...saved?.config?.cmd } } }),
+    merge: (saved: any, cur) => ({ ...cur, ...saved, races: saved?.races ?? [], config: { ...DEFAULT_CONFIG, ...saved?.config, cmd: cmdOf(saved?.config?.cmd) } }),
   }),
 );
 
 useSession.subscribe((s, p) => void (p.demo && !s.demo && useCRating.persist.rehydrate()));
 
+/** Saved command names over the defaults; commands that no longer exist (like the old !odds) are dropped. */
+const cmdOf = (saved?: Record<string, string>) =>
+  Object.fromEntries(Object.entries(DEFAULT_CONFIG.cmd).map(([k, v]) => [k, saved?.[k] || v])) as Config['cmd'];
 export const fmt = (n: number) => `${Math.round(n).toLocaleString('en-US')} cR`;
 export const LOG_MAX = 500;
 
@@ -145,5 +148,5 @@ export const exportData = () => {
 export function importData(json: string) {
   const d = JSON.parse(json);
   if (!d || typeof d.viewers !== 'object') throw new Error('That is not a cRating backup.');
-  useCRating.setState({ config: { ...DEFAULT_CONFIG, ...d.config, cmd: { ...DEFAULT_CONFIG.cmd, ...d.config?.cmd } }, viewers: d.viewers, rewards: d.rewards ?? [], log: d.log ?? [], races: d.races ?? [] });
+  useCRating.setState({ config: { ...DEFAULT_CONFIG, ...d.config, cmd: cmdOf(d.config?.cmd) }, viewers: d.viewers, rewards: d.rewards ?? [], log: d.log ?? [], races: d.races ?? [] });
 }

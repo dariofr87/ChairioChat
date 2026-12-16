@@ -4,7 +4,7 @@ import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/
 import { classField, useIracing } from './features/iracing/iracing';
 import { betsView } from './features/crating/betsOverlay';
 import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
-import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, winsText, incidentOutcome, type Bet } from './features/crating/bets';
+import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, winsText, incidentOutcome, openPicks, type Bet } from './features/crating/bets';
 import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
 import { handleCRating, startCRating, giftReceived, oddsLine } from './features/crating/run';
 import { msg, TEXTS } from './features/crating/texts';
@@ -327,12 +327,12 @@ describe('cRating', () => {
     voidRound('test');
     expect(balance('ann')).toBe(300);
     openRound('r3', 3.5, ODDS);
-    expect(placeBet('ann', 'Ann', 'top30', '50', 'demo').text).toMatch(/isn't offered/);
+    expect(placeBet('ann', 'Ann', 'top30', '50', 'demo').text).toMatch(/^top30 not on/);
     voidRound('test');
     openRound('r4', 3.5, ODDS, { start: 3, field: 16, sof: 1500, ir: 1500, dnf: 0.08, over: 1, form: 0, incidents: 4 });
-    expect(placeBet('ann', 'Ann', 'top30', '50', 'demo').text).toBe('top30 needs at least 30 cars in the class; this race has 16.');
+    expect(placeBet('ann', 'Ann', 'top30', '50', 'demo').text).toBe('top30 not on · picks: ' + openPicks(useCRating.getState().round!).join(' '));
     useCRating.setState((s) => ({ round: s.round && { ...s.round, odds: { ...s.round.odds, under: 0 } } }));
-    expect(placeBet('ann', 'Ann', 'under', '50', 'demo').text).toBe('incidents are already at 4x, over the 3.5x line.');
+    expect(placeBet('ann', 'Ann', 'under', '50', 'demo').text).toMatch(/^under not on · picks: .*over/);
   });
 
   it('bot messages: one style for all, another style, your own text or off per message', () => {
@@ -660,8 +660,7 @@ describe('cRating', () => {
     expect(said().some((t) => /^@ann 100 cR \(#\d+\)$/.test(t))).toBe(true);
     expect(say('bob', '!cr ann')).toBe(true);
     expect(said().some((t) => /^@bob ann: 100 cR/.test(t))).toBe(true);
-    expect(say('ann', '!odds')).toBe(true);
-    expect(said()).toContain('@ann no bets open');
+    expect(say('ann', '!odds')).toBe(false); // no !odds command any more: left to other bots
     // !bet alone: the rules (what each pick means, one final bet per group, boost, closing), then what's on now
     useIracing.setState({ key: '', sessionType: '', qualyAhead: false }); // not in a session: both ways are explained
     const n = said().length;

@@ -74,7 +74,7 @@ function RaceBets() {
             setConfig({ bets: on });
           }}
         />{' '}
-        Race bets on (off: no bets open, and !{config.cmd.bet} / !{config.cmd.odds} are left to other bots)
+        Race bets on (off: no bets open, and !{config.cmd.bet} is left to other bots)
       </label>
       {config.bets && <SimStatus />}
       {!config.bets && !round ? null : !round ? (
