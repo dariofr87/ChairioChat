@@ -125,7 +125,7 @@ function drawBets() {
     </div>
     ${b.markets.map((m: { title: string; picks: Pick[] }) => `<section class="mkt"><h4>${two(esc(m.title), esc(m.title.replace(/ \(.*\)$/, '').replace('Incidents', 'Inc.')))}</h4><div class="picks">${m.picks.map(pick).join('')}</div></section>`).join('')}
     <div class="foot">
-      <p class="total">${two(`${cr(b.total)} from ${b.people} viewer${b.people === 1 ? '' : 's'}`, `${cr(b.total)} · ${b.people} 👤`)}${b.state === 'open' ? `<span class="l"> · </span><b class="cmd">${esc(b.command)} &lt;pick&gt; &lt;cR&gt;</b>` : ''}</p>
+      <p class="total">${two(`${cr(b.total)} from ${b.people} viewer${b.people === 1 ? '' : 's'}`, `${cr(b.total)} · ${b.people} 👤`)}${b.state === 'open' ? `<span class="l"> · </span><b class="cmd">${esc(b.command)} &lt;pick&gt; &lt;amount&gt;</b>` : ''}</p>
       ${b.recent.length ? `<ul class="recent">${b.recent.map((r: any) => `<li data-k="${esc(`${r.name}|${r.code}|${r.amount}`)}"><b>${esc(r.name)}</b> ${cr(r.amount)} on ${esc(r.code)} ×${r.odds}</li>`).join('')}</ul>` : ''}
     </div>
   </div>`, 'live');

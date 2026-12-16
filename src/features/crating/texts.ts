@@ -71,7 +71,7 @@ export const TEXTS: Record<string, Text> = {
   bet_min: { label: 'Bet below the minimum', group: 'Replies', vars: { min: '10' }, v: ['min {min} cR', 'min {min} cR Kappa', 'min {min}'] },
   bet_max: { label: 'Bet above the maximum', group: 'Replies', vars: { max: '500' }, v: ['max {max} cR', 'max {max} cR LUL', 'max {max}'] },
   bet_broke: { label: 'Not enough cR', group: 'Replies', vars: { balance: '40' }, v: ['you have {balance} cR', 'you have {balance} cR BibleThump', '{balance} cR'] },
-  bet_usage: { label: '!bet without an amount', group: 'Replies', vars: { bet: '!bet' }, v: ['{bet} <pick> <cR>', '{bet} <pick> <cR> SeemsGood', '{bet} <pick> <cR>'] },
+  bet_usage: { label: '!bet without an amount', group: 'Replies', vars: { bet: '!bet' }, v: ['{bet} <pick> <amount>', '{bet} <pick> <amount> SeemsGood', '{bet} <pick> <amount>'] },
   bet_driver: { label: 'You trying to bet', group: 'Replies', vars: {}, v: ["driver can't bet", 'nice try Kappa', 'no'] },
   cr: { label: '!cr', group: 'Replies', vars: { cr: '1,240 cR', rank: '4', count: '57' }, v: ['{cr} (#{rank})', '{cr}, #{rank} SeemsGood', '{cr}'] },
   cr_other: { label: '!cr <name>', group: 'Replies', vars: { name: 'pixel_wren', cr: '1,320 cR', rank: '2', count: '57' }, v: ['{name}: {cr} (#{rank})', '{name}: {cr}, #{rank}', '{name}: {cr}'] },
