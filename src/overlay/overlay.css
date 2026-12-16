@@ -78,6 +78,7 @@ small { opacity: .7; font-size: .6em; }
 .bets .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 10px; }
 .bets .pick { display: flex; flex-direction: column; align-items: center; padding: 2px 0; line-height: 1.15; }
 .bets .pick b { font-size: .78em; font-weight: 600; color: var(--y); }
+.bets .pick em { font: normal 500 .58em var(--mono); color: var(--w); opacity: .75; white-space: nowrap; }
 .bets .pick i { font: normal 700 1.45em var(--mono); color: var(--w); font-variant-numeric: tabular-nums; }
 .bets .pick small { font-size: .55em; color: var(--mute); }
 .bets .pick.on i { color: var(--g); }
@@ -118,6 +119,7 @@ small { opacity: .7; font-size: .6em; }
 .wide .bets .picks { display: flex; gap: 10px; }
 .wide .bets .pick { min-width: 48px; }
 .wide .bets .pick b { font-size: .72em; }
+.wide .bets .pick em { font-size: .5em; }
 .wide .bets .pick i { font-size: 1.15em; }
 .wide .bets .pick small { font-size: .52em; white-space: nowrap; }
 .wide .bets .foot { flex: 1 1 130px; min-width: 0; margin: 0; padding: 0 0 0 12px; border-top: 0; border-left: 2px solid var(--line); }

@@ -2,6 +2,10 @@
 // bets, then the result for a minute. Pure: run.ts sends it (retained) whenever the round changes.
 import { markets, pools, winsText, type Round, type Settled } from './bets';
 
+/** What a pick means, short enough to sit under it on the overlay (chat's !bet points viewers here). */
+export const hintOf = (code: string, line: number) =>
+  ({ win: 'P1', top5: 'P2–5', top10: 'P6–10', top20: 'P11–20', top30: 'P21–30', crash: 'flag/DNF', under: `≤${Math.floor(line)}x`, over: `≥${Math.ceil(line)}x` })[code] ?? '';
+
 export type BetsView =
   | { state: 'none' }
   | {
@@ -12,7 +16,7 @@ export type BetsView =
       boost: { bonus: number } | null; // boosted odds: qualifying until your first flying lap
       qualy: boolean;
       checking: boolean; // bets closed, result waiting to be checked
-      markets: { title: string; picks: { code: string; label: string; odds: number; cr: number; n: number }[] }[];
+      markets: { title: string; picks: { code: string; label: string; hint: string; odds: number; cr: number; n: number }[] }[];
       total: number;
       people: number;
       recent: { name: string; code: string; amount: number; odds: number }[];
@@ -38,7 +42,7 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
         .map((m) => ({
           title: m.id === 'finish' ? 'Finish' : m.id === 'crash' ? 'Crash (meatball or DNF)' : `Incidents ${round.line}x`,
           // closed picks only show while bets are already on them (after closing they just wait for the result)
-          picks: m.outcomes.filter((o) => round.odds?.[o.code] || p[o.code]?.cr).map((o) => ({ code: o.code, label: o.label, odds: round.odds?.[o.code] ?? 0, cr: p[o.code]?.cr ?? 0, n: p[o.code]?.n ?? 0 })),
+          picks: m.outcomes.filter((o) => round.odds?.[o.code] || p[o.code]?.cr).map((o) => ({ code: o.code, label: o.label, hint: hintOf(o.code, round.line), odds: round.odds?.[o.code] ?? 0, cr: p[o.code]?.cr ?? 0, n: p[o.code]?.n ?? 0 })),
         }))
         .filter((m) => m.picks.length),
       total: round.bets.reduce((a, b) => a + b.amount, 0),

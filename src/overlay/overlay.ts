@@ -75,7 +75,7 @@ setInterval(() => {
 }, 250);
 
 // ---- bets (cRating race bets): odds + cR per pick, countdown after the green, latest bets, then the result
-type Pick = { code: string; label: string; odds: number; cr: number; n: number };
+type Pick = { code: string; label: string; hint?: string; odds: number; cr: number; n: number };
 let bets: any = null;
 const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cR`;
 // Redraw only when something changed, and animate only what's new (the card when it appears, a new bet line):
@@ -98,8 +98,8 @@ function show(html: string, kind: string) {
 }
 /** The countdown: only its text changes each second. */
 function tick() {
-  const el = root.querySelector<HTMLElement>('.cd');
-  if (el && bets?.closesAt) el.textContent = clock(Math.max(0, bets.closesAt - Date.now()));
+  // every copy: the long (box) and short (one-row) status each have one, and only one of them is visible
+  if (bets?.closesAt) root.querySelectorAll<HTMLElement>('.cd').forEach((el) => (el.textContent = clock(Math.max(0, bets.closesAt - Date.now()))));
 }
 function drawBets() {
   const b = bets;
@@ -116,7 +116,7 @@ function drawBets() {
   const status = b.checking ? two('⏳ Checking the result', '⏳ Checking') : b.state === 'closed' ? two('🔒 Bets closed', '🔒 Closed')
     : b.closesAt ? two(`🏁 Bets close in ${cd}`, `🏁 ${cd}`) : two(`🏁 Bets open${b.qualy ? ' · qualifying' : ''}`, '🏁 Bets open');
   const early = b.boost ? `<p class="early">⭐ ${two(`Boosted odds +${b.boost.bonus} until my first flying lap`, `+${b.boost.bonus} boost`)}</p>` : '';
-  const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b><i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
+  const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b>${p.hint ? `<em>${esc(p.hint)}</em>` : ''}<i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
   show(`<div class="bets ${b.state}">
     <div class="head">
       <h3>${status}</h3>

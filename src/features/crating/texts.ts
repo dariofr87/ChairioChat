@@ -60,9 +60,9 @@ export const TEXTS: Record<string, Text> = {
   },
   bet_final: { label: '!bet again in the same market', group: 'Replies', vars: { market: 'finish', amount: '100', pick: 'top5', x: '3.1' }, v: ['already on {pick}', 'already on {pick} Kappa', 'already in'] },
   bet_help: {
-    label: '!bet with nothing after it (how to bet)', group: 'Replies',
+    label: '!bet with nothing after it (how to bet: points to the overlay, where every pick says what it means)', group: 'Replies',
     vars: { bet: '!bet', picks: 'win top5 top10 top20 top30 crash under over', min: '10', max: '500', close: '5' },
-    v: ['{bet} <pick> <cR> · {picks} · final', '{bet} <pick> <cR> · {picks} · FINAL PowerUpR', '{bet} <pick> <cR> · {picks}'],
+    v: ['{bet} <pick> <cR> · final · picks explained on screen', '{bet} <pick> <cR> · FINAL · picks explained on screen 👀 PowerUpR', '{bet} <pick> <cR> · picks on screen'],
   },
   bet_unknown: { label: '!bet with an unknown pick', group: 'Replies', vars: { pick: 'p1', picks: 'win top5 top10 crash under over' }, v: ['picks: {picks}', 'picks: {picks} LUL', '{picks}'] },
   bet_closed: { label: '!bet on a pick not offered this race (field too small, incidents past the line)', group: 'Replies', vars: { pick: 'top20', picks: 'win top5 top10 crash under over' }, v: ['{pick} not on · picks: {picks}', '{pick} not on LUL picks: {picks}', '{pick} off · {picks}'] },

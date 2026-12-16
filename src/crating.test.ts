@@ -664,10 +664,9 @@ describe('cRating', () => {
     // !bet alone: how to bet and the picks, one tiny message (all picks when no bets are open, else the open ones)
     const n = said().length;
     expect(say('ann', '!bet')).toBe(true);
-    expect(said().slice(n)).toEqual(['@ann !bet <pick> <cR> · win top5 top10 top20 top30 crash under over · final']);
+    expect(said().slice(n)).toEqual(['@ann !bet <pick> <cR> · final · picks explained on screen']);
     useCRating.setState({ round: { key: 'x', state: 'open', opened: 0, line: 4.5, bets: [], odds: { win: 3, top5: 2, crash: 9, under: 2, over: 2 } } as any });
-    say('ann', '!bet');
-    expect(said().at(-1)).toBe('@ann !bet <pick> <cR> · win top5 crash under over · final');
+    expect((betsView(useCRating.getState().round, null, { grid: '', closesAt: null, command: '!bet' }) as any).markets.flatMap((m: any) => m.picks.map((p: any) => `${p.code} ${p.hint}`))).toEqual(['win P1', 'top5 P2–5', 'crash flag/DNF', 'under ≤4x', 'over ≥5x']);
     // your own chat skips the bot's posts unless showPosts is on (viewers on Twitch still get them)
     useCRating.setState((st) => ({ config: { ...st.config, showPosts: false } }));
     const seenCount = said().length;
