@@ -104,10 +104,10 @@ export const TEXTS: Record<string, Text> = {
   },
   bet_help: {
     label: '!bet with nothing after it (the rules; the live odds follow in a second message while bets are open)', group: 'Replies',
-    vars: { bet: '!bet', oddscmd: '!odds', min: '10', max: '500', inc: 'under/over 3.5x incidents', open: "in qualifying (+0.5 odds until my first flying lap), or when I load in if there's none", boost: ' (+0.5 odds until my first flying lap)', close: '5', odds: ODDS },
+    vars: { bet: '!bet', oddscmd: '!odds', min: '10', max: '500', inc: 'under/over 3.5x incidents', open: "in qualifying (+0.5 odds until my first flying lap), or when I load in if there's no qualifying", boost: ' (+0.5 odds until my first flying lap)', close: '5', odds: ODDS },
     v: [
-      'how to bet: {bet} <pick> <cR|all> ({min}-{max} cR). Picks: win · top5 = P2-5 · top10 = P6-10 · top20 = P11-20 · top30 = P21-30 (big fields) · crash = meatball or DNF · {inc}. One bet per group (finish, crash, incidents), final once placed, odds locked when you bet. Bets open {open} and close {close} min after the green; odds drop the longer you wait. {oddscmd} for live odds.',
-      'HOW TO BET PowerUpL {bet} <pick> <cR|all> ({min}-{max} cR) PowerUpR win · top5 = P2-5 · top10 = P6-10 · top20 = P11-20 · top30 = P21-30 (big fields) · crash = meatball or DNF NotLikeThis · {inc}. One bet per group, FINAL once placed, odds locked when you bet. Bets open {open} and close {close} min after the green, odds drop the longer you wait Kreygasm {oddscmd} for live odds',
+      'how to bet: {bet} <pick> <cR|all> ({min}-{max} cR). Picks: win · top5 = P2-5 · top10 = P6-10 · top20 = P11-20 · top30 = P21-30 · crash = meatball or DNF · {inc}. One bet per group (finish, crash, incidents), final once placed, odds locked when you bet. Bets open {open}. They close {close} min after the green and odds drop the longer you wait. {oddscmd} for live odds.',
+      'HOW TO BET PowerUpL {bet} <pick> <cR|all> ({min}-{max} cR) PowerUpR win · top5 = P2-5 · top10 = P6-10 · top20 = P11-20 · top30 = P21-30 · crash = meatball or DNF NotLikeThis · {inc}. One bet per group, FINAL once placed, odds locked when you bet. Bets open {open}. They close {close} min after the green and odds drop the longer you wait Kreygasm {oddscmd} for live odds',
       '{bet} <pick> <cR|all> ({min}-{max}) · win, top5 P2-5, top10 P6-10, top20 P11-20, top30 P21-30, crash = meatball/DNF, {inc} · one per group, final · open {open}, close {close} min after green · {oddscmd}',
     ],
   },

@@ -159,11 +159,11 @@ describe('fixed odds', () => {
     expect(last.odds.win).toBe(10); // capped
     expect(last.odds.top20).toBeLessThan(pole.odds.top20);
   });
-  it('starting last in a weak field still makes a good finish likely', () => {
+  it('starting last in a weak field still makes a good finish more likely', () => {
     const strong = price(field(20, 2500, 20, 1500), [], 3.5, cfg);
     const equal = price(field(20, 1500, 20, 1500), [], 3.5, cfg);
-    expect(strong.chance.top20).toBeLessThan(0.3);
-    expect(strong.chance.win + strong.chance.top5).toBeGreaterThan(0.3);
+    expect(strong.chance.top20).toBeLessThan(equal.chance.top20);
+    expect(strong.chance.win + strong.chance.top5).toBeGreaterThan(1.5 * (equal.chance.win + equal.chance.top5));
     expect(strong.odds.top5).toBeLessThan(equal.odds.top5);
     expect(strong.info).toMatchObject({ start: 20, field: 20, ir: 2500 });
     expect(Math.abs(strong.info.sof - 1541)).toBeLessThan(5);
@@ -172,7 +172,12 @@ describe('fixed odds', () => {
     const p = price(field(20, 2000, 5, 1500), [], 3.5, cfg);
     for (const [k, o] of Object.entries(p.odds)) if (o > 1.05 && o < 10) expect(o * p.chance[k]).toBeLessThanOrEqual(0.9001);
     const sure = price(field(2, 5000, 1, 500), [], 3.5, cfg);
-    expect(sure.odds.win).toBe(1.05);
+    expect(sure.odds.win).toBeGreaterThanOrEqual(1.05);
+    expect(sure.odds.win).toBeLessThan(1.2);
+    // iRacing's iRating scale plus bad races: 2k above a 3.5k field on pole is a good bet, not a sure one
+    const fast = price(Array.from({ length: 20 }, (_, i) => ({ ir: i ? 3500 : 5500, start: i + 1, ...(!i && { me: true }) })), [], 3.5, cfg);
+    expect(fast.chance.win).toBeLessThan(0.5);
+    expect(fast.odds.win).toBeGreaterThan(1.8);
     const hopeless = price(field(20, 500, 20, 4000), [], 3.5, cfg);
     expect(hopeless.odds.win).toBe(10);
     // the case from a real race: P5 in a ~2.5k field, you a bit slower than them
@@ -240,8 +245,8 @@ describe('fixed odds', () => {
     expect(p.info.form).toBeGreaterThan(0.5);
     expect(p.chance.win + p.chance.top5).toBeGreaterThan(2 * (base.chance.win + base.chance.top5));
     // in a series: those races first, your overall form fills in while there are few
-    const bad = surprise(base.dist, 18)!;
-    const tough = [...good, ...Array.from({ length: 8 }, (_, i) => ({ at: i, pos: 18, field: 20, start: 10, inc: 2, dnf: false, z: bad, series: 7 }))];
+    const bad = surprise(base.dist, 14)!;
+    const tough = [...good, ...Array.from({ length: 8 }, (_, i) => ({ at: i, pos: 14, field: 20, start: 10, inc: 2, dnf: false, z: bad, series: 7 }))];
     expect(formOf(tough, 7)).toBeLessThan(0);
     expect(formOf(tough, 7)).toBeGreaterThan(formOf(tough.slice(-8), 7)); // the good overall form softens it
     expect(formOf(tough)).toBeGreaterThan(formOf(tough, 7));
@@ -657,14 +662,14 @@ describe('cRating', () => {
     expect(say('ann', '!bet')).toBe(true);
     const help = said().slice(n);
     expect(help).toHaveLength(2);
-    expect(help[0]).toMatch(/top5 = P2-5 · top10 = P6-10 .*crash = meatball or DNF · under\/over the incident line\. One bet per group .*final once placed.*Bets open in qualifying \(\+0\.5 odds until my first flying lap\), or when I load in if there's none and close 5 min after the green/);
+    expect(help[0]).toMatch(/top5 = P2-5 · top10 = P6-10 .*crash = meatball or DNF · under\/over the incident line\. One bet per group .*final once placed.*Bets open in qualifying \(\+0\.5 odds until my first flying lap\), or when I load in if there's no qualifying\. They close 5 min after the green/);
     // a race opened when you loaded in (no qualifying) vs one opened in qualifying
     useCRating.setState({ round: { key: 'x', state: 'locked', opened: 0, line: 4.5, bets: [], odds: {} } as any });
     say('ann', '!bet');
-    expect(said().at(-2)).toMatch(/under\/over 4\.5x incidents\..*Bets open when I load in and close 5 min/);
+    expect(said().at(-2)).toMatch(/under\/over 4\.5x incidents\..*Bets open when I load in\. They close 5 min/);
     useCRating.setState((st) => ({ round: { ...st.round!, inQualy: true } }));
     say('ann', '!bet');
-    expect(said().at(-2)).toMatch(/Bets open in qualifying \(\+0\.5 odds until my first flying lap\) and close/);
+    expect(said().at(-2)).toMatch(/Bets open in qualifying \(\+0\.5 odds until my first flying lap\)\. They close/);
     useCRating.setState({ round: null });
     expect(help[0].length).toBeLessThanOrEqual(500 - 26);
     expect(help[1]).toBe('@ann no bets are open right now.');

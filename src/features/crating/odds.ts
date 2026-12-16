@@ -1,5 +1,5 @@
-// Fixed race odds. Your finish is simulated against every rival in your class: pace from iRating (1200 more = beats
-// them 10 times out of 11), a head start per grid slot (in the race: per place of the live order), and your "form",
+// Fixed race odds. Your finish is simulated against every rival in your class: pace from iRating on iRacing's own scale
+// (1600 more = beats them 2 times out of 3), a bad race now and then for anyone (spin, lap-1 contact), a head start per grid slot (in the race: per place of the live order), and your "form",
 // learned from how your past finishes compared with what this model expected. Form and DNF use your races in the
 // same iRacing series first, backed by your others while there are few. Crash (meatball flag or not finishing) from
 // your last races; incidents over/under a half-point line that splits your recent races (in this series when there are
@@ -14,8 +14,11 @@ export type Live = { minutes: number; incidents: number }; // since the green fl
 export type PriceConfig = { margin: number; maxOdds: number; lateCut: number; closeAfter: number };
 
 const K = 1600 / Math.LN2;
-const IR_PACE = 1.888 / 1200; // race pace per iRating: 1200 more = beats them 10 times out of 11
-const GRID_EDGE = 0.1; // pace-equivalent head start per grid slot
+const IR_PACE = 0.61 / 1600; // race pace per iRating, iRacing's scale: 1600 more = beats them 2 times out of 3
+const TROUBLE = 0.12; // chance anyone (you too) has a bad race: a spin, lap-1 contact, a penalty
+const TROUBLE_COST = 2; // what a bad race costs, in pace
+const FORM_MAX = 0.75; // learned form can move your pace this far at most
+const GRID_EDGE = 0.06; // pace-equivalent head start per grid slot (P12 vs pole ≈ 1,700 iRating)
 const RIVAL_DNF = 0.06; // a rival who retires ends up behind you
 const FORM_PRIOR = 5; // races of "as expected" the learned form starts from
 const RUNS = 20000;
@@ -49,9 +52,10 @@ export function positions(me: Entrant, rivals: Entrant[], form = 0): number[] {
   const theirs = rivals.map(pace);
   const count = new Array(n).fill(0);
   for (let r = 0; r < RUNS; r++) {
-    const day = mine + normal();
+    const bad = () => (rand() < TROUBLE ? TROUBLE_COST : 0);
+    const day = mine + normal() - bad();
     let ahead = 0;
-    for (const t of theirs) if (rand() >= RIVAL_DNF && t + normal() > day) ahead++;
+    for (const t of theirs) if (rand() >= RIVAL_DNF && t + normal() - bad() > day) ahead++;
     count[ahead]++;
   }
   return count.map((c) => c / RUNS);
@@ -91,7 +95,8 @@ export const formOf = (history: RaceRecord[], series?: number) => {
   const all = zs(history.slice(-20));
   const overall = all.reduce((a, b) => a + b, 0) / (all.length + FORM_PRIOR);
   const same = zs(inSeries(history, series));
-  return same.length ? (same.reduce((a, b) => a + b, 0) + SERIES_PRIOR * overall) / (same.length + SERIES_PRIOR) : overall;
+  const form = same.length ? (same.reduce((a, b) => a + b, 0) + SERIES_PRIOR * overall) / (same.length + SERIES_PRIOR) : overall;
+  return Math.max(-FORM_MAX, Math.min(FORM_MAX, form));
 };
 
 /** DNF chance: last 20 races (no history: 8%), then your races in this series, backed by that while there are few. */

@@ -180,7 +180,7 @@ const betHelp = () => {
   // when bets open: this round's way, else what iRacing says about the event you're in, else both
   const sim = useIracing.getState();
   const qualy = round ? !!round.inQualy : sim.key ? /qualify/i.test(sim.sessionType) || sim.qualyAhead : undefined;
-  const open = qualy === true ? `in qualifying${boost}` : qualy === false ? 'when I load in' : `in qualifying${boost}, or when I load in if there's none`;
+  const open = qualy === true ? `in qualifying${boost}` : qualy === false ? 'when I load in' : `in qualifying${boost}, or when I load in if there's no qualifying`;
   return msg('bet_help', {
     bet: `!${config.cmd.bet}`, oddscmd: `!${config.cmd.odds}`, odds: oddsLine(), min: config.minBet, max: config.maxBet, close: config.closeAfter,
     inc: round?.line ? `under/over ${round.line}x incidents` : 'under/over the incident line', open, boost,
