@@ -47,7 +47,7 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
         .filter((m) => m.picks.length),
       total: round.bets.reduce((a, b) => a + b.amount, 0),
       people: new Set(round.bets.map((b) => b.login)).size,
-      recent: round.bets.slice(-4).reverse().map((b) => ({ name: b.name, code: b.outcome, amount: b.amount, odds: b.odds })),
+      recent: round.bets.slice(-3).reverse().map((b) => ({ name: b.name, code: b.outcome, amount: b.amount, odds: b.odds })),
       command: opts.command,
     };
   }

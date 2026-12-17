@@ -115,15 +115,16 @@ function drawBets() {
   const cd = '<span class="cd"></span>'; // filled by tick()
   const status = b.checking ? two('⏳ Checking the result', '⏳ Checking') : b.state === 'closed' ? two('🔒 Bets closed', '🔒 Closed')
     : b.closesAt ? two(`🏁 Bets close in ${cd}`, `🏁 ${cd}`) : two(`🏁 Bets open${b.qualy ? ' · qualifying' : ''}`, '🏁 Bets open');
-  const early = b.boost ? `<p class="early">⭐ ${two(`Boosted odds +${b.boost.bonus} until my first flying lap`, `+${b.boost.bonus} boost`)}</p>` : '';
-  const pick = (p: Pick) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''}"><b>${esc(p.code)}</b>${p.hint ? `<em>${esc(p.hint)}</em>` : ''}<i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? `${cr(p.cr)} · ${p.n}` : '&nbsp;'}</small></div>`;
+  const early = b.boost ? `<p class="early">⭐ ${two(`+${b.boost.bonus} odds till my 1st flying lap`, `+${b.boost.bonus} boost`)}</p>` : '';
+  // one grid of picks, no market headings (each pick's hint says what it is); `sep` starts a new market
+  const pick = (p: Pick, sep: boolean) => `<div class="pick ${p.odds ? '' : 'shut'} ${p.cr ? 'on' : ''} ${sep ? 'sep' : ''}"><span class="nm"><b>${esc(p.code)}</b>${p.hint ? `<em>${esc(p.hint)}</em>` : ''}</span><i>${p.odds ? `×${p.odds}` : 'closed'}</i><small>${p.cr ? cr(p.cr) : '&nbsp;'}</small></div>`;
   show(`<div class="bets ${b.state}">
     <div class="head">
       <h3>${status}</h3>
       ${early}
       ${b.grid ? `<p class="grid">${two(esc(b.grid), esc(b.gridShort ?? b.grid))}</p>` : ''}
     </div>
-    ${b.markets.map((m: { title: string; picks: Pick[] }) => `<section class="mkt"><h4>${two(esc(m.title), esc(m.title.replace(/ \(.*\)$/, '').replace('Incidents', 'Inc.')))}</h4><div class="picks">${m.picks.map(pick).join('')}</div></section>`).join('')}
+    <div class="picks">${b.markets.map((m: { picks: Pick[] }, i: number) => m.picks.map((p, j) => pick(p, i > 0 && j === 0)).join('')).join('')}</div>
     <div class="foot">
       <p class="total">${two(`${cr(b.total)} from ${b.people} viewer${b.people === 1 ? '' : 's'}`, `${cr(b.total)} · ${b.people} 👤`)}${b.state === 'open' ? `<span class="l"> · </span><b class="cmd">${esc(b.command)} &lt;pick&gt; &lt;amount&gt;</b>` : ''}</p>
       ${b.recent.length ? `<ul class="recent">${b.recent.map((r: any) => `<li data-k="${esc(`${r.name}|${r.code}|${r.amount}`)}"><b>${esc(r.name)}</b> ${cr(r.amount)} on ${esc(r.code)} ×${r.odds}</li>`).join('')}</ul>` : ''}
