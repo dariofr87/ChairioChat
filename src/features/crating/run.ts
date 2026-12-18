@@ -1,5 +1,6 @@
 // cRating in action (your own channel only): watch-time ticks, sub/gift rewards, chat commands, and race rounds
 // driven by iRacing (open when qualifying starts, with boosted odds until your first flying lap, or once loaded in; close 5 min after the green with live odds meanwhile, settle when you take the flag or retire).
+import './betlog'; // bets log file
 import { useCRating, viewer, change, changeMany, fmt, ranking, rankOf, balance, ignored } from './crating';
 import { openRound, repriceRound, lockRound, placeBet, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, incidentOutcome, winsText, markets, pools, openPicks, FINISH, type Settled } from './bets';
 import { price, oddsText, surprise, incidentLine, type Entrant, type RaceRecord } from './odds';
@@ -13,7 +14,8 @@ import { say } from '../bot/bot';
 import { botLogin } from '../bot/account';
 import { fire, onFire } from '../triggers/triggers';
 import { overlaySend } from '../overlays/bridge';
-import { betsView, RESULT_MS } from './betsOverlay';
+import { betsView, demoView, RESULT_MS, type DemoStage } from './betsOverlay';
+import { create } from 'zustand';
 import { msg } from './texts';
 
 const mine = () => {
@@ -138,8 +140,14 @@ export function handleCRating(m: { login: string; name: string; text: string; ba
       reply(betHelp()); // how to bet + the picks, one tiny message (odds and rules are on the overlay)
       return true;
     }
-    const r = placeBet(m.login, m.name, args[0], args[1] ?? '', useSession.getState().channel);
-    if (!r.ok || config.confirmBets) reply(r.text);
+    // one or more "<pick> <amount>" pairs: !bet win 100 under 50 (one reply for all of them)
+    const tries = [];
+    for (let i = 0; i < args.length; i += 2) tries.push(placeBet(m.login, m.name, args[i], args[i + 1] ?? '', useSession.getState().channel));
+    const oks = tries.filter((r) => r.ok);
+    const fails = [...new Set(tries.filter((r) => !r.ok && r.text).map((r) => r.text))];
+    const ok = oks.length < 2 ? oks[0]?.text ?? ''
+      : msg('bet_ok', { amount: oks[0].amount!, pick: [oks[0].pick, ...oks.slice(1).map((r) => `${r.amount} on ${r.pick}`)].join(', '), balance: balance(m.login) });
+    reply([config.confirmBets ? ok : '', ...fails].filter(Boolean).join(' · '));
     return true;
   }
   // rewards off: !rewards and !redeem are left to other bots
@@ -364,7 +372,8 @@ function settleFinish(round: NonNullable<ReturnType<typeof useCRating.getState>[
   const pay = (pos: number) => settleNow(outcome(pos), text(pos), record(round, s, out, pos));
   if (counted && s.official) return pay(r!.pos);
   if (round.pending) return;
-  if (counted && finishOutcome(r!.pos, out) === finishOutcome(livePos, out)) return void ((gone || Date.now() - doneAt >= 4000) && pay(r!.pos));
+  // agreeing results still wait 10 s after you cross the line (1 s in demo), in case iRacing corrects them
+  if (counted && finishOutcome(r!.pos, out) === finishOutcome(livePos, out)) return void ((gone || Date.now() - doneAt >= minute() / 6) && pay(r!.pos));
   if (counted) return askToSettle(outcome(r!.pos), text(r!.pos), `iRacing's results say P${r!.pos} but live timing said P${livePos}`, record(round, s, out, r!.pos));
   if (gone || Date.now() - doneAt > minute())
     askToSettle(outcome(livePos), text(livePos), gone ? `you left before iRacing posted your result (live timing said P${livePos})` : `iRacing hasn't posted your result yet (live timing says P${livePos})`, record(round, s, out, livePos));
@@ -465,8 +474,15 @@ function onSim(s: Sim) {
 // ---- OBS "bets" overlay ----
 
 let hideResult: ReturnType<typeof setTimeout> | undefined;
+/** Overlay test: sample data sent to the real bets overlay instead of the round ('' = off; never saved). */
+export const useOverlayDemo = create<{ stage: DemoStage | '' }>(() => ({ stage: '' }));
+useOverlayDemo.subscribe(() => sendBets());
+setInterval(() => useOverlayDemo.getState().stage && sendBets(), 30_000); // keeps the sample result (shown for a minute) up
+
 function sendBets() {
   const { round, last, config } = useCRating.getState();
+  const demo = useOverlayDemo.getState().stage;
+  if (demo) return void overlaySend('bets', demoView(demo, `!${config.cmd.bet}`), true);
   const closesAt = round?.green ? round.green + config.closeAfter * minute() : null;
   overlaySend('bets', betsView(round, last, { grid: gridLine(), gridShort: gridShort(), closesAt, command: `!${config.cmd.bet}`, bonus: config.earlyBonus }), true);
   clearTimeout(hideResult);

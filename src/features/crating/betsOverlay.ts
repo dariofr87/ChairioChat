@@ -69,3 +69,22 @@ export function betsView(round: Round | null, last: Settled | null, opts: { grid
   }
   return { state: 'none' };
 }
+
+// ---- sample data, so you can set the overlay up in OBS without a race (cRating panel > Test the overlay)
+export const DEMO_STAGES = { qualy: 'Bets open in qualifying (boost)', race: 'Bets closing (16 cars)', big: 'Big field (34 cars, every pick)', closed: 'Bets closed', result: 'Result' } as const;
+export type DemoStage = keyof typeof DEMO_STAGES;
+const demoBets = (list: [string, string, number, number][]) =>
+  list.map(([name, outcome, amount, odds]) => ({ login: name.toLowerCase(), name, market: (outcome === 'over' || outcome === 'under' ? 'incidents' : outcome === 'crash' ? 'crash' : 'finish') as Round['bets'][0]['market'], outcome, amount, odds }));
+const DEMO_BETS = demoBets([['pixel_wren', 'top5', 300, 3.6], ['NeonBadger', 'win', 50, 7.5], ['ModMarta', 'under', 100, 2.25], ['sunny_fern', 'crash', 25, 7.2], ['tea_and_tactics', 'top10', 75, 2.6]]);
+
+export function demoView(stage: DemoStage, command: string, now = Date.now()): BetsView {
+  const odds = { win: 5.1, top5: 1.65, top10: 2.4, top20: 0, top30: 0, crash: 6.6, under: 2.4, over: 1.15 };
+  const round = (o: Record<string, number>, extra: Partial<Round>): Round => ({ key: 'demo', state: 'open', opened: now, line: 3.5, odds: o, bets: DEMO_BETS, info: { field: 16 } as Round['info'], ...extra });
+  const opts = { grid: 'P4/16 at 4:00 · SOF 1,744 · you 2,100', gridShort: 'P4/16 · SOF 1,744', closesAt: now + 61_000, command, bonus: 0.5, now };
+  if (stage === 'qualy') return betsView(round({ ...odds, win: 7.5, top5: 3.6, top10: 2.7, over: 2.3 }, { boost: true, info: { field: 16, qualy: true } as Round['info'] }), null, { ...opts, grid: 'Qualifying: P9/16 so far · SOF 1,744 · you 2,100', gridShort: 'P9/16 · SOF 1,744', closesAt: null });
+  if (stage === 'race') return betsView(round(odds, { green: now }), null, opts);
+  if (stage === 'big') return betsView(round({ win: 10, top5: 3.25, top10: 2.75, top20: 2.4, top30: 7.75, crash: 6.6, under: 2.25, over: 1.65 }, { line: 4.5, green: now, info: { field: 34 } as Round['info'] }), null, { ...opts, grid: 'P18/34 at 2:00 · SOF 2,310 · you 2,100', gridShort: 'P18/34 · SOF 2,310', closesAt: now + 184_000 });
+  if (stage === 'closed') return betsView(round(odds, { state: 'locked', green: now }), null, { ...opts, closesAt: null });
+  return betsView(null, { at: now, result: { finish: 'top5', crash: 'none', incidents: 'under' }, text: 'Finished P4 with 2x', burned: 0, minted: 0,
+    winners: [{ login: 'pixel_wren', name: 'pixel_wren', market: 'finish', amount: 300, payout: 1080 }, { login: 'modmarta', name: 'ModMarta', market: 'incidents', amount: 100, payout: 225 }] }, opts);
+}

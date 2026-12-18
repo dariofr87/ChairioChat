@@ -69,8 +69,8 @@ small { opacity: .7; font-size: .6em; }
    yellow labels over white monospace numbers, green for picks people are on */
 .bets { --y: #f4e959; --p: #d93e78; --g: #6fdc7c; --w: #fafafa; --mute: #c4c5cd; --line: rgb(255 255 255 / .14); --label: 'Inter', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace; }
 /* Sizes in px on purpose: the smallest text is 16px (box) / 15px (one row) so it stays readable once OBS scales the scene down. */
-.bets #root { padding: 8px; font-size: 20px; }
-.bets .bets { position: relative; background: linear-gradient(180deg, #2b2b33, #18181f); color: var(--w); border-radius: 12px; padding: 10px 14px; font-family: var(--label); text-shadow: none; overflow: hidden; animation: pop .3s ease-out; line-height: 1.2; }
+.bets #root { padding: 8px; font-size: 20px; display: flex; flex-direction: column; align-items: flex-end; } /* right-aligned: the card hugs the source's right edge */
+.bets .bets { position: relative; background: linear-gradient(180deg, #2b2b33, #18181f); color: var(--w); border-radius: 12px; padding: 10px 14px; width: max-content; max-width: 100%; box-sizing: border-box; font-family: var(--label); text-shadow: none; overflow: hidden; animation: pop .3s ease-out; line-height: 1.2; }
 .bets .head { border-bottom: 2px solid var(--line); padding-bottom: 6px; }
 .bets h3 { margin: 0; font-size: 22px; font-weight: 700; color: var(--w); }
 .bets .grid { margin: 2px 0 0; font-size: 17px; font-weight: 500; color: var(--mute); }
@@ -111,7 +111,7 @@ small { opacity: .7; font-size: .6em; }
 .wide .bets .l { display: none; }
 .wide .bets .s { display: inline; }
 .bets.wide #root { padding: 6px; }
-.wide .bets { width: max-content; max-width: 100%; box-sizing: border-box; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 12px; padding: 8px 14px; }
+.wide .bets { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 12px; padding: 8px 14px; }
 .wide .bets .head, .wide .bets .foot { display: contents; }
 .wide .bets h3, .wide .bets .early, .wide .bets .grid, .wide .bets .total, .wide .bets .wins { grid-column: 1; justify-self: start; white-space: nowrap; }
 .wide .bets h3 { font-size: 24px; }

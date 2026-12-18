@@ -97,7 +97,7 @@ export function lockRound() {
 export const openPicks = (round: Round) => markets(round.line).flatMap((m) => m.outcomes.map((o) => o.code)).filter((c) => round.odds?.[c]);
 
 /** Places a viewer's bet: one per market, final once placed. Returns an error message, or the confirmation. */
-export function placeBet(login: string, name: string, code: string, amountArg: string, broadcaster: string): { ok: boolean; text: string } {
+export function placeBet(login: string, name: string, code: string, amountArg: string, broadcaster: string): { ok: boolean; text: string; amount?: number; pick?: string } {
   const { round, config } = st();
   const c = ALIASES[code.toLowerCase()];
   const market = c && marketOf(c);
@@ -118,7 +118,7 @@ export function placeBet(login: string, name: string, code: string, amountArg: s
   change(login, name, -amount, `bet ${amount} on ${c}`);
   const bet: Bet = { login: login.toLowerCase(), name, market, outcome: c, amount, odds };
   useCRating.setState((s) => ({ round: s.round && { ...s.round, bets: [...s.round.bets, bet] } }));
-  return { ok: true, text: msg('bet_ok', { amount, pick: c, x: odds, pays: Math.floor(amount * odds), balance: balance(login) }) };
+  return { ok: true, text: msg('bet_ok', { amount, pick: c, x: odds, pays: Math.floor(amount * odds), balance: balance(login) }), amount, pick: c };
 }
 
 /** Pays out. A market without a result (undefined) is refunded. */

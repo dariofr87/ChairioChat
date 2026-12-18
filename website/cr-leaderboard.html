@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- cRating leaderboard for your website: upload this page and cr-leaderboard.json (cRating panel > Website) to the same folder.
+     Another location for the data: cr-leaderboard.html?data=https://example.com/path/cr-leaderboard.json -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cRating leaderboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #101014; --card: #1d1d24; --card2: #24242c; --line: rgb(255 255 255 / .1);
+    --y: #f4e959; --p: #d93e78; --g: #6fdc7c; --w: #fafafa; --mute: #a9aab4;
+    --label: 'Inter', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--w); font: 500 16px/1.4 var(--label); }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+  h1 span { color: var(--y); }
+  .updated { color: var(--mute); font-size: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--card); border-radius: 12px; padding: 12px 14px; }
+  .stat small { display: block; color: var(--mute); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .stat b { font: 800 22px var(--mono); }
+  .find { position: relative; margin-bottom: 12px; }
+  .find input { width: 100%; padding: 12px 14px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--w); font: 600 16px var(--label); }
+  .find input:focus { outline: none; border-color: var(--y); }
+  .me { margin: 0 0 12px; padding: 12px 14px; border-radius: 10px; background: var(--card2); border: 2px solid var(--y); display: none; }
+  .me.on { display: block; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: left; }
+  th { font-size: 13px; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; border-bottom: 2px solid var(--line); }
+  td { border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  td.rank { width: 56px; font: 800 16px var(--mono); color: var(--mute); }
+  td.cr, th.cr { text-align: right; }
+  td.cr { font: 800 17px var(--mono); color: var(--g); white-space: nowrap; }
+  td.hours, th.hours { text-align: right; color: var(--mute); width: 90px; }
+  td.name { font-weight: 700; overflow-wrap: anywhere; }
+  tr.top1 td.rank { color: var(--y); } tr.top2 td.rank, tr.top3 td.rank { color: var(--w); }
+  tr.hit td { background: rgb(244 233 89 / .08); }
+  .more { margin-top: 12px; text-align: center; }
+  button { padding: 10px 18px; border-radius: 10px; border: 0; background: var(--card2); color: var(--w); font: 700 15px var(--label); cursor: pointer; }
+  button:hover { background: #2e2e38; }
+  .note { color: var(--mute); font-size: 14px; margin-top: 20px; }
+  .error { padding: 16px; border-radius: 12px; background: var(--card); color: var(--p); }
+  @media (max-width: 480px) { .stats { grid-template-columns: 1fr 1fr; } .stat:last-child { grid-column: span 2; } td.hours, th.hours { display: none; } th, td { padding: 9px 10px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span>cR</span>ating leaderboard</h1>
+    <span class="updated" id="updated"></span>
+  </header>
+  <div class="stats" id="stats"></div>
+  <div class="find"><input id="find" type="search" placeholder="Find your name" autocomplete="off" aria-label="Find a viewer"></div>
+  <p class="me" id="me"></p>
+  <table>
+    <thead><tr><th>#</th><th>Viewer</th><th class="hours">Watched</th><th class="cr" style="text-transform:none">cR</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+  </table>
+  <div class="more"><button id="more" hidden>Show more</button></div>
+  <p class="note">Earn cR (ChairioRating) by watching, chatting, subbing and gifting, and bet it on my races with <b>!bet &lt;pick&gt; &lt;amount&gt;</b>. Check yours in chat with <b>!cr</b>.</p>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const num = (n) => Math.round(n).toLocaleString('en-US');
+  const src = new URLSearchParams(location.search).get('data') || 'cr-leaderboard.json';
+  let all = [], shown = 50;
+  const row = (v, hit) => `<tr class="${v.rank <= 3 ? 'top' + v.rank : ''} ${hit ? 'hit' : ''}"><td class="rank">${v.rank}</td><td class="name">${esc(v.name)}</td><td class="hours">${v.hours}h</td><td class="cr">${num(v.cr)}</td></tr>`;
+  function draw() {
+    const q = $('find').value.trim().toLowerCase();
+    const list = q ? all.filter((v) => v.name.toLowerCase().includes(q)) : all.slice(0, shown);
+    $('rows').innerHTML = list.length ? list.slice(0, 200).map((v) => row(v, q && v.name.toLowerCase() === q)).join('') : '<tr><td colspan="4">Nobody by that name yet.</td></tr>';
+    $('more').hidden = !!q || shown >= all.length;
+    const exact = q && all.find((v) => v.name.toLowerCase() === q);
+    $('me').className = 'me' + (exact ? ' on' : '');
+    if (exact) $('me').innerHTML = `<b>${esc(exact.name)}</b>: <b style="color:var(--g)">${num(exact.cr)} cR</b>, #${exact.rank} of ${num(all.length)}`;
+  }
+  fetch(src, { cache: 'no-store' })
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((d) => {
+      all = d.viewers || [];
+      const total = all.reduce((a, v) => a + v.cr, 0);
+      $('stats').innerHTML = [['Viewers', num(all.length)], ['In circulation', num(total)], ['Top balance', all[0] ? num(all[0].cr) : '0']]
+        .map(([l, v]) => `<div class="stat"><small>${l}</small><b>${v}</b></div>`).join('');
+      $('updated').textContent = d.updated ? `Updated ${new Date(d.updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '';
+      if (d.channel) document.title = `cRating leaderboard · ${d.channel}`;
+      draw();
+    })
+    .catch(() => { document.querySelector('table').outerHTML = `<div class="error">Couldn't load the leaderboard (${esc(src)}). Upload cr-leaderboard.json next to this page.</div>`; });
+  $('find').addEventListener('input', draw);
+  $('more').addEventListener('click', () => { shown += 50; draw(); });
+</script>
+</body>
+</html>

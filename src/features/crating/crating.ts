@@ -8,7 +8,7 @@ import type { RaceRecord } from './odds';
 
 export type Viewer = { name: string; cr: number; mins: number; seen: number };
 export type Reward = { name: string; cost: number; cooldown: number; enabled: boolean; reply: string };
-export type Entry = { ts: number; login: string; name: string; delta: number; why: string };
+export type Entry = { ts: number; login: string; name: string; delta: number; why: string; undone?: boolean };
 export type Config = {
   enabled: boolean;
   start: number; // balance a new viewer starts with
@@ -136,9 +136,21 @@ export const rankOf = (login: string) => ranking().findIndex((v) => v.login === 
 /** Reverses one log entry (e.g. a redeem you refunded). */
 export function undo(i: number) {
   const e = useCRating.getState().log[i];
-  if (!e) return;
+  if (!e || e.undone || e.why.startsWith('undo')) return;
+  // marked first: the undo line is pushed after it (the log may drop its oldest line, which only shifts indices down)
+  useCRating.setState((s) => ({ log: s.log.map((x) => (x === e ? { ...x, undone: true } : x)) }));
   change(e.login, e.name, -e.delta, `undo: ${e.why}`);
 }
+
+/** Public data for the website leaderboard page (website/cr-leaderboard.html): names, balances, hours watched.
+ * No settings, log or anything private. */
+export const websiteData = (channel: string) => {
+  const list = ranking().filter((v) => !ignored(v.login) && v.login !== channel.toLowerCase());
+  return JSON.stringify({
+    app: 'ChairioChat cRating', channel, updated: new Date().toISOString(),
+    viewers: list.map((v, i) => ({ rank: i + 1, name: v.name, cr: Math.round(v.cr), hours: Math.round((v.mins / 60) * 10) / 10 })),
+  });
+};
 
 /** Backup as JSON (viewers, rewards, settings, log). Import replaces everything. */
 export const exportData = () => {

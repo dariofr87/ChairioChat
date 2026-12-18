@@ -3,12 +3,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { parseHeader, parseVarHeaders, readVar, parseSession } from './features/iracing/irsdk';
 import { classField, useIracing } from './features/iracing/iracing';
 import { betsView } from './features/crating/betsOverlay';
+import { flush as flushBetLog } from './features/crating/betlog';
 import { price, surprise, formOf, dnfOf, halfLine, incidentLine } from './features/crating/odds';
 import { payouts, placeBet, openRound, lockRound, settleRound, voidRound, undoResult, redoResult, finishOutcome, crashOutcome, winsText, incidentOutcome, openPicks, type Bet } from './features/crating/bets';
-import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData } from './features/crating/crating';
+import { useCRating, DEFAULT_CONFIG, change, balance, importData, exportData, undo } from './features/crating/crating';
 import { handleCRating, startCRating, giftReceived, oddsLine } from './features/crating/run';
 import { msg, TEXTS } from './features/crating/texts';
-import { flyingWatcher } from './features/iracing/iracing';
+import { flyingWatcher, finishWatcher } from './features/iracing/iracing';
 import { useSession } from './session';
 import { useChat } from './features/chat/store';
 
@@ -574,6 +575,82 @@ describe('cRating', () => {
       stop();
       vi.useRealTimers();
     }
+  });
+
+  it('writes bets, results and cR changes to the bets log file', () => {
+    const lines: string[] = [];
+    const hadWindow = 'window' in globalThis;
+    useSession.setState({ demo: false }); // demo never writes the file
+    (globalThis as any).window ??= {};
+    (globalThis as any).window.chairiochat = { logs: { append: (b: { channel: string; text: string }[]) => lines.push(...b.map((l) => `${l.channel} ${l.text.slice(11)}`)) } };
+    try {
+      change('ann', 'Ann', 0, 'test');
+      openRound('lg', 3.5, ODDS);
+      placeBet('ann', 'Ann', 'win', '50', 'demo');
+      lockRound();
+      settleRound({ finish: 'win', crash: 'none', incidents: 'under' }, 'Finished P1 with 0x');
+      flushBetLog();
+      expect(lines).toEqual([
+        'crating_bets BETS OPEN lg · incidents line 3.5x · win ×6 top5 ×3 top10 ×2.2 top20 ×4 crash ×10 under ×1.8 over ×1.8',
+        'crating_bets BET Ann 50 on win ×6 (pays 300 cR)',
+        'crating_bets BETS LOCKED · 1 bets · 50 cR',
+        `crating_bets +300 Ann · won finish bet (win) → ${balance('ann')} cR`,
+        'crating_bets BETS SETTLED: Finished P1 with 0x → win + under · 1 winning bet: Ann +300 cR',
+      ]);
+    } finally {
+      delete (globalThis as any).window.chairiochat;
+      if (!hadWindow) delete (globalThis as any).window;
+    }
+  });
+
+  it('an undone activity line can not be undone again', () => {
+    change('ann', 'Ann', 50, 'given by you');
+    const i = useCRating.getState().log.length - 1;
+    undo(i);
+    undo(i);
+    expect(balance('ann')).toBe(100);
+    expect(useCRating.getState().log.map((e) => [e.why, !!e.undone])).toEqual([['given by you', true], ['undo: given by you', false]]);
+  });
+
+  it('!bet takes several pick + amount pairs, one reply for all', () => {
+    const said = () => useChat.getState().messages.map((m) => m.text);
+    change('ann', 'Ann', 0, 'test'); // 100 cR
+    openRound('mb', 3.5, ODDS);
+    expect(handleCRating({ login: 'ann', name: 'Ann', text: '!bet win 50 under 30' })).toBe(true);
+    expect(useCRating.getState().round!.bets.map((b) => `${b.outcome}:${b.amount}`)).toEqual(['win:50', 'under:30']);
+    expect(said().at(-1)).toBe('@Ann ✅ 50 on win, 30 on under');
+    // already in finish, too little left for the crash bet: the errors come in the same reply
+    handleCRating({ login: 'ann', name: 'Ann', text: '!bet top5 10 crash 40' });
+    expect(said().at(-1)).toBe('@Ann already on win · you have 20 cR');
+    expect(balance('ann')).toBe(20);
+    voidRound('test');
+  });
+
+  it('you finish when YOU cross the line after the flag, not when the leader does', () => {
+    // second on the lead lap: the flag comes out (leader done, their lap a tick late), you're not done until your lap goes up
+    let f = finishWatcher();
+    expect(f('r', 4, 9, 2)).toBe(false);
+    expect(f('r', 5, 9, 2)).toBe(false);
+    expect(f('r', 5, 9, 2)).toBe(false);
+    expect(f('r', 5, 10, 2)).toBe(true);
+    // leading: crossing the line brings the flag out (lap count same tick or a tick late)
+    f = finishWatcher();
+    expect(f('r', 4, 9, 1)).toBe(false);
+    expect(f('r', 5, 10, 1)).toBe(true);
+    f = finishWatcher();
+    f('r', 4, 9, 1);
+    expect(f('r', 5, 9, 1)).toBe(false);
+    expect(f('r', 5, 10, 1)).toBe(true);
+    // lapped: one more crossing after the flag
+    f = finishWatcher();
+    f('r', 4, 8, 14);
+    expect(f('r', 5, 8, 14)).toBe(false);
+    expect(f('r', 5, 9, 14)).toBe(true);
+    // cool down: everyone's done
+    f = finishWatcher();
+    expect(f('r', 6, 3, 0)).toBe(true);
+    // a new session starts over
+    expect(f('q', 4, 3, 2)).toBe(false);
   });
 
   it("waits for iRacing's results before paying, and asks you when unsure", () => {

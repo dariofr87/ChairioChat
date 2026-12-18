@@ -73,14 +73,23 @@ export function flyingWatcher() {
 }
 
 /** Leader's and our lap count when the flag first came out, per race. */
-function finishWatcher() {
+/** You took the chequered flag: your own lap count went up after the flag was out, or you were leading when it came out
+ * and crossed the line with it. The flag comes out when the leader finishes, so their lap alone never counts for you
+ * (reading the leader's lap at the flag was off by one when iRacing updated it a tick late, which paid bets early).
+ * Cool down (everyone done) also counts. `overall` = your overall position (CarIdxPosition). */
+export function finishWatcher() {
   let key = '';
-  let atFlag: { leader: number; mine: number } | null = null;
-  return (k: string, state: number, mine: number, leader: number) => {
-    if (k !== key) (key = k), (atFlag = null);
-    if (state < STATE.checkered) return false;
-    atFlag ??= { leader, mine };
-    return mine >= atFlag.leader || mine > atFlag.mine;
+  let pre: { mine: number; leading: boolean } | null = null; // last reading before the flag
+  let atFlag = -1; // your laps at the first chequered reading
+  return (k: string, state: number, mine: number, overall: number) => {
+    if (k !== key) (key = k), (pre = null), (atFlag = -1);
+    if (state < STATE.checkered) {
+      if (state === STATE.racing) pre = { mine, leading: overall === 1 };
+      return false;
+    }
+    if (state >= STATE.cooldown) return true;
+    if (atFlag < 0) atFlag = mine;
+    return mine > atFlag || (!!pre && pre.leading && mine > pre.mine);
   };
 }
 
@@ -148,7 +157,7 @@ export function startIracing(demo: boolean): () => void {
         result: result ? { pos: result.classPosition || result.position, laps: result.laps, out: result.out, incidents: result.incidents } : null,
         official: !!session?.official,
         outReason: result?.out ? result.outReason : '',
-        finished: finished(key, state, laps[me] ?? 0, Math.max(0, ...laps)),
+        finished: finished(key, state, laps[me] ?? 0, pos[me] ?? 0),
         flying: flying(key, laps[me] ?? 0, !!(v('OnPitRoad') ?? ((v('CarIdxOnPitRoad') as number[]) ?? [])[me]), !!(v('IsOnTrack') ?? true), (v('LapLastLapTime') as number) ?? ((v('CarIdxLastLapTime') as number[]) ?? [])[me] ?? 0),
         meatball: meatball(key, session?.type ?? '', state, ((v('SessionFlags') as number) ?? 0) | (((v('CarIdxSessionFlags') as number[]) ?? [])[me] ?? 0)),
       });

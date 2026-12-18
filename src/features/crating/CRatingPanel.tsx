@@ -2,9 +2,10 @@
 // settings, chat command names, bot message styles, recent activity with undo, backup export/import.
 import { useEffect, useRef, useState } from 'react';
 import { Panel } from '../../Panel';
-import { useCRating, fmt, ranking, change, undo, exportData, importData, type Config, type Reward } from './crating';
+import { useCRating, fmt, ranking, change, undo, exportData, importData, websiteData, type Config, type Reward } from './crating';
 import { markets, pools, finishOutcome, crashOutcome, incidentOutcome, winsText, type Market } from './bets';
-import { startRound, lockNow, settleNow, voidNow, undoNow, redoNow, repriceNow, gridLine } from './run';
+import { startRound, lockNow, settleNow, voidNow, undoNow, redoNow, repriceNow, gridLine, useOverlayDemo } from './run';
+import { DEMO_STAGES, type DemoStage } from './betsOverlay';
 import { oddsText, formOf, halfLine } from './odds';
 import { useIracing, iracingAvailable } from '../iracing/iracing';
 import { STATE_NAMES } from '../iracing/irsdk';
@@ -28,6 +29,7 @@ export function CRatingPanel() {
       <Settings />
       <BotTexts />
       <Activity />
+      <Website />
       <Backup />
     </Panel>
   );
@@ -45,6 +47,20 @@ function SimStatus() {
       {sim.position > 0 && ` · P${sim.position}/${sim.fieldSize}`} · {sim.incidents}x · lap {sim.lap}
       {sim.finished && ' · finished'}{sim.out && ` · out (${sim.outReason})`}
     </small>
+  );
+}
+
+/** Sends sample numbers to the real bets overlay so you can place and size it in OBS without a race. */
+function OverlayTest() {
+  const stage = useOverlayDemo((s) => s.stage);
+  return (
+    <label>
+      Test the overlay (sample numbers on your OBS bets source; viewers see it if you're live)
+      <select value={stage} onChange={(e) => useOverlayDemo.setState({ stage: e.target.value as DemoStage | '' })}>
+        <option value="">Off: show the real bets</option>
+        {Object.entries(DEMO_STAGES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -77,6 +93,7 @@ function RaceBets() {
         Race bets on (off: no bets open, and !{config.cmd.bet} is left to other bots)
       </label>
       {config.bets && <SimStatus />}
+      <OverlayTest />
       {!config.bets && !round ? null : !round ? (
         <>
           <p className="muted">{config.autoRounds ? 'No bets open. They open by themselves when you grid up for a race.' : 'No bets open.'}</p>
@@ -376,10 +393,30 @@ function Activity() {
         {recent.map(({ e, i }) => (
           <li key={i}>
             <span className={e.delta >= 0 ? 'plus' : 'minus'}>{e.delta >= 0 ? '+' : ''}{e.delta}</span> {e.name} · {e.why}
-            {!e.why.startsWith('undo') && <button className="link" onClick={() => undo(i)}>Undo</button>}
+            {!e.why.startsWith('undo') && (e.undone ? <small className="muted"> · undone</small> : <button className="link" onClick={() => undo(i)}>Undo</button>)}
           </li>
         ))}
       </ul>
+    </details>
+  );
+}
+
+/** The public leaderboard file for website/cr-leaderboard.html (names, balances, hours watched). */
+function Website() {
+  const save = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([websiteData(useSession.getState().channel)], { type: 'application/json' }));
+    a.download = 'cr-leaderboard.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  };
+  return (
+    <details>
+      <summary>Website leaderboard</summary>
+      <fieldset>
+        <small className="muted">Put <b>website/cr-leaderboard.html</b> (in the ChairioChat folder) on your website once, then save this file and upload it next to the page whenever you want the numbers updated. It only has names, cR and hours watched.</small>
+        <div className="row-buttons"><button onClick={save}>Save cr-leaderboard.json</button></div>
+      </fieldset>
     </details>
   );
 }
