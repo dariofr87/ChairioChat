@@ -107,6 +107,17 @@ ipcMain.on('log:append', (_e, batch) => {
     }
   }).catch(() => {});
 });
+// Saved data that must survive a crash or a forced close (cRating balances): data/<name>.json next to logs/, shared with the
+// Tauri build. Written to a .tmp file and renamed, so a half-written file never replaces the last good one.
+const dataDir = () => (app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(__dirname, '..', 'data'));
+ipcMain.handle('data:read', (_e, name) => (okChan(name) ? fs.promises.readFile(path.join(dataDir(), `${name}.json`), 'utf8').catch(() => null) : null));
+ipcMain.handle('data:write', async (_e, name, text) => {
+  if (!okChan(name) || typeof text !== 'string') return;
+  const f = path.join(dataDir(), `${name}.json`);
+  await fs.promises.mkdir(dataDir(), { recursive: true });
+  await fs.promises.writeFile(`${f}.tmp`, text, 'utf8');
+  await fs.promises.rename(`${f}.tmp`, f).catch(() => fs.promises.writeFile(f, text, 'utf8'));
+});
 ipcMain.handle('log:list', async () => {
   const out = {};
   const chans = await fs.promises.readdir(logDir()).catch(() => []);
@@ -176,14 +187,16 @@ else {
 function start() { app.whenReady().then(() => {
   startServer(OVERLAY_PORT, path.join(__dirname, '../dist'));
 
-  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup, StreamElements bot import, Open-Meteo weather for $(weather), Google device login for YouTube).
-  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*', 'https://api.streamelements.com/*', 'https://geocoding-api.open-meteo.com/*', 'https://api.open-meteo.com/*', 'https://oauth2.googleapis.com/*', 'https://www.googleapis.com/youtube/*', 'https://www.googleapis.com/upload/youtube/*'] }, (d, cb) => {
+  // These APIs omit CORS headers; the renderer calls them directly (Twitch device login, Kick chatroom lookup, StreamElements bot import, Open-Meteo weather for $(weather), Google device login for YouTube, GitHub uploads of the website leaderboard).
+  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://id.twitch.tv/*', 'https://kick.com/api/*', 'https://api.streamelements.com/*', 'https://geocoding-api.open-meteo.com/*', 'https://api.open-meteo.com/*', 'https://oauth2.googleapis.com/*', 'https://www.googleapis.com/youtube/*', 'https://www.googleapis.com/upload/youtube/*', 'https://api.github.com/repos/*'] }, (d, cb) => {
     const headers = Object.fromEntries(
       Object.entries(d.responseHeaders || {}).filter(([k]) => k.toLowerCase() !== 'access-control-allow-origin'),
     );
     const se = d.url.startsWith('https://api.streamelements.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Accept'] }
       // YouTube title/thumbnail calls send a token and PUT; the page's file:// origin ("null") isn't one Google trusts
       : d.url.startsWith('https://www.googleapis.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Content-Type'], 'Access-Control-Allow-Methods': ['GET, POST, PUT'] }
+      // website leaderboard upload to GitHub Pages: token + PUT from the null origin
+      : d.url.startsWith('https://api.github.com/') ? { 'Access-Control-Allow-Headers': ['Authorization, Accept, Content-Type, X-GitHub-Api-Version'], 'Access-Control-Allow-Methods': ['GET, PUT'] }
       : {};
     cb({ responseHeaders: { ...headers, ...se, 'Access-Control-Allow-Origin': ['*'] } });
   });

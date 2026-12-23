@@ -2,6 +2,7 @@ node_modules
 dist
 release
 logs
+/data
 
 # Tauri build output
 src-tauri/target

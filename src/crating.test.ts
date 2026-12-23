@@ -11,6 +11,9 @@ import { handleCRating, startCRating, giftReceived, oddsLine } from './features/
 import { msg, TEXTS } from './features/crating/texts';
 import { flyingWatcher, finishWatcher } from './features/iracing/iracing';
 import { useSession } from './session';
+import { restoreDurable, flushDurable } from './durable';
+import { uploadLeaderboard, uploadPage, pageUrl, useWebsite } from './features/crating/website';
+import { useSettings } from './settings';
 import { useChat } from './features/chat/store';
 
 /** A tiny iRacing memory image: header, 3 variables, session YAML, one data buffer. */
@@ -448,6 +451,83 @@ describe('cRating', () => {
       }
     } finally {
       stop();
+    }
+  });
+
+  it('balances are written to data/crating.json, and a newer file wins over stale localStorage at start', async () => {
+    const mem = new Map<string, string>();
+    (globalThis as any).localStorage ??= { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    const files = new Map<string, string>();
+    const hadWindow = 'window' in globalThis;
+    (globalThis as any).window ??= {};
+    (globalThis as any).window.chairiochat = { data: { read: async (n: string) => files.get(n) ?? null, write: async (n: string, t: string) => void files.set(n, t) } };
+    try {
+      useSession.setState({ demo: false });
+      change('ann', 'Ann', 777, 'test');
+      await flushDurable();
+      const file = JSON.parse(files.get('crating')!);
+      expect(JSON.parse(file.value).state.viewers.ann.cr).toBe(balance('ann'));
+      // the app was killed and Chromium never wrote localStorage: the stale copy (older savedAt) is replaced by the file
+      localStorage.setItem('crating', JSON.stringify({ state: { viewers: {} }, version: 3 }));
+      localStorage.setItem('crating:savedAt', String(file.savedAt - 1000));
+      await restoreDurable(['crating']);
+      await useCRating.persist.rehydrate();
+      expect(balance('ann')).toBe(JSON.parse(file.value).state.viewers.ann.cr);
+      // demo never writes the file
+      useSession.setState({ demo: true });
+      files.clear();
+      change('ann', 'Ann', 5, 'test');
+      await flushDurable();
+      expect(files.size).toBe(0);
+    } finally {
+      delete (globalThis as any).window.chairiochat;
+      if (!hadWindow) delete (globalThis as any).window;
+      localStorage.removeItem('crating');
+      localStorage.removeItem('crating:savedAt');
+    }
+  });
+
+  it('uploads the leaderboard to GitHub Pages with the file sha, skips unchanged and demo, explains a refused token', async () => {
+    const calls: { url: string; method: string; body?: any; auth?: string }[] = [];
+    let status = 200;
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined, auth: (init?.headers as any)?.Authorization });
+      if (status !== 200) return new Response(JSON.stringify({ message: 'Bad credentials' }), { status });
+      return init?.method === 'PUT' ? new Response('{}', { status: 200 }) : new Response(JSON.stringify({ sha: 'abc' }), { status: 200 });
+    }) as any;
+    try {
+      useSession.setState({ demo: false, channel: 'chairio' });
+      useSettings.setState({ ghPagesRepo: 'https://github.com/someone/someone.github.io', ghPagesFolder: '/cr/', ghPagesBranch: '', ghPagesToken: 'tok' });
+      useWebsite.setState({ sent: '', status: '', at: 0 });
+      expect(pageUrl()).toBe('https://someone.github.io/cr/cr-leaderboard.html');
+      change('ann', 'Ann', 50, 'test');
+      await uploadLeaderboard();
+      const put = calls.find((c) => c.method === 'PUT')!;
+      expect(put.url).toBe('https://api.github.com/repos/someone/someone.github.io/contents/cr/cr-leaderboard.json');
+      expect(put.auth).toBe('Bearer tok');
+      expect(put.body.sha).toBe('abc');
+      const sent = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(put.body.content), (c) => c.charCodeAt(0))));
+      expect(sent.viewers.find((v: any) => v.name === 'Ann').cr).toBe(balance('ann'));
+      expect(JSON.stringify(sent)).not.toContain('tok');
+      expect(useWebsite.getState().status).toBe('Uploaded');
+      calls.length = 0;
+      await uploadLeaderboard(); // nothing changed
+      expect(calls).toHaveLength(0);
+      await uploadPage();
+      expect(calls.filter((c) => c.method === 'PUT').map((c) => c.url.split('/').pop())).toEqual(['cr-leaderboard.html', 'cr-leaderboard.json']);
+      useSettings.setState({ ghPagesRepo: 'someone/site' });
+      expect(pageUrl()).toBe('https://someone.github.io/site/cr/cr-leaderboard.html');
+      status = 401;
+      await uploadLeaderboard(true);
+      expect(useWebsite.getState().status).toContain('refused the token');
+      calls.length = 0;
+      useSession.setState({ demo: true });
+      await uploadLeaderboard(true);
+      expect(calls).toHaveLength(0);
+    } finally {
+      globalThis.fetch = real;
+      useSettings.setState({ ghPagesRepo: '', ghPagesFolder: '', ghPagesToken: '' });
     }
   });
 

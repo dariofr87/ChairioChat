@@ -17,6 +17,7 @@ import { overlaySend } from '../overlays/bridge';
 import { betsView, demoView, RESULT_MS, type DemoStage } from './betsOverlay';
 import { create } from 'zustand';
 import { msg } from './texts';
+import { startWebsiteUpload } from './website';
 
 const mine = () => {
   const { auth, roomId, demo } = useSession.getState();
@@ -495,8 +496,9 @@ export function startCRating(): () => void {
   const id = setInterval(watchTick, 30_000);
   const unsub = useIracing.subscribe((s) => onSim(s));
   const unsubBets = useCRating.subscribe((s, p) => void ((s.round !== p.round || s.last !== p.last) && sendBets()));
+  const stopUpload = startWebsiteUpload();
   sendBets();
-  return () => (clearInterval(id), unsub(), unsubBets(), clearTimeout(hideResult), overlaySend('bets', { state: 'none' }, true));
+  return () => (clearInterval(id), unsub(), unsubBets(), stopUpload(), clearTimeout(hideResult), overlaySend('bets', { state: 'none' }, true));
 }
 
 /** Pools as "p1 300 (2) · p2-3 1,200 (5)" for the panel. */

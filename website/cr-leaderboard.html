@@ -82,7 +82,7 @@
     $('me').className = 'me' + (exact ? ' on' : '');
     if (exact) $('me').innerHTML = `<b>${esc(exact.name)}</b>: <b style="color:var(--g)">${num(exact.cr)} cR</b>, #${exact.rank} of ${num(all.length)}`;
   }
-  fetch(src, { cache: 'no-store' })
+  fetch(src.startsWith('data:') ? src : src + (src.includes('?') ? '&' : '?') + 'v=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }) // GitHub Pages caches 10 min: a new address each minute skips that
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((d) => {
       all = d.viewers || [];

@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld('chairiochat', {
     search: (channel, query) => ipcRenderer.invoke('log:search', channel, query),
     open: () => ipcRenderer.invoke('log:open'),
   },
+  data: {
+    read: (name) => ipcRenderer.invoke('data:read', name),
+    write: (name, text) => ipcRenderer.invoke('data:write', name, text),
+  },
 });

@@ -100,6 +100,10 @@ export const FIELDS = [
   { key: 'youtubeSource', label: 'YouTube live: video URL, @handle or channel ID', def: '', section: 'Other platforms', help: 'A video URL uses the least quota.' },
   { key: 'youtubeClientId', label: 'YouTube OAuth client ID', def: '', section: 'Other platforms', secret: true, help: 'Only to change title/category/thumbnail. Same Google Cloud project → Credentials → Create OAuth client ID → type "TVs and Limited Input devices". See README.' },
   { key: 'youtubeClientSecret', label: 'YouTube OAuth client secret', def: '', section: 'Other platforms', secret: true, help: 'Shown next to the client ID. Then log in from the Stream panel.' },
+  { key: 'ghPagesRepo', label: 'GitHub Pages repo (owner/name)', def: '', section: 'Website', hidden: true },
+  { key: 'ghPagesBranch', label: 'Branch (empty = the repo default)', def: '', section: 'Website', hidden: true },
+  { key: 'ghPagesFolder', label: 'Folder in the repo (empty = top)', def: '', section: 'Website', hidden: true },
+  { key: 'ghPagesToken', label: 'GitHub token', def: '', section: 'Website', hidden: true, secret: true },
   { key: 'keywords', label: 'Highlight keywords (comma-separated)', def: '', section: 'Highlights' },
 ] as const satisfies readonly Field[];
 

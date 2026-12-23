@@ -14,7 +14,7 @@ const set = (key: string, v: unknown) => useSettings.setState({ [key]: v });
 const fontOptions = (s: Record<string, unknown>) => [...BUILTIN_FONTS.map((f) => f.name), ...customFonts(String(s.customFonts))];
 const DYNAMIC: Record<string, (s: Record<string, unknown>) => string[]> = { overlayFontFamily: fontOptions };
 
-function SecretInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+export function SecretInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const [shown, setShown] = useState(false);
   return (
     <div className="secret">

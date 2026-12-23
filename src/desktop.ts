@@ -11,8 +11,8 @@ export const isDesktop = inTauri || (typeof navigator !== 'undefined' && navigat
 /** Local sound file for the page: Tauri serves allowed files through its asset protocol. */
 export const localFileUrl = (path: string) => convertFileSrc(path);
 
-// These APIs send no CORS headers, so the page can't call them directly (Twitch device login, Kick, StreamElements, Open-Meteo, Google device login).
-const NO_CORS = /^https:\/\/(id\.twitch\.tv|kick\.com|api\.streamelements\.com|(geocoding-)?api\.open-meteo\.com|oauth2\.googleapis\.com)\//;
+// These APIs send no CORS headers, so the page can't call them directly (Twitch device login, Kick, StreamElements, Open-Meteo, Google device login, GitHub uploads of the website leaderboard).
+const NO_CORS = /^https:\/\/(id\.twitch\.tv|kick\.com|api\.streamelements\.com|(geocoding-)?api\.open-meteo\.com|oauth2\.googleapis\.com|api\.github\.com\/repos)\//;
 
 if (inTauri) {
   (window as any).chairiochat = {
@@ -30,6 +30,10 @@ if (inTauri) {
       read: (channel: string, day: string, before?: number) => invoke('log_read', { channel, day, before: before ?? null }),
       search: (channel: string, query: string) => invoke('log_search', { channel, query }),
       open: () => invoke('log_open'),
+    },
+    data: {
+      read: (name: string) => invoke<string | null>('data_read', { name }),
+      write: (name: string, text: string) => invoke('data_write', { name, text }),
     },
   };
 

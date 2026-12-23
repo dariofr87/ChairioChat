@@ -1,5 +1,6 @@
 // Desktop shell (Tauri 2): one window, overlay server, chat logs, start with Windows, Raid Now window, app icon,
 // links open in your browser, data copied over from the Electron version on first start, iRacing telemetry bytes.
+mod data;
 mod irsdk;
 mod legacy;
 mod logs;
@@ -179,6 +180,7 @@ pub fn run() {
             let data = app.path().app_data_dir()?;
             let log_dir = repo.as_ref().map(|r| r.join("logs")).unwrap_or_else(|| data.join("logs"));
             app.manage(logs::LogDir(log_dir, Default::default()));
+            app.manage(data::DataDir(repo.as_ref().map(|r| r.join("data")).unwrap_or_else(|| data.join("data")), Default::default()));
             // Dev runs serve overlays from <repo>/dist; release builds from the files inside the exe.
             let dist = if cfg!(debug_assertions) { repo.as_ref().map(|r| r.join("dist")) } else { None };
             server::start(app.handle().clone(), OVERLAY_PORT, dist);
@@ -210,7 +212,9 @@ pub fn run() {
             logs::log_list,
             logs::log_read,
             logs::log_search,
-            logs::log_open
+            logs::log_open,
+            data::data_read,
+            data::data_write
         ])
         .run(tauri::generate_context!())
         .expect("error while running ChairioChat");

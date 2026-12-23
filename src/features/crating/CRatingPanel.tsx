@@ -11,6 +11,9 @@ import { useIracing, iracingAvailable } from '../iracing/iracing';
 import { STATE_NAMES } from '../iracing/irsdk';
 import { TEXTS, STYLES, template, fill } from './texts';
 import { useSession } from '../../session';
+import { useSettings } from '../../settings';
+import { SecretInput } from '../settings/SettingsPanel';
+import { useWebsite, uploadLeaderboard, uploadPage, uploadReady, pageUrl } from './website';
 
 const setConfig = (c: Partial<Config>) => useCRating.setState((s) => ({ config: { ...s.config, ...c } }));
 
@@ -410,12 +413,30 @@ function Website() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
+  const s = useSettings();
+  const web = useWebsite();
+  const demo = useSession((x) => x.demo);
+  const set = (k: string) => (v: string) => useSettings.setState({ [k]: v });
+  const ready = uploadReady();
+  const url = pageUrl();
   return (
     <details>
       <summary>Website leaderboard</summary>
       <fieldset>
-        <small className="muted">Put <b>website/cr-leaderboard.html</b> (in the ChairioChat folder) on your website once, then save this file and upload it next to the page whenever you want the numbers updated. It only has names, cR and hours watched.</small>
-        <div className="row-buttons"><button onClick={save}>Save cr-leaderboard.json</button></div>
+        <small className="muted">Uploads <b>cr-leaderboard.json</b> to your GitHub Pages repo after every paid race and every 30 min while balances change. It only has names, cR and hours watched. The token stays on this PC (never in the backup or on GitHub).</small>
+        <label>GitHub Pages repo (owner/name)<input value={s.ghPagesRepo} placeholder="you/you.github.io" onChange={(e) => set('ghPagesRepo')(e.target.value)} /></label>
+        <label>Folder in the repo (empty = top)<input value={s.ghPagesFolder} placeholder="cr" onChange={(e) => set('ghPagesFolder')(e.target.value)} /></label>
+        <label>Branch (empty = the repo's default)<input value={s.ghPagesBranch} placeholder="main" onChange={(e) => set('ghPagesBranch')(e.target.value)} /></label>
+        <label>GitHub token<SecretInput id="gh-pages-token" value={s.ghPagesToken} onChange={set('ghPagesToken')} /></label>
+        <small className="muted">github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access = only your site repo, Permissions → Contents = Read and write.</small>
+        <div className="row-buttons">
+          <button disabled={!ready || demo} onClick={() => void uploadPage()} title="Puts cr-leaderboard.html next to the file (once; again after an update)">Upload the page</button>
+          <button disabled={!ready || demo} onClick={() => void uploadLeaderboard(true)}>Upload now</button>
+          <button onClick={save}>Save file by hand</button>
+        </div>
+        {demo && <small className="muted">No uploads in demo.</small>}
+        {web.status && <small className={web.status.startsWith('Upload failed') ? undefined : 'muted'} style={web.status.startsWith('Upload failed') ? { color: 'var(--danger)' } : undefined}>{web.status}{web.at > 0 && web.status === 'Uploaded' && ` at ${new Date(web.at).toLocaleTimeString()}`}</small>}
+        {url && <small>Page: <a href={url} target="_blank" rel="noreferrer">{url}</a> (a minute or two after an upload)</small>}
       </fieldset>
     </details>
   );

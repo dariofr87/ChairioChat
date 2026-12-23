@@ -2,6 +2,7 @@
 // winning bets; spent on bets and rewards. Saved on this computer (localStorage) with an export/import in the panel.
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { saveDurable } from '../../durable';
 import { useSession } from '../../session';
 import type { Round, Settled } from './bets';
 import type { RaceRecord } from './odds';
@@ -65,7 +66,7 @@ export const useCRating = create<State>()(
     // Demo mode plays with the real balances in memory but never saves; leaving demo reloads the saved ones.
     storage: createJSONStorage(() => ({
       getItem: (k) => globalThis.localStorage?.getItem(k) ?? null,
-      setItem: (k, v) => void (!useSession.getState().demo && globalThis.localStorage?.setItem(k, v)),
+      setItem: (k, v) => void (!useSession.getState().demo && saveDurable(k, v)), // also to data/crating.json
       removeItem: (k) => globalThis.localStorage?.removeItem(k),
     })),
     merge: (saved: any, cur) => ({ ...cur, ...saved, races: saved?.races ?? [], config: { ...DEFAULT_CONFIG, ...saved?.config, cmd: cmdOf(saved?.config?.cmd) } }),
