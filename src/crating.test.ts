@@ -454,6 +454,35 @@ describe('cRating', () => {
     }
   });
 
+  it('a fresh app start loads the saved balances (the store module loading on its own, not a later rehydrate)', async () => {
+    const mem = new Map<string, string>();
+    const real = (globalThis as any).localStorage;
+    (globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    const saved = JSON.stringify({ state: { config: { cmd: { bet: 'wager' } }, viewers: { ann: { name: 'Ann', cr: 4864, mins: 90, seen: 1 } }, log: [], races: [{ at: 1 }] }, version: 3 });
+    mem.set('crating', saved);
+    try {
+      vi.resetModules();
+      const fresh = await import('./features/crating/crating');
+      expect(fresh.useCRating.persist.hasHydrated()).toBe(true);
+      expect(fresh.loadError).toBe('');
+      expect(fresh.useCRating.getState().viewers.ann.cr).toBe(4864);
+      expect(fresh.useCRating.getState().config.cmd.bet).toBe('wager');
+      // a save after loading keeps them
+      fresh.change('bob', 'Bob', 10, 'test');
+      expect(JSON.parse(mem.get('crating')!).state.viewers.ann.cr).toBe(4864);
+      // saved data that can't be loaded is never overwritten
+      mem.set('crating', '{"state": broken');
+      vi.resetModules();
+      const broken = await import('./features/crating/crating');
+      expect(broken.loadError).not.toBe('');
+      broken.change('bob', 'Bob', 10, 'test');
+      expect(mem.get('crating')).toBe('{"state": broken');
+    } finally {
+      (globalThis as any).localStorage = real;
+      vi.resetModules();
+    }
+  });
+
   it('balances are written to data/crating.json, and a newer file wins over stale localStorage at start', async () => {
     const mem = new Map<string, string>();
     (globalThis as any).localStorage ??= { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };

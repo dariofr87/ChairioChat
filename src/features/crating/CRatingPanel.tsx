@@ -2,7 +2,7 @@
 // settings, chat command names, bot message styles, recent activity with undo, backup export/import.
 import { useEffect, useRef, useState } from 'react';
 import { Panel } from '../../Panel';
-import { useCRating, fmt, ranking, change, undo, exportData, importData, websiteData, type Config, type Reward } from './crating';
+import { loadError, useCRating, fmt, ranking, change, undo, exportData, importData, websiteData, type Config, type Reward } from './crating';
 import { markets, pools, finishOutcome, crashOutcome, incidentOutcome, winsText, type Market } from './bets';
 import { startRound, lockNow, settleNow, voidNow, undoNow, redoNow, repriceNow, gridLine, useOverlayDemo } from './run';
 import { DEMO_STAGES, type DemoStage } from './betsOverlay';
@@ -23,6 +23,7 @@ export function CRatingPanel() {
   return (
     <Panel title="cRating & race bets">
       {demo && <p className="muted">Demo: bets and balances here are pretend and are not saved.</p>}
+      {loadError && <p style={{ color: 'var(--danger)' }}>Saved balances could not be loaded ({loadError}). Nothing is saved this session, so they are not overwritten. Tell Claude.</p>}
       <label className="switch-row">
         <input type="checkbox" checked={config.enabled} onChange={(e) => setConfig({ enabled: e.target.checked })} /> cRating on (your channel only)
       </label>

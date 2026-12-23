@@ -48,6 +48,16 @@ export const DEFAULT_CONFIG: Config = {
   texts: {},
 };
 
+/** Saved command names over the defaults; commands that no longer exist (like the old !odds) are dropped.
+ * A function declaration on purpose: the store below loads the saved data while this module is still running, and a
+ * `const` declared after it was not ready yet (the load threw, the store started empty and the next save wiped every balance). */
+function cmdOf(saved?: Record<string, string>) {
+  return Object.fromEntries(Object.entries(DEFAULT_CONFIG.cmd).map(([k, v]) => [k, saved?.[k] || v])) as Config['cmd'];
+}
+
+/** Set when the saved data could not be loaded: then nothing is saved, so the saved balances are never overwritten. */
+export let loadError = '';
+
 type State = { config: Config; viewers: Record<string, Viewer>; log: Entry[]; rewards: Reward[]; round: Round | null; last: Settled | null; races: RaceRecord[] };
 export const useCRating = create<State>()(
   persist((): State => ({ config: DEFAULT_CONFIG, viewers: {}, log: [], rewards: [], round: null, last: null, races: [] }), {
@@ -66,18 +76,19 @@ export const useCRating = create<State>()(
     // Demo mode plays with the real balances in memory but never saves; leaving demo reloads the saved ones.
     storage: createJSONStorage(() => ({
       getItem: (k) => globalThis.localStorage?.getItem(k) ?? null,
-      setItem: (k, v) => void (!useSession.getState().demo && saveDurable(k, v)), // also to data/crating.json
+      setItem: (k, v) => void (!useSession.getState().demo && !loadError && saveDurable(k, v)), // also to data/crating.json
       removeItem: (k) => globalThis.localStorage?.removeItem(k),
     })),
+    onRehydrateStorage: () => (_state, error) => {
+      loadError = error ? String((error as Error)?.message ?? error) : '';
+      if (error) console.error('cRating: saved balances could not be loaded; not saving this session so they stay safe', error);
+    },
     merge: (saved: any, cur) => ({ ...cur, ...saved, races: saved?.races ?? [], config: { ...DEFAULT_CONFIG, ...saved?.config, cmd: cmdOf(saved?.config?.cmd) } }),
   }),
 );
 
 useSession.subscribe((s, p) => void (p.demo && !s.demo && useCRating.persist.rehydrate()));
 
-/** Saved command names over the defaults; commands that no longer exist (like the old !odds) are dropped. */
-const cmdOf = (saved?: Record<string, string>) =>
-  Object.fromEntries(Object.entries(DEFAULT_CONFIG.cmd).map(([k, v]) => [k, saved?.[k] || v])) as Config['cmd'];
 export const fmt = (n: number) => `${Math.round(n).toLocaleString('en-US')} cR`;
 export const LOG_MAX = 500;
 
